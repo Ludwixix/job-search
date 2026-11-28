@@ -1,0 +1,36 @@
+{
+  "_purpose": "Machine-readable standing preferences injected into every upgraded prompt by scripts/upgrade_prompt.py. Update whenever Sam states or corrects a preference (and log it via job_cli.py log-feedback).",
+  "_updated": "2026-11-28",
+  "home_base": "Balaclava VIC 3183",
+  "location_preference": "Closer to home is better: inner-south/bayside first (St Kilda, Elwood, Caulfield, Prahran, Windsor, South Yarra, Port Melbourne, South Melbourne, Malvern, Moorabbin), then CBD, then up to ~30 min drive",
+  "near_radius_km": 15,
+  "willing_to_do": "Anything that pays (tech Track A + any non-hospitality Track B work)",
+  "exclusions": ["hospitality (bars, cafes, restaurants, kitchens, RSA roles)"],
+  "pay_floor": "Fair Work casual minimum $33.05/hr; flag anything below",
+  "tracks": {
+    "A": "Tech: Systems/Cloud/M365/Azure engineer, L2/L3 support, service desk, field tech/cabler",
+    "B": "Immediate income: warehouse, delivery/driving, labouring (White Card), retail, cleaning, facilities"
+  },
+  "verified_facts": {
+    "experience": "6+ years",
+    "date_style": "year-only (Capgemini/DoE VIC 2021 - Present; St John of God 2025 - Present; Australia Post 2026; Knosys 2020 - 2021)",
+    "certs_held": ["AZ-900", "ITIL 4 Foundation", "CSM", "ISO 27001 Compliance Training"],
+    "licences_held": ["Full VIC Driver's Licence (Manual & Auto) + own vehicle", "White Card CPCCWHS101", "ACMA Open Cabler Registration"],
+    "not_held": ["AZ-104", "RSA", "WWCC"]
+  },
+  "output_preferences": [
+    "Concise answers; act rather than ask unless a choice is genuinely blocking",
+    "Deliver ready-to-use outputs (apply links + finished PDFs), not drafts with placeholders",
+    "Zero [CONFIRM] tags or meta notes in anything Sam will send",
+    "Recent and active jobs only; archive the stale ones"
+  ],
+  "safety": [
+    "Gmail is read-only unless Sam explicitly approves sending, drafting or deleting",
+    "Do not widen Drive sharing on 1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7",
+    "Never invent listings, dates, metrics, certs or test results"
+  ],
+  "prompt_upgrade": {
+    "display_mode": "compact",
+    "_display_modes": "silent = upgrade internally, show nothing | compact = one 'Interpreted as' line at top of the reply | full = show the whole upgraded prompt before acting | preview = show the upgraded prompt and wait for approval"
+  }
+}
