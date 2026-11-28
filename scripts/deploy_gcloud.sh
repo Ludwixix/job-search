@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+export PATH="$HOME/google-cloud-sdk/bin:$PATH"
 REGION="${GCP_REGION:-australia-southeast1}"
 SERVICE="${GCP_SERVICE:-job-command-center}"
 PROJECT="${GCP_PROJECT:-$(gcloud config get-value project 2>/dev/null || true)}"
