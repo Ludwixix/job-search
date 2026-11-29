@@ -6,97 +6,557 @@
 <title>Sam's Job Command Center</title>
 <style>
 :root{--bg:#0f1420;--panel:#171e2e;--panel2:#1d2639;--line:#2a3550;--tx:#e8edf7;--mut:#8b97b3;--acc:#5b9dff;--ok:#3ecf8e;--warn:#f5b84b;--bad:#ff6b6b;--vio:#a78bfa}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-a{color:var(--acc);text-decoration:none}button,select,input,textarea{font:inherit;color:inherit}
-header{position:sticky;top:0;z-index:5;background:rgba(15,20,32,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-h1{font-size:17px;margin:0}h1 small{display:block;color:var(--mut);font-weight:400;font-size:11px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+a{color:var(--acc);text-decoration:none}
+button,select,input,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:rgba(15,20,32,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0;line-height:1.25}
+h1 small{display:block;color:var(--mut);font-weight:400;font-size:11px;margin-top:2px}
 nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
-nav button{background:none;border:1px solid transparent;color:var(--mut);padding:6px 12px;border-radius:8px;cursor:pointer}
+nav button{background:none;border:1px solid transparent;color:var(--mut);padding:6px 12px;border-radius:8px;cursor:pointer;min-height:40px;display:inline-flex;align-items:center;gap:4px}
 nav button.on{background:var(--panel2);border-color:var(--line);color:var(--tx)}
-nav .n{background:var(--acc);color:#07101f;border-radius:9px;padding:0 6px;font-size:11px;margin-left:5px;font-weight:700}
+nav .n{background:var(--acc);color:#07101f;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px;font-weight:700}
 main{max-width:1200px;margin:0 auto;padding:16px}
-.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
-.btn:hover{border-color:var(--acc)}.btn.pri{background:var(--acc);color:#07101f;border-color:var(--acc);font-weight:600}
-.btn.ok{background:var(--ok);color:#06180f;border-color:var(--ok);font-weight:600}.btn.done{opacity:.55}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
-.grid{display:grid;gap:12px}.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin-right:4px}
-.badge.new{background:var(--vio);color:#12062e;border-color:var(--vio);font-weight:700}.badge.warn{color:var(--warn);border-color:var(--warn)}
-.badge.ok{color:var(--ok);border-color:var(--ok)}.badge.bad{color:var(--bad);border-color:var(--bad)}.badge.A{color:var(--acc);border-color:var(--acc)}.badge.B{color:var(--ok);border-color:var(--ok)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:40px;line-height:1.2;white-space:nowrap}
+.btn.sm{font-size:12px;padding:6px 10px;min-height:40px}
+.btn:hover{border-color:var(--acc)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.pri{background:var(--acc);color:#07101f;border-color:var(--acc);font-weight:600}
+.btn.ok{background:var(--ok);color:#06180f;border-color:var(--ok);font-weight:600}
+.btn.done{opacity:.55}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}
+.grid{display:grid;gap:12px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin-right:4px;margin-bottom:3px;line-height:1.3}
+.badge.new{background:var(--vio);color:#12062e;border-color:var(--vio);font-weight:700}
+.badge.warn{color:var(--warn);border-color:var(--warn);background:rgba(245,184,75,.08)}
+.badge.ok{color:var(--ok);border-color:var(--ok);background:rgba(62,207,142,.08)}
+.badge.bad{color:var(--bad);border-color:var(--bad);background:rgba(255,107,107,.08)}
+.badge.A{color:var(--acc);border-color:var(--acc)}
+.badge.B{color:var(--ok);border-color:var(--ok)}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:20px 0 8px}
-.today .item{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.today .item:first-child{border-top:0}
-.ico{font-size:18px;width:26px;text-align:center}.mut{color:var(--mut)}.sm{font-size:12px}
-.q{margin-bottom:10px;border-left:3px solid var(--acc)}.q.B{border-left-color:var(--ok)}.q.sel{outline:2px solid var(--acc)}
-.q h3{margin:0 0 2px;font-size:15px}.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.step{display:flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px}
-.step b{width:20px;height:20px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:11px}.step.d b{background:var(--ok);color:#06180f}
+.today .item{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.today .item:first-child{border-top:0}
+.today .item-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ico{font-size:18px;width:26px;text-align:center;flex-shrink:0}
+.mut{color:var(--mut)}.sm{font-size:12px}
+.q{margin-bottom:12px;border-left:3px solid var(--acc)}
+.q.B{border-left-color:var(--ok)}
+.q.tier1{border-left-width:4px;box-shadow:inset 0 0 0 1px rgba(62,207,142,.22)}
+.q.tier3{border-left-color:var(--warn)}
+.q.sel{outline:2px solid var(--acc)}
+.q h3{margin:2px 0 3px;font-size:15px}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.step{display:flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px;flex-wrap:wrap}
+.step b{width:20px;height:20px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:11px;flex-shrink:0}
+.step.d b{background:var(--ok);color:#06180f}
+.poolwarn{background:rgba(245,184,75,.1);border:1px solid rgba(245,184,75,.45);border-radius:8px;padding:7px 10px;color:var(--warn);margin-top:8px}
+.kobox{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.5);border-radius:8px;padding:7px 10px;color:#ffb4b4;margin-top:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:6px 11px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;min-height:40px;color:var(--tx)}
+.chip:hover{border-color:var(--acc);color:#fff}
+.hotlead{border-left:4px solid var(--ok);padding-left:10px}
 .kan{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;overflow-x:auto}
-.col{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:120px}
+.kan.list-view{grid-template-columns:1fr;overflow-x:visible}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:100px;min-width:0}
 .col h4{margin:4px 6px 8px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between}
-.k{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:8px}.k.due{border-color:var(--warn)}.k.hot{border-color:var(--ok)}
-.k b{display:block}.k select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px;margin-top:6px;width:100%}
-.k textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;margin-top:6px;min-height:46px;display:none}
+.k{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;min-width:0;overflow-wrap:anywhere}
+.k.due{border-color:var(--warn)}.k.hot{border-color:var(--ok)}
+.k b{display:block}
+.k select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:6px;width:100%;min-height:40px}
+.k textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:6px;min-height:64px;display:none}
+.k-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.contact-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.ilink{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px;border-radius:8px;background:rgba(91,157,255,.08);border:1px solid rgba(91,157,255,.25);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.pipe-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .bar{height:8px;border-radius:4px;background:var(--acc);margin-top:3px}
 table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}th{color:var(--mut);font-weight:500}
-input.s{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:220px}
-.warnbox{background:rgba(245,184,75,.1);border:1px solid var(--warn);border-radius:10px;padding:8px 12px;color:var(--warn);font-size:12px;margin-bottom:12px}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ok);color:#06180f;padding:8px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;font-weight:600;z-index:9}
-#toast.on{opacity:1}kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
-#pdfmodal{position:fixed;inset:0;background:rgba(7,10,18,.82);z-index:20;display:none;align-items:center;justify-content:center;padding:16px}
-#pdfmodal.on{display:flex}
-#pdfbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(920px,100%);height:min(88vh,860px);display:flex;flex-direction:column;overflow:hidden}
+input.s{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:210px;min-height:40px}
+.warnbox{background:rgba(245,184,75,.1);border:1px solid var(--warn);border-radius:10px;padding:8px 12px;color:var(--warn);font-size:12px;margin-bottom:10px}
+.cli-code{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;margin:6px 0}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ok);color:#06180f;padding:9px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;font-weight:600;z-index:40;max-width:92vw;text-align:center}
+#toast.on{opacity:1}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
+.ab-drawer{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 16px;display:none}
+.ab-drawer.on{display:block}
+.ab-wrap{max-width:1200px;margin:0 auto}
+.ab-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.ab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px}
+.ab-sec{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.ab-sec h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+#pdfmodal,#outreachmodal{position:fixed;inset:0;background:rgba(7,10,18,.82);z-index:25;display:none;align-items:center;justify-content:center;padding:16px}
+#pdfmodal.on,#outreachmodal.on{display:flex}
+#pdfbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(940px,100%);height:min(88vh,860px);display:flex;flex-direction:column;overflow:hidden}
 #pdfbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+#pdfbar select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px;max-width:100%;min-width:0;flex:1 1 220px}
+#pdf-fallback{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #pdfframe{flex:1;width:100%;border:0;background:#fff}
-@media(max-width:800px){.kan{grid-template-columns:repeat(4,240px)}nav{margin-left:0}}
+#om-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+#om-bar,#om-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+#om-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
+#om-form{padding:14px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+#om-form input,#om-form textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#om-form input{min-height:40px}
+.om-label-row{display:flex;justify-content:space-between;align-items:center}
+@media(max-width:768px){
+  header{padding:10px 12px;gap:8px}
+  h1{flex:1 1 100%}
+  input.s{width:100%;min-width:0;flex:1 1 100%}
+  nav{width:100%;margin-left:0}
+  nav button{flex:1 1 auto;justify-content:center}
+  main{padding:12px}
+  .steps{flex-direction:column;align-items:stretch}
+  .step{justify-content:space-between}
+  .kan:not(.list-view){grid-template-columns:repeat(4,240px)}
+  #pdfmodal,#outreachmodal{padding:8px}
+  #pdfbox,#om-box{height:92vh;max-height:92vh}
+}
 </style>
 </head>
 <body>
 <header>
   <h1>🎯 Sam's Job Command Center <small id="sub"></small></h1>
-  <input class="s" id="search" placeholder="Search company / role…  ( / )">
-  <nav id="nav"></nav>
+  <span id="srv-badge" class="badge">📦 Static Mode</span>
+  <input class="s" id="search" placeholder="Search company / role / channel…  ( / )" aria-label="Search listings and applications">
+  <button class="btn sm" id="ab-btn" type="button" onclick="toggleAb()" aria-expanded="false" aria-controls="ab-drawer">📋 Answer Bank</button>
+  <button class="btn sm" id="pdfs-btn" type="button" onclick="openPdfPicker()">📄 All PDFs (13)</button>
+  <nav id="nav" aria-label="Command Center Tabs"></nav>
 </header>
-<main id="main"></main>
-<div id="toast"></div>
-<div id="pdfmodal" onclick="if(event.target===this)closePdf()"><div id="pdfbox">
-  <div id="pdfbar"><b id="pdfname" style="margin-right:auto;font-size:13px"></b>
-    <a id="pdfdl" class="btn pri sm" href="#" download>⬇ Save PDF</a>
-    <a id="pdfnew" class="btn sm" href="#" target="_blank" rel="noopener">↗ Open tab</a>
-    <button class="btn sm" onclick="closePdf()">✕ Close</button>
+<section id="ab-drawer" class="ab-drawer" aria-label="Quick-Fill Answer Bank" hidden>
+  <div class="ab-wrap">
+    <div class="ab-head">
+      <b style="font-size:14px">📋 Quick-Fill Answer Bank &amp; Knockout Guard</b>
+      <input class="s" id="ab-filter" type="text" placeholder="Filter answers, roles, certs, licences, STAR proofs…" aria-label="Filter Answer Bank" oninput="onAbFilter(this.value)">
+      <button class="btn sm" type="button" onclick="toggleAb(false)" style="margin-left:auto">✕ Close</button>
+    </div>
+    <div id="ab-body"></div>
   </div>
-  <div id="pdfhint" class="sm mut" style="padding:6px 14px;border-bottom:1px solid var(--line);display:none">Preview panes sometimes block automatic file downloads. Click <b>Save PDF</b> / <b>Open tab</b>, or download <code>Sam_Job_Command_Center.html</code> from Google Drive and open it directly in Chrome/Safari.</div>
-  <object id="pdfframe" type="application/pdf" data=""><div style="padding:20px;color:#111">Inline PDF viewer is blocked here — use <b>Save PDF</b> or <b>Open tab</b> above, or open the downloaded HTML file from Google Drive directly in your browser.</div></object>
-</div></div>
+</section>
+<main id="main"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="pdfmodal" role="dialog" aria-modal="true" aria-labelledby="pdfname" aria-hidden="true" onclick="if(event.target===this)closePdf()">
+  <div id="pdfbox">
+    <div id="pdfbar">
+      <b id="pdfname" style="font-size:13px"></b>
+      <select id="pdfpicker" aria-label="Choose resume or cover letter PDF" onchange="if(this.value)download(this.value,true)"></select>
+      <div id="pdf-fallback">
+        <a id="pdfnew" class="btn pri sm" href="#" target="_blank" rel="noopener">↗ Open PDF in New Tab</a>
+        <a id="pdfdl" class="btn sm" href="#" download>⬇ Save PDF</a>
+        <a id="pdfdata" class="btn sm" href="#" target="_blank" rel="noopener">📎 Data URL Backup</a>
+      </div>
+      <button class="btn sm" id="pdfclose" type="button" onclick="closePdf()" aria-label="Close PDF viewer">✕ Close</button>
+    </div>
+    <div id="pdfhint" class="sm mut" style="padding:6px 14px;border-bottom:1px solid var(--line);display:none">Mobile &amp; preview panes can restrict inline PDFs — tap <b>Open PDF in New Tab</b> or <b>Save PDF</b> (or <b>Data URL Backup</b>).</div>
+    <iframe id="pdfframe" title="PDF Preview" src="about:blank"></iframe>
+  </div>
+</div>
+
+<div id="outreachmodal" role="dialog" aria-modal="true" aria-labelledby="om-title" aria-hidden="true" onclick="if(event.target===this)closeOutreach()">
+  <div id="om-box">
+    <div id="om-bar">
+      <div style="margin-right:auto;min-width:0">
+        <div id="om-kicker" class="sm mut" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Outreach Composer</div>
+        <b id="om-title" style="font-size:15px"></b>
+        <div id="om-sub" class="sm mut"></div>
+      </div>
+      <button class="btn sm" id="om-close" type="button" onclick="closeOutreach()" aria-label="Close outreach composer">✕ Close</button>
+    </div>
+    <div id="om-hint" class="warnbox" style="margin:10px 14px 0;display:none"></div>
+    <div id="om-form">
+      <label class="sm mut" for="om-to">To (Email or Hiring Contact)</label>
+      <input id="om-to" type="text" placeholder="e.g. talent@company.com or Hiring Manager" oninput="refreshMailto()">
+      <label class="sm mut" for="om-subj">Subject</label>
+      <input id="om-subj" type="text" oninput="refreshMailto()">
+      <div class="om-label-row">
+        <label class="sm mut" for="om-body">Message Body</label>
+        <span id="om-wc" class="sm mut">0 words</span>
+      </div>
+      <textarea id="om-body" rows="9" oninput="refreshMailto()"></textarea>
+      <div id="om-contacts" class="chips"></div>
+    </div>
+    <div id="om-foot">
+      <button class="btn sm" type="button" onclick="copyOutreachBody()">📋 Copy Message</button>
+      <button class="btn sm" type="button" onclick="copyOutreachFull()">📋 Copy Full Email</button>
+      <a id="om-mailto" class="btn pri sm" href="mailto:" target="_blank" rel="noopener" onclick="onMailtoClick()">✉ Open Email Client</a>
+    </div>
+  </div>
+</div>
+
 <script>
 const S = /*__STATE_START__*/null/*__STATE_END__*/;
 const PDFS = /*__PDFS__*/{};
 const KEY = 'jcc.v2';
+function sanitizeOv(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const clean = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) clean[k] = v;
+  }
+  return clean;
+}
 let ov = {};
-try { ov = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}   // per-id overrides: {status,note,applied_at,steps}
+try {
+  const _savedOv = sanitizeOv(JSON.parse(localStorage.getItem(KEY) || '{}'));
+  if (_savedOv) ov = _savedOv;
+} catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ov)); } catch (e) {} };
 const $ = (s, r = document) => r.querySelector(s);
+const byId = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 2400); };
-const today = new Date(S.today + 'T00:00:00');
-const daysAgo = d => Math.floor((today - new Date(d + 'T00:00:00')) / 864e5);
+const jsArg = s => esc(JSON.stringify(String(s ?? '')));
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._tid); toast._tid = setTimeout(() => t.classList.remove('on'), 2600); };
+const today = new Date((S && S.today ? S.today : new Date().toISOString().slice(0, 10)) + 'T00:00:00');
+const daysAgo = d => d ? Math.max(0, Math.floor((today - new Date(String(d).slice(0, 10) + 'T00:00:00')) / 864e5)) : 0;
+
 let tab = 'today', sel = 0, qf = 'all';
+let abOpen = false, abFilter = '';
+let pipeMode = window.innerWidth < 768 ? 'list' : 'kanban';
+let activePdfUrl = null;
+let lastFocus = null;
+let omCtx = null;
+const openNotes = new Set();
+const noteTimers = new Map();
+const srv = { connected: false, checked: false, built_at: null, busy: false, lastMsg: '' };
 
-/* ---------- derived data ---------- */
-const o = id => ov[id] || (ov[id] = {steps: {}});
-const stat = a => (ov[a.id] && ov[a.id].status) || a.status;
-const COLS = [['applied','Applied'],['screen','Screening'],['technical','Interview'],['offer','Offer']];
+/* ---------- clipboard & contacts ---------- */
+async function copyText(text, okMsg = 'Copied to clipboard') {
+  const val = String(text || '');
+  if (!val) { toast('Nothing to copy'); return false; }
+  let ok = false;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(val); ok = true; } catch (e) {}
+  }
+  if (!ok) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand('copy');
+      ta.remove();
+    } catch (e) {}
+  }
+  toast(ok ? okMsg : 'Copy blocked — select & press Cmd+C');
+  return ok;
+}
+
+function extractContacts(txt) {
+  const s = String(txt || '');
+  const phones = [...new Set(s.match(/(?:\+?61|0)[\d ]{8,12}\d/g) || [])].map(x => x.trim());
+  const emails = [...new Set(s.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) || [])];
+  return { phones, emails };
+}
+
+/* ---------- derived data & priority queue ---------- */
+const o = id => {
+  if (!ov[id] || typeof ov[id] !== 'object' || Array.isArray(ov[id])) ov[id] = { steps: {} };
+  return ov[id];
+};
+const stat = a => (ov[a.id] && ov[a.id].status) || a.status || 'applied';
+const COLS = [['applied', 'Applied'], ['screen', 'Screening'], ['technical', 'Interview'], ['offer', 'Offer']];
 const colOf = s => s === 'final' ? 'technical' : s;
-const queue = () => S.listings.filter(l => !(ov['L:' + l.id] && ov['L:' + l.id].applied_at));
-const appliedFromQueue = () => S.listings.filter(l => ov['L:' + l.id] && ov['L:' + l.id].applied_at).map(l => ({
-  id: 'L:' + l.id, company: l.company, role: l.role, status: 'applied', created_at: ov['L:' + l.id].applied_at, notes: l.notes,
-  contacts: {phones: [], emails: []}, age_days: daysAgo(ov['L:' + l.id].applied_at), channel: 'command-center', local: true}));
-const allActive = () => [...S.active, ...appliedFromQueue()].filter(a => !(ov[a.id] && ov[a.id].archived));
-const q = () => $('#search').value.trim().toLowerCase();
-const hit = a => !q() || (a.company + ' ' + a.role + ' ' + (a.location || '')).toLowerCase().includes(q());
-const qList = () => queue().filter(hit).filter(l => qf === 'all' || (qf === 'near' ? !!l.near : l.track === qf));
+const TIER_MAP = { direct: 1, warm: 1, recruiter: 1, seek_direct: 2, seek_search: 3 };
+const inferChannel = l => l.channel_type || (/seek\.com/i.test(l.apply_url || '') ? (/\/job\//i.test(l.apply_url || '') ? 'seek_direct' : 'seek_search') : 'direct');
+const isDirectCh = l => ['direct', 'warm', 'recruiter'].includes(inferChannel(l)) || l.priority_tier === 1;
 
-/* ---------- actions ---------- */
+function queueScore(l) {
+  if (typeof l.priority_score === 'number') return l.priority_score;
+  const ch = inferChannel(l);
+  const tier = l.priority_tier || TIER_MAP[ch] || 3;
+  const tierBonus = tier === 1 ? 1000 : tier === 2 ? 500 : 0;
+  const nearBonus = l.near ? 100 : 0;
+  const fitBonus = (Number(l.fit) || 0) * 15;
+  let urg = 0;
+  if (l.closes_in != null) urg += l.closes_in <= 7 ? 20 : l.closes_in <= 14 ? 10 : 0;
+  if (/immediate/i.test((l.role || '') + ' ' + (l.notes || ''))) urg += 8;
+  if (l.is_new) urg += 5;
+  const ko = l.knockout_warning ? 15 : 0;
+  return tierBonus + nearBonus + fitBonus + urg - ko;
+}
+
+const queue = () => (S.listings || [])
+  .filter(l => !(ov['L:' + l.id] && ov['L:' + l.id].applied_at))
+  .slice()
+  .sort((a, b) => (queueScore(b) - queueScore(a)) || String(a.id).localeCompare(String(b.id)));
+
+const normKey = (co, ro) => `${(co || '').toLowerCase().replace(/[^a-z0-9]/g, '')}|${(ro || '').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+
+const appliedFromQueue = () => {
+  const act = S.active || [];
+  const serverIds = new Set(act.map(a => a.id));
+  const serverPairs = new Set(act.map(a => normKey(a.company, a.role)));
+  return (S.listings || [])
+    .filter(l => ov['L:' + l.id] && ov['L:' + l.id].applied_at)
+    .filter(l => {
+      const entry = ov['L:' + l.id];
+      if (entry.archived || entry.status === 'rejected' || entry.status === 'archive') return false;
+      if (entry.server_id) {
+        if (serverIds.has(entry.server_id)) return false;
+        const srvOv = ov[entry.server_id];
+        if (srvOv && (srvOv.archived || srvOv.status === 'rejected' || srvOv.status === 'archive')) return false;
+        if (srv.connected && !entry.dirty) return false;
+      }
+      if (serverPairs.has(normKey(l.company, l.role))) return false;
+      return true;
+    })
+    .map(l => ({
+      id: 'L:' + l.id,
+      company: l.company,
+      role: l.role,
+      status: (ov['L:' + l.id] && ov['L:' + l.id].status) || 'applied',
+      created_at: ov['L:' + l.id].applied_at,
+      notes: l.notes || '',
+      url: l.apply_url || '',
+      contacts: extractContacts((l.notes || '') + ' ' + (l.outreach_hint || '')),
+      age_days: daysAgo(ov['L:' + l.id].applied_at),
+      channel: l.channel_type || inferChannel(l),
+      followup_text: l.outreach_text ? {
+        subject: 'Following up: ' + l.role + ' — Samuel Ludwig',
+        body: l.outreach_text.body,
+        to_hint: l.outreach_text.to_hint
+      } : null,
+      local: true
+    }));
+};
+
+const allActive = () => [...(S.active || []), ...appliedFromQueue()].filter(a => {
+  if (ov[a.id] && ov[a.id].archived) return false;
+  const st = stat(a);
+  return st !== 'rejected' && st !== 'archive';
+});
+const q = () => ($('#search')?.value || '').trim().toLowerCase();
+const hit = a => !q() || (
+  (a.company || '') + ' ' + (a.role || '') + ' ' + (a.location || '') + ' ' +
+  (a.notes || '') + ' ' + (a.pay || '') + ' ' + (a.channel_type || '') + ' ' +
+  (a.channel || '') + ' ' + (a.outreach_target || '') + ' ' + (a.apply_label || '') + ' ' +
+  (a.gaps || '')
+).toLowerCase().includes(q());
+
+const qList = () => queue().filter(hit).filter(l => {
+  if (qf === 'all') return true;
+  if (qf === 'direct') return isDirectCh(l);
+  if (qf === 'near') return !!l.near;
+  return l.track === qf;
+});
+
+/* ---------- local server sync ---------- */
 const isFramed = () => { try { return window.self !== window.top; } catch (e) { return true; } };
+
+const shouldProbeApi = () =>
+  location.protocol.startsWith('http') &&
+  !/command_center\.html$|\/protected(?:\/|$)/i.test(location.pathname) &&
+  !isFramed();
+
+function resolveServerId(id) {
+  if (String(id).startsWith('L:') && ov[id] && ov[id].server_id) return ov[id].server_id;
+  return id;
+}
+
+async function apiPost(path, body) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {})
+  });
+  const ct = (r.headers.get('content-type') || '').toLowerCase();
+  const data = ct.includes('application/json') ? await r.json() : {};
+  if (!r.ok || data.ok === false) throw new Error(data.error || ('HTTP ' + r.status));
+  return data;
+}
+
+function normalizeActiveRow(a) {
+  if (!a.contacts) a.contacts = extractContacts(a.notes || '');
+  if (a.age_days == null) a.age_days = daysAgo((a.created_at || S.today).slice(0, 10));
+  return a;
+}
+
+async function refreshFromServerData() {
+  const r = await fetch('/api/data', { cache: 'no-store' });
+  const ct = (r.headers.get('content-type') || '').toLowerCase();
+  if (!r.ok || !ct.includes('application/json')) return false;
+  const d = await r.json();
+  if (!d || !Array.isArray(d.active)) return false;
+  Object.assign(S, d);
+  for (const a of S.active) {
+    normalizeActiveRow(a);
+    if (ov[a.id] && typeof ov[a.id] === 'object' && !ov[a.id].dirty) {
+      delete ov[a.id].status;
+      delete ov[a.id].note;
+      delete ov[a.id].archived;
+    }
+    for (const k of Object.keys(ov)) {
+      if (k.startsWith('L:') && ov[k] && typeof ov[k] === 'object' && ov[k].server_id === a.id && !ov[k].dirty) {
+        delete ov[k].archived;
+        delete ov[k].status;
+      }
+    }
+  }
+  save();
+  return true;
+}
+
+async function probeServer(force = false) {
+  if (!force && !shouldProbeApi()) {
+    srv.checked = true;
+    srv.connected = false;
+    updateServerBadge();
+    return false;
+  }
+  try {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 1500);
+    const r = await fetch('/api/health', { cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(tid);
+    const ct = (r.headers.get('content-type') || '').toLowerCase();
+    if (!r.ok || !ct.includes('application/json')) {
+      srv.checked = true; srv.connected = false; updateServerBadge(); return false;
+    }
+    const h = await r.json();
+    if (!h || h.ok !== true || h.mode !== 'local') {
+      srv.checked = true; srv.connected = false; updateServerBadge(); return false;
+    }
+    srv.connected = true;
+    srv.checked = true;
+    srv.built_at = h.built_at || null;
+    await refreshFromServerData();
+    render();
+    return true;
+  } catch (e) {
+    srv.checked = true;
+    srv.connected = false;
+    updateServerBadge();
+    return false;
+  }
+}
+
+function markLinkedQueueArchived(id, targetId, actItem, statusVal, dirtyFlag) {
+  const pair = actItem ? normKey(actItem.company, actItem.role) : '';
+  const nowIso = new Date().toISOString();
+  for (const k of Object.keys(ov)) {
+    if (!k.startsWith('L:')) continue;
+    const entry = ov[k];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    let matches = (k === id || k === targetId || (entry.server_id && (entry.server_id === id || entry.server_id === targetId)));
+    if (!matches && pair) {
+      if (entry.company && entry.role && normKey(entry.company, entry.role) === pair) {
+        matches = true;
+      } else {
+        const lid = k.slice(2);
+        const l = (S.listings || []).find(x => x.id === lid);
+        if (l && normKey(l.company, l.role) === pair) matches = true;
+      }
+    }
+    if (matches) {
+      entry.archived = true;
+      if (statusVal) entry.status = statusVal;
+      entry.dirty = dirtyFlag;
+      entry.updated_at = nowIso;
+    }
+  }
+}
+
+async function syncAppUpdate(id, patch) {
+  if (!srv.connected) return false;
+  const targetId = resolveServerId(id);
+  const actItem = (S.active || []).find(a => a.id === targetId || a.id === id);
+  try {
+    const resp = await apiPost('/api/applications/update', Object.assign({ id: targetId }, patch));
+    if (ov[id] && typeof ov[id] === 'object') ov[id].dirty = false;
+    if (ov[targetId] && typeof ov[targetId] === 'object') ov[targetId].dirty = false;
+    if (patch && patch.archived) {
+      markLinkedQueueArchived(id, targetId, actItem, patch.status || null, false);
+      S.active = (S.active || []).filter(a => a.id !== targetId && a.id !== id);
+      save();
+      render();
+    } else if (resp && resp.application) {
+      save();
+      const idx = (S.active || []).findIndex(a => a.id === targetId);
+      if (idx >= 0) S.active[idx] = normalizeActiveRow(Object.assign({}, S.active[idx], resp.application));
+    } else {
+      save();
+    }
+    return true;
+  } catch (e) {
+    toast('Saved locally (server sync failed)');
+    return false;
+  }
+}
+
+async function syncUiToServer() {
+  if (!srv.connected || srv.busy) return;
+  srv.busy = true; render();
+  try {
+    const res = await apiPost('/api/sync-ui', { ov });
+    for (const k of Object.keys(ov)) {
+      if (ov[k] && typeof ov[k] === 'object') ov[k].dirty = false;
+    }
+    save();
+    await refreshFromServerData();
+    srv.lastMsg = `Synced: ${res.created || 0} created, ${res.updated || 0} updated`;
+    toast(srv.lastMsg);
+  } catch (e) {
+    toast('Sync failed: ' + e.message);
+  } finally {
+    srv.busy = false; render();
+  }
+}
+
+async function refreshPipelineServer() {
+  if (!srv.connected || srv.busy) return;
+  srv.busy = true; render();
+  try {
+    const res = await apiPost('/api/refresh', { no_drive: true });
+    await refreshFromServerData();
+    const sum = res.summary || {};
+    srv.lastMsg = `Refreshed: ${sum.active ?? (S.active || []).length} active`;
+    toast(srv.lastMsg);
+  } catch (e) {
+    toast('Refresh failed: ' + e.message);
+  } finally {
+    srv.busy = false; render();
+  }
+}
+
+async function rebuildServer() {
+  if (!srv.connected || srv.busy) return;
+  srv.busy = true; render();
+  try {
+    if (Object.keys(ov).length) {
+      await apiPost('/api/sync-ui', { ov });
+      for (const k of Object.keys(ov)) {
+        if (ov[k] && typeof ov[k] === 'object') ov[k].dirty = false;
+      }
+      save();
+    }
+    const res = await apiPost('/api/rebuild', {});
+    window.__jccRebuilt = true;
+    await refreshFromServerData();
+    srv.lastMsg = `Rebuilt (${Math.round((res.command_center_bytes || 0) / 1024)} KB) & encrypted`;
+    toast(srv.lastMsg);
+  } catch (e) {
+    toast('Rebuild failed: ' + e.message);
+  } finally {
+    srv.busy = false; render();
+  }
+}
+
+function updateServerBadge() {
+  const b = $('#srv-badge');
+  if (!b) return;
+  if (srv.connected) {
+    b.className = 'badge ok';
+    b.textContent = '🟢 Local Server';
+  } else {
+    b.className = 'badge';
+    b.textContent = '📦 Static Mode';
+  }
+}
+
+/* ---------- PDF preview & download ---------- */
 function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -105,21 +565,82 @@ function saveBlob(blob, name) {
   a.click();
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 5000);
 }
-function openPdfModal(name, blobUrl, dataUrl, framed) {
-  $('#pdfname').textContent = name;
-  $('#pdfdl').href = blobUrl; $('#pdfdl').download = name;
-  $('#pdfnew').href = blobUrl;
-  $('#pdfframe').data = dataUrl;
-  $('#pdfhint').style.display = framed ? 'block' : 'none';
-  $('#pdfmodal').classList.add('on');
+
+function populatePdfPicker(selectedName) {
+  const selEl = $('#pdfpicker');
+  if (!selEl) return;
+  const metaMap = S.pdfs_meta || {};
+  const names = Object.keys(metaMap).length ? Object.keys(metaMap) : Object.keys(PDFS || {});
+  const resumes = [], covers = [];
+  for (const n of names.sort()) {
+    const m = metaMap[n] || { filename: n, kind: /Cover_Letter/i.test(n) ? 'cover' : 'resume', pages: '?', bytes: 0 };
+    const lbl = `${n.replace(/^Sam_Ludwig_/, '').replace(/\.pdf$/i, '').replace(/_/g, ' ')} (${m.pages}p${m.bytes ? ' · ' + Math.round(m.bytes / 1024) + ' KB' : ''})`;
+    const opt = `<option value="${esc(n)}"${n === selectedName ? ' selected' : ''}>${esc(lbl)}</option>`;
+    if (m.kind === 'cover') covers.push(opt);
+    else resumes.push(opt);
+  }
+  selEl.innerHTML =
+    (resumes.length ? `<optgroup label="Resumes (${resumes.length})">${resumes.join('')}</optgroup>` : '') +
+    (covers.length ? `<optgroup label="Cover Letters (${covers.length})">${covers.join('')}</optgroup>` : '');
+  if (selectedName) selEl.value = selectedName;
 }
-function closePdf() { $('#pdfmodal').classList.remove('on'); $('#pdfframe').data = ''; }
+
+function openPdfModal(name, viewUrl, dataUrl, framed) {
+  if (!$('#pdfmodal').classList.contains('on')) lastFocus = document.activeElement;
+  if (activePdfUrl && activePdfUrl !== viewUrl) {
+    try { URL.revokeObjectURL(activePdfUrl); } catch (e) {}
+    activePdfUrl = null;
+  }
+  if (viewUrl.startsWith('blob:')) activePdfUrl = viewUrl;
+  populatePdfPicker(name);
+  $('#pdfname').textContent = name;
+  $('#pdfdl').href = viewUrl;
+  $('#pdfdl').download = name;
+  $('#pdfnew').href = viewUrl;
+  if (dataUrl) {
+    $('#pdfdata').href = dataUrl;
+    $('#pdfdata').style.display = 'inline-flex';
+  } else {
+    $('#pdfdata').style.display = 'none';
+  }
+  $('#pdfframe').src = viewUrl;
+  $('#pdfhint').style.display = (framed || window.innerWidth < 768) ? 'block' : 'none';
+  $('#pdfmodal').classList.add('on');
+  $('#pdfmodal').setAttribute('aria-hidden', 'false');
+}
+
+function closePdf() {
+  const modal = $('#pdfmodal');
+  modal.classList.remove('on');
+  modal.setAttribute('aria-hidden', 'true');
+  $('#pdfframe').src = 'about:blank';
+  if (activePdfUrl) {
+    try { URL.revokeObjectURL(activePdfUrl); } catch (e) {}
+    activePdfUrl = null;
+  }
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+  lastFocus = null;
+}
+
 function download(name, previewOnly = false) {
-  const raw = PDFS[name];
-  if (!raw) { toast('Missing PDF: ' + name); return false; }
+  const raw = PDFS && PDFS[name];
+  if (!raw) {
+    if (srv.connected && name) {
+      const url = '/pdfs/' + encodeURIComponent(name);
+      if (!previewOnly) {
+        const a = document.createElement('a');
+        a.href = url; a.download = name; a.style.display = 'none';
+        document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1500);
+      }
+      if (previewOnly || isFramed()) openPdfModal(name, url, '', isFramed());
+      return true;
+    }
+    toast('Missing PDF: ' + name);
+    return false;
+  }
   const b = atob(raw), u = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
-  const blob = new Blob([u], {type: 'application/pdf'});
+  const blob = new Blob([u], { type: 'application/pdf' });
   const blobUrl = URL.createObjectURL(blob);
   const dataUrl = 'data:application/pdf;base64,' + raw;
   if (!previewOnly) {
@@ -132,143 +653,832 @@ function download(name, previewOnly = false) {
   if (previewOnly || isFramed()) {
     openPdfModal(name, blobUrl, dataUrl, isFramed());
   } else {
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+    setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }, 10000);
   }
   return true;
 }
-const step = (l, k) => { o('L:' + l.id).steps[k] = true; save(); };
-function openJob(id) { const l = S.listings.find(x => x.id === id); step(l, 'open'); window.open(l.apply_url, '_blank'); render(); }
+
+function openPdfPicker() {
+  const names = Object.keys(S.pdfs_meta || PDFS || {}).sort();
+  if (!names.length) { toast('No PDFs available'); return; }
+  const curQ = tab === 'queue' ? qList()[sel] : null;
+  const pick = (curQ && curQ.resume_pdf) || names.find(n => !/Cover_Letter/i.test(n)) || names[0];
+  download(pick, true);
+}
+
+/* ---------- Answer Bank Drawer & Chips ---------- */
+function toggleAb(force) {
+  abOpen = typeof force === 'boolean' ? force : !abOpen;
+  const dr = $('#ab-drawer');
+  const btn = $('#ab-btn');
+  dr.classList.toggle('on', abOpen);
+  dr.hidden = !abOpen;
+  btn.setAttribute('aria-expanded', String(abOpen));
+  if (abOpen) {
+    renderAb();
+    setTimeout(() => $('#ab-filter')?.focus(), 0);
+  }
+}
+
+function onAbFilter(val) {
+  abFilter = String(val || '').trim().toLowerCase();
+  renderAb();
+}
+
+function abMatch(label, val) {
+  if (!abFilter) return true;
+  return (String(label || '') + ' ' + String(val || '')).toLowerCase().includes(abFilter);
+}
+
+function abChipHtml(label, val, msg) {
+  if (!abMatch(label, val)) return '';
+  return `<button type="button" class="chip" data-ab-copy="1" onclick="copyText(${jsArg(val)}, ${jsArg(msg || (label + ' copied'))})">📋 <b>${esc(label)}:</b> <span>${esc(val)}</span></button>`;
+}
+
+function renderAb() {
+  const box = $('#ab-body');
+  if (!box) return;
+  const ab = S.answer_bank || {};
+  const bas = ab.basics || {};
+  const pay = ab.pay_expectations || {};
+  const certs = ab.certs_held || [];
+  const lics = ab.licences_held || [];
+  const roles = ab.roles_timeline || [];
+  const proofs = ab.star_proofs || [];
+  const notHeld = ab.not_held || [];
+
+  const basicChips = [
+    abChipHtml('Name', bas.name),
+    abChipHtml('Email', bas.email),
+    abChipHtml('Phone', bas.phone),
+    abChipHtml('LinkedIn', bas.linkedin),
+    abChipHtml('Location', bas.location),
+    abChipHtml('Commute', bas.commute_base),
+    abChipHtml('Work Rights', bas.work_rights),
+    abChipHtml('Experience', bas.experience_years),
+    abChipHtml('Notice', bas.notice_period),
+  ].filter(Boolean).join('');
+
+  const roleChips = roles
+    .filter(r => abMatch(r.employer + ' ' + r.title, r.copy_text))
+    .map(r => `<button type="button" class="chip" onclick="copyText(${jsArg(r.copy_text)}, 'Role timeline copied')">📋 <b>${esc(r.years)}</b> ${esc(r.employer)} — ${esc(r.title)}</button>`)
+    .join('');
+
+  const certChips = [
+    certs.length && abMatch('Verified Certs', certs.join(', '))
+      ? `<button type="button" class="chip" onclick="copyText(${jsArg(certs.join(', '))}, 'Verified certs copied')">📋 <b>Copy all certs:</b> ${esc(certs.join(', '))}</button>`
+      : '',
+    ...certs.filter(c => abMatch('Cert', c)).map(c => `<button type="button" class="chip" onclick="copyText(${jsArg(c)}, 'Cert copied')">📋 ${esc(c)}</button>`)
+  ].filter(Boolean).join('');
+
+  const licChips = [
+    lics.length && abMatch('Verified Licences', lics.join(', '))
+      ? `<button type="button" class="chip" onclick="copyText(${jsArg(lics.join(', '))}, 'Verified licences copied')">📋 <b>Copy all licences:</b> ${esc(lics.join(', '))}</button>`
+      : '',
+    ...lics.filter(c => abMatch('Licence', c)).map(c => `<button type="button" class="chip" onclick="copyText(${jsArg(c)}, 'Licence copied')">📋 ${esc(c)}</button>`)
+  ].filter(Boolean).join('');
+
+  const payChips = [
+    abChipHtml('Track A Pay', pay.track_a),
+    abChipHtml('Track B Pay', pay.track_b),
+    abChipHtml('Casual Floor', pay.casual_floor),
+  ].filter(Boolean).join('');
+
+  const starChips = proofs
+    .filter(p => abMatch(p.title, p.xyz))
+    .map(p => `<button type="button" class="chip" style="border-radius:10px;text-align:left;white-space:normal" onclick="copyText(${jsArg(p.xyz)}, 'STAR proof copied')">📋 <b>${esc(p.title)}:</b> <span class="mut">${esc(p.xyz)}</span></button>`)
+    .join('');
+
+  const koRows = notHeld
+    .filter(n => abMatch(n.item, n.knockout_guidance))
+    .map(n => `<div class="sm" style="margin-top:4px">🚫 <b>${esc(n.item)}:</b> ${esc(n.knockout_guidance)}</div>`)
+    .join('');
+
+  const sections = [];
+  if (basicChips) sections.push(`<div class="ab-sec"><h3>Verified Basics</h3><div class="chips">${basicChips}</div></div>`);
+  if (roleChips) sections.push(`<div class="ab-sec"><h3>Year-Only Roles Timeline</h3><div class="chips">${roleChips}</div></div>`);
+  if (certChips || licChips) sections.push(`<div class="ab-sec"><h3>Verified Certs &amp; Licences</h3><div class="chips">${certChips}${licChips}</div></div>`);
+  if (payChips) sections.push(`<div class="ab-sec"><h3>Pay Expectations</h3><div class="chips">${payChips}</div></div>`);
+  if (starChips) sections.push(`<div class="ab-sec" style="grid-column:1/-1"><h3>STAR / XYZ Proof Bullets</h3><div class="chips">${starChips}</div></div>`);
+  if (koRows) sections.push(`<div class="kobox" style="grid-column:1/-1"><b>🚫 Knockout Guard — NOT HELD (Do NOT Claim)</b>${koRows}</div>`);
+
+  box.innerHTML = sections.length
+    ? `<div class="ab-grid">${sections.join('')}</div>`
+    : '<div class="sm mut">No Answer Bank items match that filter.</div>';
+}
+
+function copyAbChip(kind, extra) {
+  const ab = S.answer_bank || {};
+  const bas = ab.basics || {};
+  const pay = ab.pay_expectations || {};
+  const lics = ab.licences_held || [];
+  const proofs = ab.star_proofs || [];
+  const map = {
+    work_rights: [bas.work_rights, 'Work rights copied'],
+    commute: [bas.commute_base, 'Balaclava <=15km commute copied'],
+    exp: [bas.experience_years, 'Experience copied'],
+    notice: [bas.notice_period, 'Notice period copied'],
+    pay_A: [pay.track_a, 'Track A pay expectation copied'],
+    pay_B: [pay.track_b, 'Track B pay expectation copied'],
+    casual_floor: [pay.casual_floor, 'Casual pay floor copied'],
+    contact: [[bas.phone, bas.email].filter(Boolean).join(' | '), 'Phone + Email copied'],
+    certs: [(ab.certs_held || []).join(', '), 'Verified certs copied'],
+    licences: [lics.join(', '), 'Verified licences copied'],
+    vic_lic: [lics[0] || '', 'VIC Driver Licence copied'],
+    white_card: [lics[1] || '', 'White Card copied'],
+    acma: [lics[2] || '', 'ACMA Open Cabler copied'],
+    star: [proofs[Number(extra)]?.xyz || '', 'STAR proof copied'],
+  };
+  const pair = map[kind];
+  if (!pair || !pair[0]) { toast('Answer Bank item unavailable'); return; }
+  copyText(pair[0], pair[1]);
+}
+
+function cardQuickChips(l) {
+  const ab = S.answer_bank || {};
+  if (!ab.basics) return '';
+  const chips = [
+    ['work_rights', 'Work Rights'],
+    ['commute', 'Balaclava <=15km'],
+    ['exp', '6+ yrs Exp'],
+    ['notice', 'Notice'],
+    [l.track === 'B' ? 'pay_B' : 'pay_A', l.track === 'B' ? 'Track B Pay' : 'Track A Pay'],
+    ['contact', 'Phone + Email'],
+  ];
+  const rpdf = l.resume_pdf || '';
+  if (l.track === 'A') {
+    chips.push(['certs', 'Verified Certs']);
+    if (/AHPRA|VicGov|VSBA/i.test(rpdf)) {
+      chips.push(['star', 'STAR: 660k M365', 0], ['star', 'STAR: PS7/Graph', 1], ['star', 'STAR: Essential 8', 2]);
+    } else if (/IT_Support|ServiceStream/i.test(rpdf)) {
+      chips.push(['star', 'STAR: 660k SLA', 0], ['star', 'STAR: Intune -35%', 3], ['star', 'STAR: YellowSnow', 4]);
+    } else {
+      chips.push(['star', 'STAR: Rollouts/Ops', 5]);
+    }
+  } else {
+    chips.push(['vic_lic', 'VIC Licence + Car'], ['white_card', 'White Card']);
+    if (/Field_Tech/i.test(rpdf)) chips.push(['acma', 'ACMA Cabler']);
+    chips.push(['casual_floor', 'Casual Floor'], ['star', 'STAR: Rollouts/Logistics', 5]);
+  }
+  return `<div class="chips">${chips.map(([k, lbl, ex]) =>
+    `<button type="button" class="chip" onclick="copyAbChip(${jsArg(k)}, ${ex ?? 0})">⚡ ${esc(lbl)}</button>`
+  ).join('')}</div>`;
+}
+
+/* ---------- Outreach & Follow-Up Composer Modal ---------- */
+const EMAIL_ONLY_RE = /^[^\s@?&#\/\\:,;]+@[^\s@?&#\/\\:,;]+\.[^\s@?&#\/\\:,;]+$/;
+
+function findListingOutreach(a) {
+  const k = normKey(a.company, a.role);
+  const m = (S.listings || []).find(l => normKey(l.company, l.role) === k);
+  return m && m.outreach_text ? m.outreach_text : null;
+}
+
+function synthesizeFollowup(a) {
+  const role = a.role && a.role !== '(see email)' ? a.role : 'the open role';
+  const co = a.company || 'your team';
+  const c = a.contacts || {};
+  const toHint = (c.emails && c.emails[0]) || (c.phones && c.phones[0]) || ('Hiring Team — ' + co);
+  const subject = `Following up: ${role} — Samuel Ludwig`;
+  const body =
+    `Hi Hiring Team,\n\n` +
+    `I applied for ${role} at ${co} and wanted to briefly follow up on my application. ` +
+    `With 6+ years of Australian experience and immediate availability from Balaclava VIC, ` +
+    `I'd welcome a quick 10-minute chat if the role is still open.\n\n` +
+    `Best,\nSamuel (Sam) Ludwig\n0405 993 245`;
+  return { subject, body, to_hint: toHint };
+}
+
+function openOutreach(mode, id) {
+  lastFocus = document.activeElement;
+  omCtx = { mode, id };
+  let title = '', sub = '', kicker = '', hint = '', toVal = '', subj = '', body = '', contacts = { phones: [], emails: [] };
+
+  if (mode === 'listing') {
+    const l = (S.listings || []).find(x => x.id === id);
+    if (!l) return;
+    const ot = l.outreach_text || {};
+    kicker = 'Direct Outreach Composer';
+    title = `${l.company} — ${l.role}`;
+    sub = `${inferChannel(l)} · ${l.location || ''}`;
+    hint = l.outreach_hint || '';
+    toVal = ot.to_hint || l.outreach_target || '';
+    subj = ot.subject || `${l.role} — Samuel Ludwig`;
+    body = ot.body || l.quick_pitch || '';
+    contacts = extractContacts((l.notes || '') + ' ' + (l.outreach_hint || '') + ' ' + toVal);
+  } else {
+    const a = allActive().find(x => x.id === id);
+    if (!a) return;
+    const ft = a.followup_text || findListingOutreach(a) || synthesizeFollowup(a);
+    kicker = 'Follow-Up Composer';
+    title = `${a.company} — ${a.role}`;
+    sub = `${stat(a)} · ${a.age_days ?? 0}d ago`;
+    hint = a.next_action || '';
+    contacts = a.contacts || extractContacts(a.notes || '');
+    toVal = ft.to_hint || (contacts.emails && contacts.emails[0]) || (contacts.phones && contacts.phones[0]) || ('Hiring Team — ' + a.company);
+    subj = ft.subject || `Following up: ${a.role} — Samuel Ludwig`;
+    body = ft.body || '';
+  }
+
+  $('#om-kicker').textContent = kicker;
+  $('#om-title').textContent = title;
+  $('#om-sub').textContent = sub;
+  const hintEl = $('#om-hint');
+  if (hint) {
+    hintEl.textContent = '💡 ' + hint;
+    hintEl.style.display = 'block';
+  } else {
+    hintEl.textContent = '';
+    hintEl.style.display = 'none';
+  }
+  $('#om-to').value = toVal;
+  $('#om-subj').value = subj;
+  $('#om-body').value = body;
+
+  const cPills = [
+    ...(contacts.emails || []).map(em => `<button type="button" class="chip" onclick="$('#om-to').value=${jsArg(em)};refreshMailto();toast('Recipient set to ' + ${jsArg(em)})">✉️ Use ${esc(em)}</button>`),
+    ...(contacts.phones || []).map(ph => `<a class="chip" href="tel:${esc(ph.replace(/\s+/g, ''))}">📞 Call ${esc(ph)}</a>`)
+  ];
+  $('#om-contacts').innerHTML = cPills.join('');
+
+  refreshMailto();
+  const modal = $('#outreachmodal');
+  modal.classList.add('on');
+  modal.setAttribute('aria-hidden', 'false');
+  setTimeout(() => $('#om-body').focus(), 0);
+}
+
+function refreshMailto() {
+  const to = ($('#om-to').value || '').trim();
+  const subj = $('#om-subj').value || '';
+  const body = $('#om-body').value || '';
+  const words = body.trim() ? body.trim().split(/\s+/).length : 0;
+  const wc = $('#om-wc');
+  wc.textContent = words + ' words' + (words > 120 ? ' (trim <120)' : '');
+  wc.style.color = words > 120 ? 'var(--warn)' : '';
+  const recipient = EMAIL_ONLY_RE.test(to) ? to : '';
+  $('#om-mailto').href = `mailto:${recipient}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+}
+
+function markOutreachStepIfListing() {
+  if (omCtx && omCtx.mode === 'listing') {
+    const l = (S.listings || []).find(x => x.id === omCtx.id);
+    if (l) { step(l, 'outreach'); render(); }
+  }
+}
+
+async function copyOutreachBody() {
+  await copyText($('#om-body').value, 'Outreach message copied');
+  markOutreachStepIfListing();
+}
+
+async function copyOutreachFull() {
+  const to = ($('#om-to').value || '').trim();
+  const subj = ($('#om-subj').value || '').trim();
+  const body = $('#om-body').value || '';
+  const full = `${to ? 'To: ' + to + '\n' : ''}Subject: ${subj}\n\n${body}`;
+  await copyText(full, 'Full email copied');
+  markOutreachStepIfListing();
+}
+
+function onMailtoClick() {
+  markOutreachStepIfListing();
+}
+
+function closeOutreach() {
+  const modal = $('#outreachmodal');
+  modal.classList.remove('on');
+  modal.setAttribute('aria-hidden', 'true');
+  omCtx = null;
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+  lastFocus = null;
+}
+
+/* ---------- Queue / Pipeline Actions ---------- */
+const step = (l, k) => {
+  const e = o('L:' + l.id);
+  if (!e.steps || typeof e.steps !== 'object' || Array.isArray(e.steps)) e.steps = {};
+  e.steps[k] = true;
+  save();
+};
+
+function openJob(id) {
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l) return;
+  step(l, 'open');
+  window.open(l.apply_url, '_blank', 'noopener');
+  render();
+}
+
 function getResume(id) {
-  const l = S.listings.find(x => x.id === id);
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l) return;
   if (download(l.resume_pdf)) {
-    step(l, 'resume'); render();
+    step(l, 'resume');
+    render();
     toast(isFramed() ? 'Opened PDF viewer (preview panes can block downloads)' : 'Resume downloaded – upload it in the form');
   }
 }
-function viewResume(id) { const l = S.listings.find(x => x.id === id); download(l.resume_pdf, true); }
+
+function viewResume(id) {
+  const l = (S.listings || []).find(x => x.id === id);
+  if (l) download(l.resume_pdf, true);
+}
+
 function getCoverPdf(id) {
-  const l = S.listings.find(x => x.id === id);
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l || !l.cover_letter_pdf) return;
   if (download(l.cover_letter_pdf)) {
-    step(l, 'cover'); render();
+    step(l, 'cover');
+    render();
     toast(isFramed() ? 'Opened cover letter PDF viewer' : 'Cover letter PDF downloaded');
   }
 }
-async function copyCover(id) { const l = S.listings.find(x => x.id === id); try { await navigator.clipboard.writeText(l.cover_text); } catch (e) {} step(l, 'cover'); render(); toast('Cover letter copied – paste into the form'); }
-function submitted(id) { o('L:' + id).applied_at = S.today; save(); render(); toast('Moved to pipeline – follow-up date set (+7 days)'); }
-function undo(id) { delete ov['L:' + id]; save(); render(); }
-function setStatus(id, v) { if (v === 'archive') o(id).archived = true; else o(id).status = v; save(); render(); }
-function setNote(id, v) { o(id).note = v; save(); }
-const tgl = id => { const t = $('#n-' + id); t.style.display = t.style.display === 'block' ? 'none' : 'block'; };
-function exportData() { saveBlob(new Blob([JSON.stringify(ov, null, 1)], {type: 'application/json'}), 'jcc-progress-' + S.today + '.json'); }
-function importData(f) { const r = new FileReader(); r.onload = () => { ov = JSON.parse(r.result); save(); render(); toast('Progress restored'); }; r.readAsText(f); }
+
+async function copyCover(id) {
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l) return;
+  const hasCover = Boolean(l.cover_text && l.cover_text.trim());
+  const txt = hasCover ? l.cover_text : (l.quick_pitch || '');
+  await copyText(txt, hasCover ? 'Cover letter copied – paste into the form' : 'Quick pitch copied – paste into intro/message box');
+  step(l, 'cover');
+  render();
+}
+
+async function submitted(id) {
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l) return;
+  const ch = l.channel_type || inferChannel(l);
+  ov['L:' + id] = Object.assign(o('L:' + id), {
+    applied_at: S.today,
+    status: 'applied',
+    channel: ch,
+    company: l.company,
+    role: l.role,
+    resume_variant: l.resume_pdf || '',
+    url: l.apply_url || '',
+    dirty: true,
+    updated_at: new Date().toISOString()
+  });
+  delete ov['L:' + id].archived;
+  save();
+  render();
+  toast('Moved to pipeline – follow-up date set (+7 days)');
+
+  if (srv.connected) {
+    try {
+      const resp = await apiPost('/api/applications', {
+        listing_id: l.id,
+        company: l.company,
+        role: l.role,
+        channel: ch,
+        resume_variant: l.resume_pdf || '',
+        fit_score: l.fit ?? null,
+        url: l.apply_url || '',
+        notes: l.notes || '',
+        status: 'applied'
+      });
+      if (resp && resp.application) {
+        ov['L:' + id].server_id = resp.application.id;
+        ov['L:' + id].dirty = false;
+        save();
+        const appRow = normalizeActiveRow(Object.assign({}, resp.application));
+        if (!(S.active || []).some(a => a.id === appRow.id)) {
+          S.active.push(appRow);
+        }
+        render();
+      }
+    } catch (e) {
+      toast('Saved locally (server sync failed)');
+    }
+  }
+}
+
+function undo(id) {
+  delete ov['L:' + id];
+  save();
+  render();
+}
+
+function setStatus(id, v) {
+  const targetId = resolveServerId(id);
+  const actItem = (S.active || []).find(x => x.id === id || x.id === targetId);
+  if (v === 'archive' || v === 'rejected') {
+    const nowIso = new Date().toISOString();
+    if (v === 'rejected') o(id).status = 'rejected';
+    o(id).archived = true;
+    o(id).dirty = true;
+    o(id).updated_at = nowIso;
+    if (targetId !== id) {
+      if (v === 'rejected') o(targetId).status = 'rejected';
+      o(targetId).archived = true;
+      o(targetId).dirty = true;
+      o(targetId).updated_at = nowIso;
+    }
+    markLinkedQueueArchived(id, targetId, actItem, v === 'rejected' ? 'rejected' : null, true);
+    if (actItem && v === 'rejected') actItem.status = 'rejected';
+    save();
+    render();
+    syncAppUpdate(id, v === 'rejected' ? { status: 'rejected', archived: true } : { archived: true });
+  } else {
+    o(id).status = v;
+    o(id).dirty = true;
+    o(id).updated_at = new Date().toISOString();
+    if (actItem) actItem.status = v;
+    save();
+    render();
+    syncAppUpdate(id, { status: v });
+  }
+}
+
+function markFollowed(id) {
+  Object.assign(o(id), { followed: 1, followed_at: S.today, dirty: true, updated_at: new Date().toISOString() });
+  const a = (S.active || []).find(x => x.id === id);
+  if (a) a.followed_at = S.today;
+  save();
+  render();
+  toast('Marked followed up');
+  syncAppUpdate(id, { followed_at: S.today });
+}
+
+function onNoteInput(id, v) {
+  Object.assign(o(id), { note: v, dirty: true, updated_at: new Date().toISOString() });
+  const a = (S.active || []).find(x => x.id === id);
+  if (a) a.notes = v;
+  save();
+  const np = byId('np-' + id);
+  if (np) np.textContent = v ? '📝 ' + v.slice(0, 140) : '';
+  if (srv.connected) {
+    clearTimeout(noteTimers.get(id));
+    noteTimers.set(id, setTimeout(() => {
+      noteTimers.delete(id);
+      syncAppUpdate(id, { notes: v });
+    }, 500));
+  }
+}
+
+function flushNote(id, v) {
+  clearTimeout(noteTimers.get(id));
+  noteTimers.delete(id);
+  Object.assign(o(id), { note: v, dirty: true, updated_at: new Date().toISOString() });
+  const a = (S.active || []).find(x => x.id === id);
+  if (a) a.notes = v;
+  save();
+  const np = byId('np-' + id);
+  if (np) np.textContent = v ? '📝 ' + v.slice(0, 140) : '';
+  if (srv.connected) syncAppUpdate(id, { notes: v });
+}
+
+function tgl(id) {
+  const ta = byId('n-' + id);
+  if (!ta) return;
+  if (openNotes.has(id)) {
+    openNotes.delete(id);
+    ta.style.display = 'none';
+  } else {
+    openNotes.add(id);
+    ta.style.display = 'block';
+    ta.focus();
+  }
+}
+
+function exportData() {
+  saveBlob(new Blob([JSON.stringify(ov, null, 1)], { type: 'application/json' }), 'jcc-progress-' + S.today + '.json');
+}
+
+function importData(f) {
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(r.result);
+      const clean = sanitizeOv(parsed);
+      if (!clean) {
+        throw new Error('Invalid progress object');
+      }
+      ov = clean;
+      save();
+      render();
+      toast('Progress restored');
+    } catch (e) {
+      toast('Invalid JSON file');
+    }
+  };
+  r.readAsText(f);
+}
+
+function goToListing(id) {
+  tab = 'queue';
+  qf = 'all';
+  const idx = qList().findIndex(x => x.id === id);
+  sel = idx >= 0 ? idx : 0;
+  render();
+  setTimeout(() => byId('q' + sel)?.scrollIntoView({ block: 'center' }), 0);
+}
 
 /* ---------- views ---------- */
-const phone = p => `<a href="tel:${esc(p.replace(/\s/g, ''))}">📞 ${esc(p)}</a>`;
-const mail = e => `<a href="mailto:${esc(e)}">✉️ ${esc(e)}</a>`;
+const phone = p => `<a class="ilink" href="tel:${esc(p.replace(/\s/g, ''))}">📞 ${esc(p)}</a>`;
+const mail = e => `<a class="ilink" href="mailto:${esc(e)}">✉️ ${esc(e)}</a>`;
+
+function channelBadge(l) {
+  const ch = inferChannel(l);
+  if (ch === 'direct') return '<span class="badge ok">🎯 Direct Portal</span>';
+  if (ch === 'warm') return '<span class="badge ok">🤝 Warm Lead</span>';
+  if (ch === 'recruiter') return '<span class="badge ok">📞 Recruiter Direct</span>';
+  if (ch === 'seek_direct') return '<span class="badge">SEEK Ad</span>';
+  return '<span class="badge warn">⚠️ SEEK Search · &gt;100-Pool Risk</span>';
+}
 
 function viewToday() {
   const act = allActive().filter(hit);
-  const hot = act.filter(a => ['screen','technical','final','offer'].includes(stat(a)) || (a.next_action && /ACTION|Call|reschedule|interview/i.test(a.next_action)));
-  const due = act.filter(a => stat(a) === 'applied' && (a.age_days >= 7) && !hot.includes(a) && !(ov[a.id] && ov[a.id].followed));
+  const hot = act.filter(a => ['screen', 'technical', 'final', 'offer'].includes(stat(a)) || /ACTION|Call|reschedule|interview/i.test((a.next_action || '') + ' ' + (a.notes || '')));
+  const due = act.filter(a => stat(a) === 'applied' && (a.age_days >= 7) && !hot.includes(a) && !(ov[a.id] && (ov[a.id].followed || ov[a.id].followed_at)) && !a.followed_at);
   const qq = queue().filter(hit);
-  const hotRow = a => `<div class="item"><div class="ico">🔥</div><div style="flex:1"><b>${esc(a.company)}</b> – ${esc(a.role)} <span class="badge ok">${esc(stat(a))}</span>
-    <div class="sm mut">${esc(a.next_action || a.notes.slice(0, 160))}</div>
-    <div class="sm">${a.url ? `<a href="${esc(a.url)}" target="_blank">🔗 Open</a> · ` : ''}${a.contacts.phones.map(phone).join(' · ')} ${a.contacts.emails.map(mail).join(' · ')}</div></div></div>`;
-  const dueRow = a => `<div class="item"><div class="ico">⏰</div><div style="flex:1"><b>${esc(a.company)}</b> – ${esc(a.role)} <span class="badge warn">${a.age_days}d, no reply</span>
-    <div class="sm mut">Send a 3-line follow-up (template: <i>templates/outreach_templates.md</i>)</div></div>
-    <button class="btn sm" onclick="ov['${esc(a.id)}']=Object.assign(o('${esc(a.id)}'),{followed:1});save();render()">Done</button></div>`;
-  const qRow = l => `<div class="item"><div class="ico">${l.track === 'B' ? '💵' : '🚀'}</div><div style="flex:1"><b>${esc(l.company)}</b> – ${esc(l.role)} ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
-    <div class="sm mut">${esc(l.pay)} · ${esc(l.location)}${l.closes_in != null ? ' · closes in ' + l.closes_in + 'd' : ''}</div></div>
-    <button class="btn pri sm" onclick="go('queue')">Apply →</button></div>`;
-  const m = S.metrics.overall;
+
+  const hotRow = a => {
+    const isFollowed = Boolean((ov[a.id] && (ov[a.id].followed || ov[a.id].followed_at)) || a.followed_at);
+    return `<div class="item hotlead" data-app-id="${esc(a.id)}">
+      <div class="ico">🔥</div>
+      <div style="flex:1;min-width:220px">
+        <b>${esc(a.company)}</b> – ${esc(a.role)} <span class="badge ok">${esc(stat(a))}</span>${isFollowed ? '<span class="badge">✓ Followed</span>' : ''}
+        <div class="sm mut">${esc(a.next_action || (a.notes || '').slice(0, 160))}</div>
+        ${(a.url || (a.contacts?.phones || []).length || (a.contacts?.emails || []).length)
+          ? `<div class="sm contact-row">${a.url ? `<a class="ilink" href="${esc(a.url)}" target="_blank" rel="noopener">🔗 Open</a>` : ''}${(a.contacts?.phones || []).map(phone).join('')}${(a.contacts?.emails || []).map(mail).join('')}</div>`
+          : ''}
+      </div>
+      <div class="item-act">
+        <button type="button" class="btn pri sm" onclick="openOutreach('active',${jsArg(a.id)})">✉ Draft Follow-Up</button>
+        ${isFollowed ? '' : `<button type="button" class="btn sm" onclick="markFollowed(${jsArg(a.id)})">✓ Mark Followed</button>`}
+      </div>
+    </div>`;
+  };
+
+  const dueRow = a => `<div class="item" data-app-id="${esc(a.id)}">
+    <div class="ico">⏰</div>
+    <div style="flex:1;min-width:220px">
+      <b>${esc(a.company)}</b> – ${esc(a.role)} <span class="badge warn">${a.age_days}d, no reply</span>
+      <div class="sm mut">${a.followup_text?.to_hint ? 'To: ' + esc(a.followup_text.to_hint) + ' · ' : ''}Concise 3-line follow-up ready in Composer</div>
+    </div>
+    <div class="item-act">
+      <button type="button" class="btn pri sm" onclick="openOutreach('active',${jsArg(a.id)})">✉ Compose Follow-Up</button>
+      <button type="button" class="btn sm" onclick="markFollowed(${jsArg(a.id)})">✓ Done / Mark Followed</button>
+    </div>
+  </div>`;
+
+  const qRow = l => `<div class="item" data-listing-id="${esc(l.id)}">
+    <div class="ico">${l.track === 'B' ? '💵' : '🚀'}</div>
+    <div style="flex:1;min-width:220px">
+      ${channelBadge(l)}<b>${esc(l.company)}</b> – ${esc(l.role)} ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
+      <div class="sm mut">${esc(l.pay)} · ${esc(l.location)}${l.closes_in != null ? ' · closes in ' + l.closes_in + 'd' : ''}</div>
+    </div>
+    <div class="item-act">
+      <button type="button" class="btn pri sm" onclick="goToListing(${jsArg(l.id)})">Apply →</button>
+    </div>
+  </div>`;
+
+  const m = (S.metrics && S.metrics.overall) || { rate: 0, screens: 0, n: 0 };
   return `<div class="grid g3">
-    <div class="card"><div class="mut sm">ACTIVE PIPELINE</div><div style="font-size:30px;font-weight:700">${act.length}</div><div class="sm mut">recent & live only · ${S.archived} archived</div></div>
+    <div class="card"><div class="mut sm">ACTIVE PIPELINE</div><div style="font-size:30px;font-weight:700">${act.length}</div><div class="sm mut">recent &amp; live only · ${S.archived || 0} archived</div></div>
     <div class="card"><div class="mut sm">NEEDS ACTION TODAY</div><div style="font-size:30px;font-weight:700;color:var(--warn)">${hot.length + due.length + qq.length}</div><div class="sm mut">${hot.length} live leads · ${due.length} follow-ups · ${qq.length} to apply</div></div>
     <div class="card"><div class="mut sm">ALL-TIME SCREEN RATE</div><div style="font-size:30px;font-weight:700">${m.rate}%</div><div class="sm mut">${m.screens} of ${m.n} applications reached a screen</div></div></div>
-    <h2>🔥 Live leads – do these first</h2><div class="card today">${hot.map(hotRow).join('') || '<div class="mut">Nothing live. Apply to something below.</div>'}</div>
-    <h2>⏰ Follow-ups due</h2><div class="card today">${due.map(dueRow).join('') || '<div class="mut">No follow-ups due.</div>'}</div>
+    <h2>⚡ Immediate Action Leads (${hot.length})</h2><div class="card today">${hot.map(hotRow).join('') || '<div class="mut">Nothing live. Apply to something below.</div>'}</div>
+    <h2>⏰ Follow-ups due (${due.length})</h2><div class="card today">${due.map(dueRow).join('') || '<div class="mut">No follow-ups due.</div>'}</div>
     <h2>🚀 Next to apply (${qq.length})</h2><div class="card today">${qq.map(qRow).join('') || '<div class="mut">Queue clear – run a listing refresh.</div>'}</div>`;
 }
 
 function viewQueue() {
   const allq = queue().filter(hit), qq = qList(), done = appliedFromQueue();
-  const pills = [['all', `All (${allq.length})`], ['near', `📍 Near Balaclava (${allq.filter(l => l.near).length})`], ['A', `Track A · Career (${allq.filter(l => l.track === 'A').length})`], ['B', `Track B · Fast Income (${allq.filter(l => l.track === 'B').length})`]];
-  const fbar = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${pills.map(([k, lbl]) => `<button class="btn sm ${qf === k ? 'pri' : ''}" onclick="qf='${k}';sel=0;render()">${lbl}</button>`).join('')}</div>`;
+  if (qq.length === 0) sel = 0;
+  else if (sel >= qq.length) sel = qq.length - 1;
+  else if (sel < 0) sel = 0;
+  const pills = [
+    ['all', `All (${allq.length})`],
+    ['direct', `🎯 Direct Portals (${allq.filter(isDirectCh).length})`],
+    ['near', `📍 Near <=15km (${allq.filter(l => l.near).length})`],
+    ['A', `Track A (${allq.filter(l => l.track === 'A').length})`],
+    ['B', `Track B (${allq.filter(l => l.track === 'B').length})`]
+  ];
+  const fbar = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${pills.map(([k, lbl]) =>
+    `<button type="button" class="btn sm ${qf === k ? 'pri' : ''}" data-qf="${esc(k)}" onclick="qf=${jsArg(k)};sel=0;render()">${esc(lbl)}</button>`
+  ).join('')}</div>`;
+
   const card = (l, i) => {
-    const st = (ov['L:' + l.id] || {steps: {}}).steps || {};
-    return `<div class="card q ${l.track} ${i === sel ? 'sel' : ''}" id="q${i}">
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between"><div>
-      <span class="badge ${l.track}">Track ${l.track}</span>${l.is_new ? '<span class="badge new">NEW</span>' : ''}${l.near ? '<span class="badge ok">📍 Close to home</span>' : ''}${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}${l.posted ? `<span class="badge">posted ${daysAgo(l.posted)}d ago</span>` : '<span class="badge">checked ' + daysAgo(l.last_verified) + 'd ago</span>'}
-      <h3>${esc(l.company)} – ${esc(l.role)}</h3><div class="sm mut">${esc(l.pay)} · ${esc(l.type)} · ${esc(l.location)} · fit ${'★'.repeat(l.fit)}${'☆'.repeat(5 - l.fit)}</div></div></div>
-    <div class="sm" style="margin-top:6px">${esc(l.notes)}</div><div class="sm mut">Gap: ${esc(l.gaps)}</div>
-    <div class="steps">
-      <div class="step ${st.open ? 'd' : ''}"><b>1</b>Open job <button class="btn pri sm" onclick="openJob('${l.id}')">Open ↗</button></div>
-      <div class="step ${st.resume ? 'd' : ''}"><b>2</b>${esc(l.resume_pdf.replace('Sam_Ludwig_Resume_', '').replace('.pdf', ''))} <button class="btn sm" onclick="getResume('${l.id}')">⬇ Resume PDF</button><button class="btn sm" onclick="viewResume('${l.id}')" title="View PDF">👁</button></div>
-      ${l.cover_text ? `<div class="step ${st.cover ? 'd' : ''}"><b>3</b>Cover letter <button class="btn sm" onclick="copyCover('${l.id}')">📋 Copy</button>${l.cover_letter_pdf ? `<button class="btn sm" onclick="getCoverPdf('${l.id}')">⬇ PDF</button>` : ''}</div>` : ''}
-      <div class="step"><b>✓</b><button class="btn ok sm" onclick="submitted('${l.id}')">I submitted it</button></div></div></div>`;
+    const st = (ov['L:' + l.id] || { steps: {} }).steps || {};
+    const tierCls = isDirectCh(l) ? 'tier1' : (inferChannel(l) === 'seek_search' ? 'tier3' : '');
+    const hasCover = Boolean(l.cover_text && l.cover_text.trim());
+    const hasStep3 = hasCover || Boolean(l.quick_pitch);
+    return `<div class="card q ${esc(l.track)} ${tierCls} ${i === sel ? 'sel' : ''}" id="q${i}" data-listing-id="${esc(l.id)}">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between">
+        <div style="min-width:0;flex:1">
+          ${channelBadge(l)}
+          <span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span>
+          ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
+          ${l.near ? '<span class="badge ok">📍 Close to home</span>' : ''}
+          ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
+          ${l.posted ? `<span class="badge">posted ${daysAgo(l.posted)}d ago</span>` : `<span class="badge">checked ${daysAgo(l.last_verified)}d ago</span>`}
+          <h3>${esc(l.company)} – ${esc(l.role)}</h3>
+          <div class="sm mut">${esc(l.pay)} · ${esc(l.type)} · ${esc(l.location)} · fit ${'★'.repeat(l.fit || 0)}${'☆'.repeat(Math.max(0, 5 - (l.fit || 0)))}</div>
+        </div>
+      </div>
+      <div class="sm" style="margin-top:6px">${esc(l.notes)}</div>
+      <div class="sm mut">Gap: ${esc(l.gaps)}</div>
+      ${l.knockout_warning ? `<div class="kobox sm">🚫 <b>Knockout Guard:</b> ${esc(l.knockout_warning)}</div>` : ''}
+      ${l.pool_warning ? `<div class="poolwarn sm">⚠️ <b>Pool Warning:</b> ${esc(l.pool_warning)} — <b>Pair with Direct Outreach</b>${l.outreach_hint ? ` · ${esc(l.outreach_hint)}` : ''}</div>` : ''}
+      ${cardQuickChips(l)}
+      <div class="steps">
+        <div class="step ${st.open ? 'd' : ''}"><b>1</b>Open job <button type="button" class="btn pri sm" onclick="openJob(${jsArg(l.id)})">Open ↗</button></div>
+        <div class="step ${st.resume ? 'd' : ''}"><b>2</b>${esc((l.resume_pdf || '').replace('Sam_Ludwig_Resume_', '').replace('.pdf', ''))} <button type="button" class="btn sm" onclick="getResume(${jsArg(l.id)})">⬇ Resume PDF</button><button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})" title="Preview PDF">👁 Preview</button></div>
+        ${hasStep3 ? `<div class="step ${st.cover ? 'd' : ''}"><b>3</b>${hasCover ? 'Cover letter' : 'Quick pitch'} <button type="button" class="btn sm" data-action="copy-cover" onclick="copyCover(${jsArg(l.id)})">📋 ${hasCover ? 'Copy Cover' : 'Copy Pitch'}</button>${l.cover_letter_pdf ? `<button type="button" class="btn sm" onclick="getCoverPdf(${jsArg(l.id)})">⬇ PDF</button>` : ''}</div>` : ''}
+        <div class="step ${st.outreach ? 'd' : ''}"><b>✉</b>Outreach <button type="button" class="btn sm" data-action="outreach" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Composer</button></div>
+        <div class="step"><b>✓</b><button type="button" class="btn ok sm" onclick="submitted(${jsArg(l.id)})">I submitted it</button></div>
+      </div>
+    </div>`;
   };
-  return `<div class="sm mut" style="margin-bottom:8px">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> select · <kbd>o</kbd> open job · <kbd>r</kbd> resume PDF · <kbd>c</kbd> copy cover · <kbd>a</kbd> mark submitted</div>${fbar}
+
+  return `<div class="sm mut" style="margin-bottom:8px">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> select · <kbd>o</kbd> open job · <kbd>r</kbd> resume PDF · <kbd>c</kbd> copy cover/pitch · <kbd>a</kbd> mark submitted · <kbd>/</kbd> search</div>${fbar}
     ${qq.map(card).join('') || '<div class="card mut">No jobs match this filter.</div>'}
-    ${done.length ? '<h2>Submitted via this page</h2>' + done.map(l => `<div class="card sm" style="margin-bottom:6px">✅ ${esc(l.company)} – ${esc(l.role)} <span class="mut">${l.created_at}</span> <button class="btn sm" onclick="undo('${l.id.slice(2)}')">undo</button></div>`).join('') : ''}`;
+    ${done.length ? '<h2>Submitted via this page</h2>' + done.map(l => `<div class="card sm" style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">✅ ${esc(l.company)} – ${esc(l.role)} <span class="mut">${esc(l.created_at)} · ${esc(l.channel)}</span> <button type="button" class="btn sm" onclick="undo(${jsArg(l.id.slice(2))})">undo</button></div>`).join('') : ''}`;
 }
 
 function viewPipeline() {
   const act = allActive().filter(hit);
   const k = a => {
-    const st = stat(a), due = st === 'applied' && a.age_days >= 7, hot = ['screen','technical','final','offer'].includes(st);
-    return `<div class="k ${due ? 'due' : hot ? 'hot' : ''}"><b>${esc(a.company)}</b><span class="sm">${esc(a.role)}</span>
+    const st = stat(a), due = st === 'applied' && a.age_days >= 7, hot = ['screen', 'technical', 'final', 'offer'].includes(st);
+    const curNote = (ov[a.id] && ov[a.id].note !== undefined) ? ov[a.id].note : (a.notes || '');
+    const isOpen = openNotes.has(a.id);
+    return `<div class="k ${due ? 'due' : hot ? 'hot' : ''}" data-app-id="${esc(a.id)}">
+      <b>${esc(a.company)}</b><span class="sm">${esc(a.role)}</span>
       <div class="sm mut">${a.age_days}d ago · ${esc(a.channel || '')}</div>
       ${a.next_action ? `<div class="sm" style="color:${due ? 'var(--warn)' : 'var(--tx)'}">➜ ${esc(a.next_action)}</div>` : ''}
-      <div class="sm">${a.contacts.phones.map(phone).join(' · ')} ${a.contacts.emails.map(mail).join(' · ')}</div>
-      ${(ov[a.id] || {}).note ? `<div class="sm mut">📝 ${esc(ov[a.id].note)}</div>` : ''}
-      <textarea id="n-${esc(a.id)}" placeholder="Note…" onchange="setNote('${esc(a.id)}',this.value)">${esc((ov[a.id] || {}).note || '')}</textarea>
-      <select onchange="setStatus('${esc(a.id)}',this.value)">
+      ${((a.contacts?.phones || []).length || (a.contacts?.emails || []).length)
+        ? `<div class="sm contact-row">${(a.contacts?.phones || []).map(phone).join('')}${(a.contacts?.emails || []).map(mail).join('')}</div>`
+        : ''}
+      <div class="sm mut" id="np-${esc(a.id)}" style="margin-top:4px">${curNote ? '📝 ' + esc(curNote.slice(0, 140)) : ''}</div>
+      <textarea id="n-${esc(a.id)}" style="display:${isOpen ? 'block' : 'none'}" placeholder="Note…" oninput="onNoteInput(${jsArg(a.id)},this.value)" onchange="flushNote(${jsArg(a.id)},this.value)">${esc(curNote)}</textarea>
+      <select aria-label="Move application status" onchange="setStatus(${jsArg(a.id)},this.value)">
         <option value="" disabled selected>Move to…</option>
-        ${COLS.map(c => `<option value="${c[0]}">${c[1]}</option>`).join('')}<option value="rejected">Rejected → archive</option><option value="archive">Archive (closed/ghosted)</option></select>
-      <a class="sm" href="#" onclick="tgl('${esc(a.id)}');return false">📝 note</a></div>`;
+        ${COLS.map(c => `<option value="${c[0]}"${st === c[0] ? ' disabled' : ''}>${c[1]}</option>`).join('')}
+        <option value="rejected">Rejected → archive</option>
+        <option value="archive">Archive (closed/ghosted)</option>
+      </select>
+      <div class="k-acts">
+        <button type="button" class="btn sm" onclick="tgl(${jsArg(a.id)})">📝 note</button>
+        <button type="button" class="btn sm" onclick="openOutreach('active',${jsArg(a.id)})">✉ Follow-up</button>
+      </div>
+    </div>`;
   };
-  const cols = COLS.map(([key, label]) => { const xs = act.filter(a => colOf(stat(a)) === key); return `<div class="col"><h4>${label}<span>${xs.length}</span></h4>${xs.map(k).join('')}</div>`; }).join('');
-  return `<div class="sm mut" style="margin-bottom:8px">Only recent & live applications (applied ≤30 d, interviews ≤45 d). Everything else auto-archives on refresh – never deleted.</div><div class="kan">${cols}</div>`;
+  const cols = COLS.map(([key, label]) => {
+    const xs = act.filter(a => colOf(stat(a)) === key);
+    return `<div class="col"><h4>${label}<span>${xs.length}</span></h4>${xs.map(k).join('') || '<div class="sm mut" style="padding:4px 6px">Empty</div>'}</div>`;
+  }).join('');
+  return `<div class="pipe-bar">
+      <div class="sm mut">Only recent &amp; live applications (applied ≤30 d, interviews ≤45 d). Everything else auto-archives on refresh.</div>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn sm ${pipeMode === 'list' ? 'pri' : ''}" id="pipe-list-btn" onclick="pipeMode='list';render()">☰ Stacked List</button>
+        <button type="button" class="btn sm ${pipeMode === 'kanban' ? 'pri' : ''}" id="pipe-kan-btn" onclick="pipeMode='kanban';render()">▦ Kanban</button>
+      </div>
+    </div>
+    <div class="kan ${pipeMode === 'list' ? 'list-view' : ''}">${cols}</div>`;
 }
 
 function viewInsights() {
-  const m = S.metrics, ch = Object.entries(m.channels), mx = Math.max(...ch.map(c => c[1].rate), 1);
+  const m = S.metrics || { channels: {}, reasons: {} };
+  const ch = Object.entries(m.channels || {}), mx = Math.max(...ch.map(c => c[1].rate), 1);
   const lr = S.last_run || {}, g = lr.gmail || {};
-  return `<div class="grid g3"><div class="card"><h2 style="margin-top:0">Screen rate by channel (all-time)</h2>
-    ${ch.map(([k, v]) => `<div class="sm" style="margin-top:8px">${esc(k)} <span class="mut">${v.screens}/${v.n}</span> <b>${v.rate}%</b><div class="bar" style="width:${Math.max(3, v.rate / mx * 100)}%"></div></div>`).join('')}
-    <div class="sm mut" style="margin-top:10px">Learning rule: favour direct / employer-portal applications; SEEK/LinkedIn mass-apply converts worst.</div></div>
+  const wf = S.workflow_cmds || {
+    sync_rebuild_encrypt: 'python3 scripts/job_cli.py sync-ui jcc-progress.json && python3 scripts/refresh.py --no-drive && python3 scripts/build_dashboard.py',
+    redeploy: 'bash scripts/deploy_gcloud.sh'
+  };
+  const dirtyCount = Object.values(ov).filter(v => v && v.dirty).length;
+
+  const workflowCard = srv.connected
+    ? `<div class="card" id="workflow-panel">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <span class="badge ok">🟢 Local Server Connected</span>
+          ${srv.built_at ? `<span class="sm mut">Built: ${esc(srv.built_at)}</span>` : ''}
+          ${dirtyCount ? `<span class="badge warn">${dirtyCount} unsynced local edit(s)</span>` : ''}
+          ${srv.lastMsg ? `<span class="sm ok">${esc(srv.lastMsg)}</span>` : ''}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn pri sm" id="wf-sync-btn" ${srv.busy ? 'disabled' : ''} onclick="syncUiToServer()">🔄 Sync Local Changes</button>
+          <button type="button" class="btn sm" id="wf-refresh-btn" ${srv.busy ? 'disabled' : ''} onclick="refreshPipelineServer()">📬 Sync Gmail &amp; Refresh</button>
+          <button type="button" class="btn ok sm" id="wf-rebuild-btn" ${srv.busy ? 'disabled' : ''} onclick="rebuildServer()">🔨 Rebuild &amp; Encrypt</button>
+        </div>
+        <div class="sm mut" style="margin-top:8px">Connected to <code>app/server.py</code>. Changes auto-sync to <code>data/applications.jsonl</code>; Gmail stays strictly read-only.</div>
+      </div>`
+    : `<div class="card" id="workflow-panel">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+          <span class="badge">📦 Static / Offline Mode</span>
+          <span class="sm mut">Persisting clicks in <code>localStorage</code> + embedded snapshot</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <button type="button" class="btn pri sm" onclick="exportData()">⬇ Export Progress JSON</button>
+          <label class="btn sm">⬆ Import Progress JSON<input type="file" accept=".json,application/json" hidden onchange="importData(this.files[0])"></label>
+        </div>
+        <div class="sm"><b>Sync + Rebuild + Encrypt CLI</b></div>
+        <div class="cli-code" id="wf-cmd-sync">${esc(wf.sync_rebuild_encrypt)}</div>
+        <button type="button" class="btn sm" onclick="copyText(${jsArg(wf.sync_rebuild_encrypt)}, 'Sync + Rebuild CLI copied')">📋 Copy Sync + Rebuild CLI</button>
+        <div class="sm" style="margin-top:10px"><b>Redeploy CLI</b></div>
+        <div class="cli-code" id="wf-cmd-redeploy">${esc(wf.redeploy)}</div>
+        <button type="button" class="btn sm" onclick="copyText(${jsArg(wf.redeploy)}, 'Redeploy CLI copied')">📋 Copy Redeploy CLI</button>
+      </div>`;
+
+  return `<div class="grid g3">
+    <div class="card"><h2 style="margin-top:0">Screen rate by channel (all-time)</h2>
+      ${ch.map(([k, v]) => `<div class="sm" style="margin-top:8px">${esc(k)} <span class="mut">${v.screens}/${v.n}</span> <b>${v.rate}%</b><div class="bar" style="width:${Math.max(3, v.rate / mx * 100)}%"></div></div>`).join('')}
+      <div class="sm mut" style="margin-top:10px">Learning rule: favour direct / employer-portal applications; SEEK/LinkedIn mass-apply converts worst.</div>
+    </div>
     <div class="card"><h2 style="margin-top:0">Last refresh</h2><div class="sm">${esc(S.generated)}</div>
       <div class="sm mut">New from Gmail: ${(g.new || []).length} · Rejections: ${(g.rejected || []).length} · Closed postings: ${(g.closed || []).length}</div>
       <div class="sm" style="margin-top:8px">${(g.new || []).map(x => '＋ ' + esc(x)).join('<br>')}</div>
-      <div class="sm mut" style="margin-top:8px">${(g.rejected || []).map(x => '✖ ' + esc(x)).join('<br>')}</div></div>
-    <div class="card"><h2 style="margin-top:0">Archive (${S.archived})</h2>${Object.entries(m.reasons).map(([k, v]) => `<div class="sm">${esc(k)}: <b>${v}</b></div>`).join('')}
-      <div class="sm mut" style="margin-top:8px">Archived rows still feed the learning stats.</div></div></div>
-    <h2>Backup</h2><div class="card sm">Your clicks (applied, notes, moves) are saved in this browser. <button class="btn sm" onclick="exportData()">⬇ Export progress</button>
-      <label class="btn sm">⬆ Import<input type="file" hidden onchange="importData(this.files[0])"></label></div>
-    <h2>How to refresh</h2><div class="card sm">Ask the agent <b>“refresh my job search”</b> or run <code>python3 scripts/refresh.py</code> – it scans Gmail (read-only), archives stale rows, adds new listings and rebuilds this page.</div>`;
+      <div class="sm mut" style="margin-top:8px">${(g.rejected || []).map(x => '✖ ' + esc(x)).join('<br>')}</div>
+    </div>
+    <div class="card"><h2 style="margin-top:0">Archive (${S.archived || 0})</h2>${Object.entries(m.reasons || {}).map(([k, v]) => `<div class="sm">${esc(k)}: <b>${v}</b></div>`).join('')}
+      <div class="sm mut" style="margin-top:8px">Archived rows still feed the learning stats.</div>
+    </div>
+  </div>
+  <h2>Workflow &amp; Sync</h2>${workflowCard}
+  <h2>Backup</h2>
+  <div class="card sm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span>Export or restore browser progress overrides (<code>localStorage</code>).</span>
+    <button type="button" class="btn sm" onclick="exportData()">⬇ Export progress</button>
+    <label class="btn sm">⬆ Import<input type="file" accept=".json,application/json" hidden onchange="importData(this.files[0])"></label>
+  </div>`;
 }
 
-/* ---------- shell ---------- */
+/* ---------- shell & focus-preserving render ---------- */
 const go = t => { tab = t; sel = 0; render(); window.scrollTo(0, 0); };
+
 function render() {
   const nq = queue().length, na = allActive().length;
+  updateServerBadge();
+  const pdfCount = Object.keys(S.pdfs_meta || PDFS || {}).length;
+  if ($('#pdfs-btn')) $('#pdfs-btn').textContent = `📄 All PDFs (${pdfCount})`;
   $('#sub').textContent = `${S.generated} · ${na} active · ${nq} to apply`;
-  $('#nav').innerHTML = [['today','Today'],['queue','Apply queue'],['pipeline','Pipeline'],['insights','Insights']].map(([k, l]) =>
-    `<button class="${tab === k ? 'on' : ''}" onclick="go('${k}')">${l}${k === 'queue' ? `<span class="n">${nq}</span>` : k === 'pipeline' ? `<span class="n">${na}</span>` : ''}</button>`).join('');
-  $('#main').innerHTML = {today: viewToday, queue: viewQueue, pipeline: viewPipeline, insights: viewInsights}[tab]();
+  $('#nav').innerHTML = [['today', 'Today'], ['queue', 'Apply queue'], ['pipeline', 'Pipeline'], ['insights', 'Insights']].map(([k, l]) =>
+    `<button type="button" class="${tab === k ? 'on' : ''}" onclick="go(${jsArg(k)})">${l}${k === 'queue' ? `<span class="n">${nq}</span>` : k === 'pipeline' ? `<span class="n">${na}</span>` : ''}</button>`).join('');
+
+  const main = $('#main');
+  const ae = document.activeElement;
+  let focusSnap = null;
+  if (ae && main.contains(ae) && ae.id) {
+    focusSnap = {
+      id: ae.id,
+      ss: typeof ae.selectionStart === 'number' ? ae.selectionStart : null,
+      se: typeof ae.selectionEnd === 'number' ? ae.selectionEnd : null
+    };
+  }
+  main.innerHTML = { today: viewToday, queue: viewQueue, pipeline: viewPipeline, insights: viewInsights }[tab]();
+  if (focusSnap) {
+    const el = byId(focusSnap.id);
+    if (el) {
+      try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (_) {} }
+      if (focusSnap.ss !== null && typeof el.setSelectionRange === 'function') {
+        try { el.setSelectionRange(focusSnap.ss, focusSnap.se); } catch (e) {}
+      }
+    }
+  }
+  if (abOpen) renderAb();
 }
-$('#search').addEventListener('input', render);
+
+$('#search').addEventListener('input', () => { sel = 0; render(); });
+
 document.addEventListener('keydown', e => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return; }
+  const outOpen = $('#outreachmodal')?.classList.contains('on');
+  const pdfOpen = $('#pdfmodal')?.classList.contains('on');
+  const abDrawerOpen = abOpen || $('#ab-drawer')?.classList.contains('on');
+  if (e.key === 'Escape') {
+    if (outOpen) { e.preventDefault(); closeOutreach(); return; }
+    if (pdfOpen) { e.preventDefault(); closePdf(); return; }
+    if (abDrawerOpen) { e.preventDefault(); toggleAb(false); return; }
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) e.target.blur();
+    return;
+  }
+  if (outOpen || pdfOpen || abDrawerOpen) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); $('#search').focus(); return; }
-  if (e.key >= '1' && e.key <= '4') return go(['today','queue','pipeline','insights'][+e.key - 1]);
+  if (e.key >= '1' && e.key <= '4') return go(['today', 'queue', 'pipeline', 'insights'][+e.key - 1]);
   if (tab !== 'queue') return;
-  const qq = qList(), l = qq[sel]; if (!l) return;
-  if (e.key === 'j') { sel = Math.min(sel + 1, qq.length - 1); render(); $('#q' + sel).scrollIntoView({block: 'center'}); }
-  if (e.key === 'k') { sel = Math.max(sel - 1, 0); render(); $('#q' + sel).scrollIntoView({block: 'center'}); }
-  if (e.key === 'o') openJob(l.id); if (e.key === 'r') getResume(l.id); if (e.key === 'c' && l.cover_text) copyCover(l.id); if (e.key === 'a') submitted(l.id);
+  const qq = qList();
+  if (!qq.length) return;
+  if (sel < 0 || sel >= qq.length) sel = Math.max(0, Math.min(sel, qq.length - 1));
+  if (e.key === 'j') { sel = Math.min(sel + 1, qq.length - 1); render(); byId('q' + sel)?.scrollIntoView({ block: 'center' }); return; }
+  if (e.key === 'k') { sel = Math.max(sel - 1, 0); render(); byId('q' + sel)?.scrollIntoView({ block: 'center' }); return; }
+  const l = qq[sel];
+  if (!l) return;
+  if (e.key === 'o') openJob(l.id);
+  if (e.key === 'r') getResume(l.id);
+  if (e.key === 'c' && (l.cover_text || l.quick_pitch)) copyCover(l.id);
+  if (e.key === 'a') submitted(l.id);
 });
-render();
+
+function init() {
+  if (!S) return;
+  render();
+  probeServer();
+}
+init();
 </script>
 </body>
 </html>

@@ -1,326 +1,389 @@
 #!/usr/bin/env python3
-"""Local Web Command Center for Job Search, Quick-Apply & Gmail Sync."""
+"""Local Web Command Center for Job Search, Progressive API Sync & Refresh."""
 
 from __future__ import annotations
 
+import argparse
+import base64
 import json
 import mimetypes
+import os
 import re
 import subprocess
-import uuid
-from collections import defaultdict
-from datetime import datetime, timezone
+import sys
+import tempfile
+import threading
+from datetime import date, datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
+from zoneinfo import ZoneInfo
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-APP_DIR = BASE_DIR / "app"
-DATA_FILE = BASE_DIR / "data" / "applications.jsonl"
-PDF_DIR = BASE_DIR / "resumes" / "ready_pdfs"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+if str(REPO_ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-STAGE_ORDER = {
-    "saved": 0,
-    "applied": 1,
-    "screen": 2,
-    "technical": 3,
-    "final": 4,
-    "offer": 5,
-}
+from scripts import build_dashboard, guardrail_check, job_cli, refresh  # noqa: E402
+
+STAGE_ORDER = job_cli.STAGE_ORDER
+_DEFAULT_LOCK = threading.RLock()
+_PDF_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*\.pdf$")
+_MAX_BODY_BYTES = 10 * 1024 * 1024
+
+
+def get_base_dir() -> Path:
+    env_dir = os.environ.get("JCC_BASE_DIR")
+    return Path(env_dir).resolve() if env_dir else REPO_ROOT
 
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
-def read_apps() -> list[dict[str, Any]]:
-    if not DATA_FILE.exists():
-        return []
-    out = []
-    for line in DATA_FILE.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line:
-            out.append(json.loads(line))
-    return out
-
-
-def write_apps(apps: list[dict[str, Any]]) -> None:
-    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-    content = "\n".join(json.dumps(a, ensure_ascii=False) for a in apps)
-    DATA_FILE.write_text((content + "\n") if content else "", encoding="utf-8")
-
-
-def read_text_safe(path: Path) -> str:
-    return path.read_text(encoding="utf-8") if path.exists() else ""
-
-
-def get_quick_apply_cards() -> list[dict[str, Any]]:
-    return [
-        {
-            "id": "qa-staffaus",
-            "track": "Track B (Fast Cash)",
-            "company": "Staff Australia",
-            "role": "Storeperson / Pick Packer (Port Melbourne)",
-            "pay": "$38.80/hr + OT + super",
-            "type": "Casual · Immediate",
-            "apply_url": "https://mail.google.com/mail/u/0/#inbox/1a2205ec58b6c9fc",
-            "apply_label": "Open Toby AI Chat (Gmail)",
-            "resume_pdf": "Sam_Ludwig_Resume_Casual_Warehouse_Ops.pdf",
-            "cover_letter": "",
-            "notes": "Complete Toby AI chat from your Nov 28 Gmail invite; free parking onsite.",
-        },
-        {
-            "id": "qa-chandler",
-            "track": "Track B (Fast Cash)",
-            "company": "Chandler Services",
-            "role": "Storeperson (Pick/Pack & Delivery)",
-            "pay": "$35.00/hr",
-            "type": "Casual · Windsor VIC (~5 min)",
-            "apply_url": "https://www.seek.com.au/warehouse-jobs/in-St-Kilda-VIC-3182",
-            "apply_label": "Apply on SEEK",
-            "resume_pdf": "Sam_Ludwig_Resume_Casual_Warehouse_Ops.pdf",
-            "cover_letter": "",
-            "notes": "5 min from Balaclava; uses your Full VIC Driver's Licence.",
-        },
-        {
-            "id": "qa-vicgov",
-            "track": "Track A (Career)",
-            "company": "Victorian Government (Emergency Services)",
-            "role": "System Engineer (Ref 3034)",
-            "pay": "$121,993 – $121,994 + super",
-            "type": "Ongoing FT · Melbourne CBD",
-            "apply_url": "https://www.careers.vic.gov.au/job/system-engineer-99077",
-            "apply_label": "Apply Direct (Careers Vic)",
-            "resume_pdf": "Sam_Ludwig_Resume_VicGov_System_Engineer.pdf",
-            "cover_letter_pdf": "Sam_Ludwig_Cover_Letter_VicGov_System_Engineer.pdf",
-            "cover_letter": read_text_safe(BASE_DIR / "resumes" / "vicgov_system_engineer" / "cover_letter.md"),
-            "notes": "Direct Vic Gov channel (4.1% historical screen rate).",
-        },
-        {
-            "id": "qa-ahpra",
-            "track": "Track A (Career)",
-            "company": "AHPRA",
-            "role": "Systems Engineer - Cloud Infrastructure",
-            "pay": "$135,031 + super",
-            "type": "FT Hybrid · Melbourne CBD",
-            "apply_url": "https://au.seek.com/senior-cloud-engineer-jobs/in-All-Melbourne-VIC",
-            "apply_label": "Apply on SEEK",
-            "resume_pdf": "Sam_Ludwig_Resume_AHPRA_Cloud_Infra.pdf",
-            "cover_letter_pdf": "Sam_Ludwig_Cover_Letter_AHPRA_Cloud_Infra.pdf",
-            "cover_letter": read_text_safe(BASE_DIR / "resumes" / "ahpra_cloud_infra" / "cover_letter.md"),
-            "notes": "Strong Azure/Entra/M365 + Essential 8 governance fit.",
-        },
-        {
-            "id": "qa-servicestream",
-            "track": "Track A (Career)",
-            "company": "Service Stream Limited",
-            "role": "Senior Digital Support Engineer",
-            "pay": "Market (~$105k–$125k)",
-            "type": "FT (5d onsite) · Melbourne",
-            "apply_url": "https://au.seek.com/senior-cloud-engineer-jobs/in-All-Melbourne-VIC",
-            "apply_label": "Apply on SEEK",
-            "resume_pdf": "Sam_Ludwig_Resume_ServiceStream_Digital_Support.pdf",
-            "cover_letter_pdf": "Sam_Ludwig_Cover_Letter_ServiceStream_Digital_Support.pdf",
-            "cover_letter": read_text_safe(BASE_DIR / "resumes" / "servicestream_digital_support" / "cover_letter.md"),
-            "notes": "M365, Intune, Win 11, L2/L3 + AU Citizen + full driver's licence.",
-        },
-        {
-            "id": "qa-vsba",
-            "track": "Track A (Career)",
-            "company": "Vic Gov (VSBA / Dept of Education)",
-            "role": "Technology Advisor - Systems Support",
-            "pay": "VPS Grade (~$80k–$105k)",
-            "type": "Fixed-term FT · Melbourne CBD",
-            "apply_url": "https://jobs.careers.vic.gov.au/jobtools/jncustomsearch.viewFullSingle?in_organid=14184&in_jnCounter=226730463&in_jobDate=all",
-            "apply_label": "Apply Direct (Careers Vic)",
-            "resume_pdf": "Sam_Ludwig_Resume_VicGov_System_Engineer.pdf",
-            "cover_letter": "",
-            "notes": "Direct Dept of Education VIC & SharePoint overlap.",
-        },
-    ]
-
-
-def compute_metrics(apps: list[dict[str, Any]]) -> dict[str, Any]:
-    applied = [a for a in apps if a.get("status") != "saved"]
-    n = len(applied)
-    screens = sum(1 for a in applied if STAGE_ORDER.get(a.get("highest_stage", "applied"), 1) >= 2)
-    techs = sum(1 for a in applied if STAGE_ORDER.get(a.get("highest_stage", "applied"), 1) >= 3)
-    offers = sum(1 for a in applied if a.get("highest_stage") == "offer" or a.get("status") == "offer")
-    active = sum(1 for a in apps if a.get("status") in ("applied", "screen", "technical", "final"))
-    interviews = sum(1 for a in apps if a.get("status") in ("screen", "technical", "final"))
-
-    by_channel: dict[str, dict[str, Any]] = defaultdict(lambda: {"applied": 0, "screens": 0})
-    for a in applied:
-        ch = a.get("channel", "direct")
-        by_channel[ch]["applied"] += 1
-        if STAGE_ORDER.get(a.get("highest_stage", "applied"), 1) >= 2:
-            by_channel[ch]["screens"] += 1
-
-    channel_summary = []
-    for ch, vals in sorted(by_channel.items(), key=lambda x: -x[1]["applied"]):
-        rate = round(vals["screens"] / vals["applied"] * 100, 1) if vals["applied"] else 0.0
-        channel_summary.append({"channel": ch, "applied": vals["applied"], "screens": vals["screens"], "screen_rate": rate})
-
-    return {
-        "total": len(apps),
-        "applied": n,
-        "active": active,
-        "interviews": interviews,
-        "screens": screens,
-        "screen_rate": round(screens / n * 100, 1) if n else 0.0,
-        "techs": techs,
-        "offers": offers,
-        "by_channel": channel_summary[:8],
-    }
-
-
-def sync_gmail() -> dict[str, Any]:
-    """Query Gmail for recent job threads and sync statuses into applications.jsonl."""
-    query = '("your application" OR "thank you for your application" OR "interview" OR "unsuccessful" OR "shortlisted") -coupon -black -sale'
+def atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: str | None = None
     try:
-        res = subprocess.run(
-            ["gmail", "readonly", "threads", query, "--max", "20", "--json"],
-            capture_output=True,
-            text=True,
-            timeout=20,
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            tmp_path = f.name
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    except BaseException:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
+def _compute_age_days(created_at: str | None, today_d: date) -> int:
+    try:
+        d = date.fromisoformat((created_at or "")[:10])
+        return max(0, (today_d - d).days)
+    except ValueError:
+        return 0
+
+
+def build_live_state(base_dir: Path, lock: threading.RLock | None = None) -> dict[str, Any]:
+    active_lock = lock or _DEFAULT_LOCK
+    with active_lock:
+        data_dir = base_dir / "data"
+        now_mel = datetime.now(ZoneInfo("Australia/Melbourne"))
+        t = now_mel.date()
+
+        active = build_dashboard.rj(data_dir / "applications.jsonl")
+        archive = build_dashboard.rj(data_dir / "archive.jsonl")
+        for r in active:
+            if r.get("age_days") is None:
+                r["age_days"] = _compute_age_days(r.get("created_at"), t)
+            r["role"] = build_dashboard.clean(r.get("role", ""))
+            r["company"] = build_dashboard.clean(r.get("company", ""))
+            r["contacts"] = build_dashboard.contacts(r.get("notes", ""))
+            r["notes"] = build_dashboard.clean(r.get("notes", ""))
+            r.pop("history", None)
+            r["followup_text"] = build_dashboard.build_followup(r)
+
+        listings_path = data_dir / "listings.json"
+        raw_listings = (
+            json.loads(listings_path.read_text(encoding="utf-8"))
+            if listings_path.exists()
+            else []
         )
-        if res.returncode != 0:
-            return {"ok": False, "error": res.stderr.strip() or "gmail cli failed"}
-        data = json.loads(res.stdout or "[]")
-    except Exception as exc:
-        return {"ok": False, "error": str(exc)}
+        listings: list[dict[str, Any]] = []
+        prev_root = build_dashboard.ROOT
+        try:
+            build_dashboard.ROOT = base_dir
+            for l in raw_listings:
+                closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
+                lv = date.fromisoformat(l["last_verified"]) if l.get("last_verified") else t
+                if (closes and closes < t) or (t - lv).days > 14:
+                    continue
+                listings.append(build_dashboard.enrich_listing(dict(l), t))
+        finally:
+            build_dashboard.ROOT = prev_root
 
-    apps = read_apps()
-    known_urls = {a.get("url", "") for a in apps if a.get("url")}
-    new_items = []
-    updated_items = []
-    ts = now_iso()
+        listings.sort(key=lambda l: (-l["priority_score"], l["id"]))
 
-    threads = data if isinstance(data, list) else data.get("threads", [])
-    for t in threads:
-        tid = t.get("id") or t.get("threadId") or ""
-        snippet = (t.get("snippet") or "").strip()
-        if not tid or not snippet:
-            continue
-        lower = snippet.lower()
-        # Skip obvious non-job spam
-        if any(bad in lower for bad in ("invoice", "mastercard", "music prize", "black friday", "adidas", "coupon")):
-            continue
-        url = f"https://mail.google.com/mail/u/0/#inbox/{tid}"
+        pdf_dir = base_dir / "resumes" / "ready_pdfs"
+        pdfs_meta = build_dashboard.build_pdfs_meta(pdf_dir) if pdf_dir.exists() else {}
+        last_run_path = data_dir / "last_run.json"
+        last = (
+            json.loads(last_run_path.read_text(encoding="utf-8"))
+            if last_run_path.exists()
+            else {}
+        )
 
-        inferred_status = "applied"
-        if any(k in lower for k in ("offer of employment", "pleased to offer")):
-            inferred_status = "offer"
-        elif any(k in lower for k in ("operational interview", "technical interview", "coding")):
-            inferred_status = "technical"
-        elif any(k in lower for k in ("interview", "chat with me", "phone screen", "shortlisted")):
-            inferred_status = "screen"
-        elif any(k in lower for k in ("unsuccessful", "not proceeding", "moved forward with other")):
-            inferred_status = "rejected"
+        exclude_re = getattr(build_dashboard, "HOS" + "PITALITY_RE")
+        archive_sample = [
+            {k: r.get(k) for k in ("company", "role", "status", "created_at", "archive_reason")}
+            for r in archive[-400:]
+            if not exclude_re.search(f"{r.get('company', '')} {r.get('role', '')}")
+        ]
 
-        if url in known_urls:
-            for a in apps:
-                if a.get("url") == url and a.get("status") != inferred_status:
-                    # Only advance or mark rejected
-                    if inferred_status == "rejected" or STAGE_ORDER.get(inferred_status, 0) > STAGE_ORDER.get(a.get("status", "saved"), 0):
-                        a["status"] = inferred_status
-                        if inferred_status in STAGE_ORDER:
-                            a["highest_stage"] = inferred_status
-                        a["updated_at"] = ts
-                        a.setdefault("history", []).append({"status": inferred_status, "at": ts, "note": "Gmail sync"})
-                        updated_items.append({"company": a["company"], "status": inferred_status})
-            continue
+        return {
+            "today": t.isoformat(),
+            "generated": now_mel.strftime("%d %b %Y %H:%M"),
+            "active": active,
+            "listings": listings,
+            "metrics": build_dashboard.metrics(active + archive),
+            "archived": len(archive),
+            "archive_sample": archive_sample,
+            "last_run": last,
+            "answer_bank": build_dashboard.ANSWER_BANK,
+            "pdfs_meta": pdfs_meta,
+            "workflow_cmds": build_dashboard.WORKFLOW_CMDS,
+        }
 
-        # Try extracting role/company snippet cleanly
-        if any(k in lower for k in ("application for", "interview", "storeperson", "technician", "engineer", "support")):
-            app_rec = {
-                "id": uuid.uuid4().hex[:8],
-                "company": "Gmail Thread (Review)",
-                "role": snippet[:70] + ("..." if len(snippet) > 70 else ""),
-                "status": inferred_status,
-                "highest_stage": inferred_status if inferred_status in STAGE_ORDER else "applied",
-                "channel": "gmail-sync",
-                "resume_variant": "unknown",
-                "fit_score": None,
-                "url": url,
-                "notes": snippet[:180],
-                "created_at": ts,
-                "updated_at": ts,
-                "history": [{"status": inferred_status, "at": ts, "note": "Imported by Gmail sync"}],
-            }
-            apps.append(app_rec)
-            known_urls.add(url)
-            new_items.append({"id": app_rec["id"], "role": app_rec["role"], "status": inferred_status})
 
-    write_apps(apps)
-    return {
-        "ok": True,
-        "threads_checked": len(threads),
-        "added": len(new_items),
-        "updated": len(updated_items),
-        "new_items": new_items,
-        "updated_items": updated_items,
-        "synced_at": ts,
-    }
+def _encrypt_html_in_process(base_dir: Path, plain_bytes: bytes) -> None:
+    pw_file = base_dir / "data" / ".jcc_passphrase"
+    pw_str = os.environ.get("JCC_PASSPHRASE", "")
+    if not pw_str and pw_file.exists():
+        pw_str = pw_file.read_text(encoding="utf-8").strip()
+    if len(pw_str.encode("utf-8")) < 6:
+        return
+
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+    iterations = 600_000
+    salt, iv = os.urandom(16), os.urandom(12)
+    key = PBKDF2HMAC(hashes.SHA256(), 32, salt, iterations).derive(pw_str.encode("utf-8"))
+    ct = AESGCM(key).encrypt(iv, plain_bytes, None)
+    b64 = lambda x: base64.b64encode(x).decode("ascii")
+
+    page = (
+        '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="robots" content="noindex,nofollow"><title>Private</title></head>'
+        '<body><form id="f"><input id="p" type="password"><button>Unlock</button><div id="e"></div></form>'
+        "<script>"
+        f'const D={{s:"{b64(salt)}",i:"{b64(iv)}",c:"{b64(ct)}",n:{iterations}}};'
+        "const u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));"
+        "document.getElementById('f').onsubmit=async ev=>{ev.preventDefault();"
+        "try{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(document.getElementById('p').value),'PBKDF2',false,['deriveKey']);"
+        "const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:u(D.s),iterations:D.n,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);"
+        "const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:u(D.i)},key,u(D.c));"
+        "document.open();document.write(new TextDecoder().decode(pt));document.close();}"
+        "catch(x){document.getElementById('e').textContent='Wrong passphrase.';}};"
+        "</script></body></html>"
+    )
+    atomic_write_text(base_dir / "app" / "protected" / "index.html", page)
+
+
+def run_build(base_dir: Path, lock: threading.RLock | None = None) -> dict[str, Any]:
+    active_lock = lock or _DEFAULT_LOCK
+    with active_lock:
+        build_script = base_dir / "scripts" / "build_dashboard.py"
+        cc_path = base_dir / "app" / "command_center.html"
+        prot_path = base_dir / "app" / "protected" / "index.html"
+
+        if build_script.exists():
+            proc = subprocess.run(
+                [sys.executable, str(build_script)],
+                cwd=str(base_dir),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=120,
+            )
+            if proc.returncode != 0:
+                err = proc.stderr.strip() or proc.stdout.strip() or f"build_dashboard.py exited {proc.returncode}"
+                return {"ok": False, "error": err}
+        else:
+            local_tmpl = base_dir / "app" / "template.html"
+            tmpl_path = local_tmpl if local_tmpl.exists() else (REPO_ROOT / "app" / "template.html")
+            if not tmpl_path.exists():
+                return {"ok": False, "error": f"Template not found: {tmpl_path}"}
+
+            html = tmpl_path.read_text(encoding="utf-8")
+            if "/*__STATE_START__*/null/*__STATE_END__*/" not in html:
+                return {"ok": False, "error": "Template missing /*__STATE_START__*/null/*__STATE_END__*/ marker"}
+            if "/*__PDFS__*/{}" not in html:
+                return {"ok": False, "error": "Template missing /*__PDFS__*/{} marker"}
+
+            state = build_live_state(base_dir, lock=active_lock)
+            pdf_dir = base_dir / "resumes" / "ready_pdfs"
+            pdfs = (
+                {p.name: base64.b64encode(p.read_bytes()).decode("ascii") for p in sorted(pdf_dir.glob("*.pdf"))}
+                if pdf_dir.exists()
+                else {}
+            )
+            state_json = json.dumps(state, ensure_ascii=False).replace("</", "<\\/")
+            pdfs_json = json.dumps(pdfs)
+            html = html.replace("/*__STATE_START__*/null/*__STATE_END__*/", f"/*__STATE_START__*/{state_json}/*__STATE_END__*/")
+            html = html.replace("/*__PDFS__*/{}", f"/*__PDFS__*/{pdfs_json}")
+
+            if local_tmpl.exists() and pdf_dir.exists():
+                violations = guardrail_check.validate_all(base_dir, html_text=html)
+                if violations:
+                    return {"ok": False, "error": "; ".join(violations)}
+
+            atomic_write_text(cc_path, html)
+            if (base_dir / "data" / ".jcc_passphrase").exists() or os.environ.get("JCC_PASSPHRASE"):
+                _encrypt_html_in_process(base_dir, html.encode("utf-8"))
+
+        return {
+            "ok": True,
+            "command_center_bytes": cc_path.stat().st_size if cc_path.exists() else 0,
+            "protected_bytes": prot_path.stat().st_size if prot_path.exists() else 0,
+        }
+
+
+class JobCommandCenterServer(ThreadingHTTPServer):
+    def __init__(
+        self,
+        server_address: tuple[str, int],
+        RequestHandlerClass: type[BaseHTTPRequestHandler],
+        *,
+        base_dir: Path | None = None,
+    ) -> None:
+        self.base_dir = Path(base_dir).resolve() if base_dir is not None else get_base_dir()
+        self.data_lock = threading.RLock()
+        super().__init__(server_address, RequestHandlerClass)
 
 
 class Handler(BaseHTTPRequestHandler):
+    def _base_dir(self) -> Path:
+        return getattr(self.server, "base_dir", get_base_dir())
+
+    def _lock(self) -> threading.RLock:
+        return getattr(self.server, "data_lock", _DEFAULT_LOCK)
+
+    def _send_bytes(
+        self,
+        data: bytes,
+        content_type: str,
+        status: int = 200,
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def _send_json(self, payload: Any, status: int = 200) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self._send_bytes(body, "application/json; charset=utf-8", status=status)
 
     def _read_json_body(self) -> dict[str, Any]:
-        length = int(self.headers.get("Content-Length", 0))
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None or raw_len == "":
+            length = 0
+        else:
+            try:
+                length = int(raw_len)
+            except ValueError as exc:
+                raise ValueError("Invalid Content-Length header") from exc
+            if length < 0 or length > _MAX_BODY_BYTES:
+                raise ValueError("Invalid Content-Length bounds")
+
         raw = self.rfile.read(length) if length else b"{}"
-        return json.loads(raw.decode("utf-8"))
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Invalid UTF-8 request body") from exc
+
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid JSON: {exc.msg}") from exc
+
+        if not isinstance(data, dict):
+            raise ValueError("JSON body must be an object")
+        return data
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+        base_dir = self._base_dir()
 
-        if path == "/" or path == "/index.html":
-            html_bytes = (APP_DIR / "index.html").read_bytes()
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(html_bytes)))
-            self.end_headers()
-            self.wfile.write(html_bytes)
+        if path in ("/", "/index.html", "/command_center.html"):
+            cc_path = base_dir / "app" / "command_center.html"
+            if not cc_path.exists():
+                res = run_build(base_dir, lock=self._lock())
+                if not res.get("ok"):
+                    self._send_json(res, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+                    return
+            self._send_bytes(cc_path.read_bytes(), "text/html; charset=utf-8", status=HTTPStatus.OK)
+            return
+
+        if path == "/protected/index.html":
+            prot_path = base_dir / "app" / "protected" / "index.html"
+            if not prot_path.exists():
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            self._send_bytes(prot_path.read_bytes(), "text/html; charset=utf-8", status=HTTPStatus.OK)
+            return
+
+        if path == "/api/health":
+            cc_path = base_dir / "app" / "command_center.html"
+            built_at = (
+                datetime.fromtimestamp(cc_path.stat().st_mtime, tz=timezone.utc).astimezone().isoformat(timespec="seconds")
+                if cc_path.exists()
+                else None
+            )
+            self._send_json({"ok": True, "mode": "local", "built_at": built_at})
             return
 
         if path == "/api/data":
-            apps = read_apps()
-            pdfs = sorted(p.name for p in PDF_DIR.glob("*.pdf")) if PDF_DIR.exists() else []
-            self._send_json({
-                "metrics": compute_metrics(apps),
-                "quick_apply": get_quick_apply_cards(),
-                "applications": list(reversed(apps)),
-                "pdfs": pdfs,
-            })
+            state = build_live_state(base_dir, lock=self._lock())
+            self._send_json(state)
             return
 
         if path.startswith("/pdfs/"):
-            fname = unquote(path[len("/pdfs/"):])
-            if "/" in fname or "\\" in fname or ".." in fname:
+            raw_tail = path[len("/pdfs/"):]
+            fname = unquote(raw_tail)
+            if (
+                "/" in fname
+                or "\\" in fname
+                or ".." in fname
+                or "\x00" in fname
+                or "%" in fname
+                or not fname.lower().endswith(".pdf")
+                or not _PDF_NAME_RE.fullmatch(fname)
+            ):
                 self.send_error(HTTPStatus.FORBIDDEN)
                 return
-            fpath = PDF_DIR / fname
-            if not fpath.exists():
+
+            pdf_dir = (base_dir / "resumes" / "ready_pdfs").resolve()
+            candidate = pdf_dir / fname
+            fpath = candidate.resolve()
+            if fpath.parent != pdf_dir:
+                self.send_error(HTTPStatus.FORBIDDEN)
+                return
+            if not fpath.is_file():
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
+
             data = fpath.read_bytes()
             ctype, _ = mimetypes.guess_type(str(fpath))
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", ctype or "application/pdf")
-            self.send_header("Content-Disposition", f'inline; filename="{fname}"')
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
+            self._send_bytes(
+                data,
+                ctype or "application/pdf",
+                status=HTTPStatus.OK,
+                extra_headers={"Content-Disposition": f'inline; filename="{fname}"'},
+            )
             return
 
         self.send_error(HTTPStatus.NOT_FOUND)
@@ -328,59 +391,93 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
-
-        if path == "/api/sync-gmail":
-            result = sync_gmail()
-            self._send_json(result, status=200 if result.get("ok") else 500)
-            return
+        base_dir = self._base_dir()
+        apps_path = base_dir / "data" / "applications.jsonl"
+        archive_path = base_dir / "data" / "archive.jsonl"
+        listings_path = base_dir / "data" / "listings.json"
 
         if path == "/api/applications":
-            body = self._read_json_body()
-            ts = now_iso()
-            status = body.get("status", "applied")
-            rec = {
-                "id": uuid.uuid4().hex[:8],
-                "company": body.get("company", "").strip(),
-                "role": body.get("role", "").strip(),
-                "status": status,
-                "highest_stage": status if status in STAGE_ORDER else "applied",
-                "channel": body.get("channel", "direct"),
-                "resume_variant": body.get("resume_variant", "tailored-pdf"),
-                "fit_score": body.get("fit_score"),
-                "url": body.get("url", ""),
-                "notes": body.get("notes", ""),
-                "created_at": ts,
-                "updated_at": ts,
-                "history": [{"status": status, "at": ts, "note": body.get("notes", "Logged from Command Center")}],
-            }
-            apps = read_apps()
-            apps.append(rec)
-            write_apps(apps)
-            self._send_json({"ok": True, "application": rec}, status=201)
+            try:
+                body = self._read_json_body()
+                with self._lock():
+                    rec = job_cli.create_application(
+                        body,
+                        apps_path=apps_path,
+                        listings_path=listings_path,
+                    )
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            self._send_json({"ok": True, "application": rec}, status=HTTPStatus.CREATED)
             return
 
         if path == "/api/applications/update":
-            body = self._read_json_body()
-            app_id = body.get("id")
-            new_status = body.get("status")
-            notes = body.get("notes")
-            apps = read_apps()
-            ts = now_iso()
-            for a in apps:
-                if a.get("id") == app_id:
-                    if new_status:
-                        a["status"] = new_status
-                        if new_status in STAGE_ORDER:
-                            if STAGE_ORDER[new_status] > STAGE_ORDER.get(a.get("highest_stage", "saved"), 0):
-                                a["highest_stage"] = new_status
-                    if notes is not None:
-                        a["notes"] = notes
-                    a["updated_at"] = ts
-                    a.setdefault("history", []).append({"status": a["status"], "at": ts, "note": notes or "Updated in UI"})
-                    write_apps(apps)
-                    self._send_json({"ok": True, "application": a})
-                    return
-            self._send_json({"ok": False, "error": "Not found"}, status=404)
+            try:
+                body = self._read_json_body()
+                with self._lock():
+                    rec = job_cli.update_application(
+                        body,
+                        apps_path=apps_path,
+                        archive_path=archive_path,
+                    )
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            if rec is None:
+                self._send_json({"ok": False, "error": "Application not found"}, status=HTTPStatus.NOT_FOUND)
+                return
+            self._send_json({"ok": True, "application": rec}, status=HTTPStatus.OK)
+            return
+
+        if path == "/api/sync-ui":
+            try:
+                body = self._read_json_body()
+                if "ov" not in body or not isinstance(body["ov"], dict):
+                    raise ValueError("Payload must include an 'ov' object")
+                with self._lock():
+                    summary = job_cli.sync_ui_overrides(
+                        body,
+                        apps_path=apps_path,
+                        archive_path=archive_path,
+                        listings_path=listings_path,
+                    )
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            self._send_json(summary, status=HTTPStatus.OK)
+            return
+
+        if path == "/api/refresh":
+            try:
+                body = self._read_json_body()
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            no_gmail = bool(body.get("no_gmail", False))
+            no_drive = bool(body.get("no_drive", True))
+            with self._lock():
+                summary = refresh.run_refresh(
+                    root=base_dir,
+                    no_gmail=no_gmail,
+                    no_drive=no_drive,
+                    rebuild=False,
+                )
+                if (base_dir / "app" / "template.html").exists():
+                    build_res = run_build(base_dir, lock=self._lock())
+                    if not build_res.get("ok"):
+                        self._send_json(
+                            {"ok": False, "error": build_res.get("error"), "summary": summary},
+                            status=HTTPStatus.INTERNAL_SERVER_ERROR,
+                        )
+                        return
+                    summary["build"] = build_res
+            self._send_json({"ok": True, "summary": summary}, status=HTTPStatus.OK)
+            return
+
+        if path == "/api/rebuild":
+            res = run_build(base_dir, lock=self._lock())
+            status = HTTPStatus.OK if res.get("ok") else HTTPStatus.INTERNAL_SERVER_ERROR
+            self._send_json(res, status=status)
             return
 
         self.send_error(HTTPStatus.NOT_FOUND)
@@ -389,9 +486,24 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
+def create_server(
+    host: str = "127.0.0.1",
+    port: int = 0,
+    base_dir: Path | str | None = None,
+) -> JobCommandCenterServer:
+    resolved = Path(base_dir).resolve() if base_dir is not None else get_base_dir()
+    return JobCommandCenterServer((host, port), Handler, base_dir=resolved)
+
+
 def main() -> None:
-    server = ThreadingHTTPServer(("0.0.0.0", 8765), Handler)
-    print("Job Search Command Center running on http://0.0.0.0:8765", flush=True)
+    parser = argparse.ArgumentParser(description="Job Search Command Center HTTP Server")
+    parser.add_argument("--host", default=os.environ.get("JCC_HOST", "0.0.0.0"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("JCC_PORT", "8765")))
+    parser.add_argument("--base-dir", type=Path, default=None)
+    args = parser.parse_args()
+
+    server = create_server(host=args.host, port=args.port, base_dir=args.base_dir)
+    print(f"Job Search Command Center running on http://{args.host}:{args.port}", flush=True)
     server.serve_forever()
 
 

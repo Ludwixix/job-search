@@ -12,9 +12,10 @@ Rules ("recent & active only"):
 Read-only on Gmail. Never sends or deletes anything.
 """
 from __future__ import annotations
-import argparse, json, re, shutil, sys, subprocess
+import argparse, json, os, re, shutil, sys, subprocess, tempfile
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,7 +24,8 @@ APPS, ARCH, STATE = DATA / "applications.jsonl", DATA / "archive.jsonl", DATA / 
 ACTIVE_DAYS, STAGE_DAYS, FOLLOWUP_DAYS = 30, 45, 7
 LIVE = re.compile(r"(ACTION REQUIRED|awaiting client|interview|reschedule|offer|upcoming|next step|Call \d|technical talking points)", re.I)
 ORDER = {"saved": 0, "applied": 1, "screen": 2, "technical": 3, "final": 4, "offer": 5, "rejected": -1}
-sys.path.insert(0, str(ROOT / "scripts"))
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
 
 
 def today() -> date:
@@ -31,11 +33,37 @@ def today() -> date:
 
 
 def read(p: Path):
-    return [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
+    return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()] if p.exists() else []
+
+
+def atomic_write_text(p: Path, text: str) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=p.parent,
+            prefix=f".{p.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            tmp_path = f.name
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, p)
+    except BaseException:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
 
 
 def write(p: Path, rows):
-    p.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+    atomic_write_text(p, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
 
 
 def d(s: str | None) -> date | None:
@@ -61,10 +89,28 @@ def add_hist(row, status, at, note):
     row.setdefault("history", []).append({"status": status, "at": at, "note": note})
 
 
-def sync_gmail(apps, archive, t, dry):
-    import gmail_scan
+def sync_gmail(apps, archive, t, dry, status_out: dict[str, Any] | None = None):
+    gmail_scan = sys.modules.get("scripts.gmail_scan") or sys.modules.get("gmail_scan")
+    if gmail_scan is None:
+        if __package__:
+            from . import gmail_scan
+        else:
+            import gmail_scan
     log = {"new": [], "updated": [], "closed": [], "rejected": []}
-    items = sorted(gmail_scan.scan(), key=lambda i: i["date"])
+    try:
+        items = sorted(gmail_scan.scan(), key=lambda i: i["date"])
+        if status_out is not None:
+            status_out.update({"ok": True, "skipped": False, "reason": ""})
+    except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
+        if status_out is not None:
+            status_out.update(
+                {
+                    "ok": False,
+                    "skipped": isinstance(exc, FileNotFoundError),
+                    "reason": str(exc),
+                }
+            )
+        return log
     known = apps + archive
     for it in items:
         k, co, role, dt = it["kind"], it["company"], it["role"], it["date"]
@@ -126,32 +172,142 @@ def enrich(r, t):
 DRIVE_FILE_ID = "1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7"
 
 
-def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--no-gmail", action="store_true"); ap.add_argument("--no-drive", action="store_true"); ap.add_argument("--dry-run", action="store_true")
-    a = ap.parse_args(); t = today()
-    apps, archive = read(APPS), read(ARCH)
-    shutil.copy(APPS, DATA / "applications.backup.jsonl") if APPS.exists() and not a.dry_run else None
+def run_refresh(
+    root: Path | None = None,
+    *,
+    no_gmail: bool = False,
+    no_drive: bool = True,
+    dry_run: bool = False,
+    rebuild: bool = True,
+) -> dict[str, Any]:
+    active_root = (root or ROOT).resolve()
+    data_dir = active_root / "data"
+    apps_path = data_dir / "applications.jsonl"
+    arch_path = data_dir / "archive.jsonl"
+    last_run_path = data_dir / "last_run.json"
+
+    t = today()
+    apps, archive = read(apps_path), read(arch_path)
+    if apps_path.exists() and not dry_run:
+        shutil.copy(apps_path, data_dir / "applications.backup.jsonl")
+
     # junk from the v1 gmail sync (HTML snippets) is dropped; v2 re-derives clean rows
-    apps = [r for r in apps if not (r.get("channel") == "gmail-sync" and ("<b>" in r.get("role", "") or "Gmail Thread" in r["company"]))]
-    log = {} if a.no_gmail else sync_gmail(apps, archive, t, a.dry_run)
+    apps = [
+        r for r in apps
+        if not (r.get("channel") == "gmail-sync" and ("<b>" in r.get("role", "") or "Gmail Thread" in r.get("company", "")))
+    ]
+
+    prior_gmail: dict[str, Any] = {}
+    if last_run_path.exists():
+        try:
+            prior_gmail = json.loads(last_run_path.read_text(encoding="utf-8")).get("gmail", {}) or {}
+        except (json.JSONDecodeError, OSError):
+            prior_gmail = {}
+
+    gmail_status: dict[str, Any]
+    if no_gmail:
+        gmail_status = {"ok": True, "skipped": True, "reason": "--no-gmail"}
+        log: dict[str, Any] = prior_gmail
+    else:
+        gmail_status = {"ok": True, "skipped": False, "reason": ""}
+        log = sync_gmail(apps, archive, t, dry_run, status_out=gmail_status)
+        if not gmail_status.get("ok"):
+            log = prior_gmail
+
     keep, moved = [], []
     for r in apps:
         why = classify(r, t)
-        if why: r["archived_on"], r["archive_reason"] = t.isoformat(), why; moved.append(r)
-        else: keep.append(enrich(r, t))
+        if why:
+            r["archived_on"], r["archive_reason"] = t.isoformat(), why
+            moved.append(r)
+        else:
+            keep.append(enrich(r, t))
+
     ids = {r["id"] for r in archive}
     archive += [r for r in moved if r["id"] not in ids]
     keep.sort(key=lambda r: (r["priority"], -ORDER.get(r["status"], 0), r["age_days"]))
-    summary = {"date": t.isoformat(), "active": len(keep), "archived_now": len(moved), "archive_total": len(archive), "gmail": log,
-               "by_status": {s: sum(1 for r in keep if r["status"] == s) for s in ORDER if any(r["status"] == s for r in keep)}}
+
+    summary: dict[str, Any] = {
+        "date": t.isoformat(),
+        "active": len(keep),
+        "archived_now": len(moved),
+        "archive_total": len(archive),
+        "gmail": log,
+        "gmail_status": gmail_status,
+        "by_status": {s: sum(1 for r in keep if r["status"] == s) for s in ORDER if any(r["status"] == s for r in keep)},
+    }
+
+    build_script = active_root / "scripts" / "build_dashboard.py"
+    drive_status: dict[str, Any] = {
+        "ok": True,
+        "skipped": True,
+        "reason": "dry-run" if dry_run else ("--no-drive" if no_drive else "pending"),
+        "file_id": DRIVE_FILE_ID,
+    }
+
+    if dry_run:
+        summary["drive"] = drive_status
+        return summary
+
+    write(apps_path, keep)
+    write(arch_path, archive)
+
+    if rebuild and build_script.exists():
+        subprocess.run([sys.executable, str(build_script)], cwd=str(active_root), check=True)
+
+    if not no_drive:
+        cc_file = active_root / "app" / "command_center.html"
+        if not shutil.which("gdrive"):
+            drive_status = {
+                "ok": False,
+                "skipped": True,
+                "reason": "gdrive CLI not found",
+                "file_id": DRIVE_FILE_ID,
+            }
+        else:
+            try:
+                subprocess.run(
+                    ["gdrive", "mutate", "update", DRIVE_FILE_ID, str(cc_file), "--mime-type", "text/html"],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                drive_status = {
+                    "ok": True,
+                    "skipped": False,
+                    "reason": "",
+                    "file_id": DRIVE_FILE_ID,
+                }
+            except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
+                drive_status = {
+                    "ok": False,
+                    "skipped": False,
+                    "reason": str(exc),
+                    "file_id": DRIVE_FILE_ID,
+                }
+
+    summary["drive"] = drive_status
+    atomic_write_text(last_run_path, json.dumps(summary, indent=1, ensure_ascii=False))
+    return summary
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--no-gmail", action="store_true")
+    ap.add_argument("--no-drive", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--root", type=Path, default=None)
+    a = ap.parse_args()
+    summary = run_refresh(
+        root=a.root,
+        no_gmail=a.no_gmail,
+        no_drive=a.no_drive,
+        dry_run=a.dry_run,
+        rebuild=not a.no_build,
+    )
     print(json.dumps(summary, indent=1, ensure_ascii=False))
-    if a.dry_run: return
-    write(APPS, keep); write(ARCH, archive)
-    if a.no_gmail and (DATA / "last_run.json").exists(): summary["gmail"] = json.loads((DATA / "last_run.json").read_text()).get("gmail", {})
-    (DATA / "last_run.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False))
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "build_dashboard.py")], check=True)
-    if not a.no_drive:
-        subprocess.run(["gdrive", "mutate", "update", DRIVE_FILE_ID, str(ROOT / "app" / "command_center.html"), "--mime-type", "text/html"], check=True)
 
 
 if __name__ == "__main__":

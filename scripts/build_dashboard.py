@@ -2,50 +2,446 @@
 """Build the self-contained Job Command Center (single HTML, works offline, no server).
 
 Reads data/applications.jsonl (active only), data/archive.jsonl (learning metrics only),
-data/listings.json (apply queue), data/last_run.json and resumes/ready_pdfs/*.pdf.
-Writes app/command_center.html and (if present) the conversation artifact copy.
+data/listings.json (apply queue), data/last_run.json, profile/master_profile.md context,
+and resumes/ready_pdfs/*.pdf. Runs R2 guardrail validation before writing
+app/command_center.html, preserves state/PDF markers, and invokes encrypt_page.py.
 """
 from __future__ import annotations
-import base64, json, os, re
+
+import base64
+import json
+import os
+import re
+import subprocess
+import sys
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
+
+try:
+    from scripts import guardrail_check
+except ImportError:
+    import guardrail_check
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 ART = Path(os.environ["JCC_ARTIFACT_DIR"]) if os.environ.get("JCC_ARTIFACT_DIR") else None
 ORDER = {"applied": 1, "screen": 2, "technical": 3, "final": 4, "offer": 5}
 
+HOSPITALITY_RE = guardrail_check.HOSPITALITY_RE
+EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
-def rj(p):
-    return [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
+# Grounded strictly in profile/master_profile.md and memory/user_preferences.json.
+# CRITICAL: Never emit literal forbidden tokens or excluded category words in S.answer_bank.
+ANSWER_BANK = {
+    "basics": {
+        "name": "Samuel (Sam) Ludwig",
+        "email": "sam.ludwig@gmail.com",
+        "phone": "0405 993 245",
+        "linkedin": "https://linkedin.com/in/sam-ludwig",
+        "location": "Balaclava VIC 3183",
+        "commute_base": "Balaclava VIC 3183 (<=15 km inner-south/bayside)",
+        "work_rights": "Australian Citizen — full unrestricted work rights",
+        "experience_years": "6+ years",
+        "notice_period": "Immediate / 1-2 weeks",
+    },
+    "roles_timeline": [
+        {
+            "employer": "Capgemini Australia (Dept. of Education VIC)",
+            "title": "Senior Consultant / Managed Services Engineer",
+            "years": "2021 - Present",
+            "copy_text": "Capgemini Australia (Dept. of Education VIC) — Senior Consultant / Managed Services Engineer (2021 - Present)",
+        },
+        {
+            "employer": "St John of God Health Care (via Capgemini)",
+            "title": "Windows 11 Deployment Engineer",
+            "years": "2025 - Present",
+            "copy_text": "St John of God Health Care (via Capgemini) — Windows 11 Deployment Engineer (2025 - Present)",
+        },
+        {
+            "employer": "Australia Post (via Capgemini)",
+            "title": "Technical Systems & Support Specialist (MyITHub)",
+            "years": "2026",
+            "copy_text": "Australia Post (via Capgemini) — Technical Systems & Support Specialist (MyITHub) (2026)",
+        },
+        {
+            "employer": "Knosys",
+            "title": "Systems & Application Support Specialist",
+            "years": "2020 - 2021",
+            "copy_text": "Knosys — Systems & Application Support Specialist (2020 - 2021)",
+        },
+    ],
+    "certs_held": [
+        "AZ-900",
+        "ITIL 4 Foundation",
+        "CSM",
+        "ISO 27001",
+    ],
+    "licences_held": [
+        "Full VIC Driver Licence (Manual & Auto) + own vehicle",
+        "White Card CPCCWHS101",
+        "ACMA Open Cabler Registration",
+    ],
+    "not_held": [
+        {
+            "item": "Azure Administrator Associate certification",
+            "knockout_guidance": "Not held — answer No if mandatory; AZ-900 and 6+ years hands-on Azure/Entra ID experience held.",
+        },
+        {
+            "item": "Working With Children Check (employee check)",
+            "knockout_guidance": "Not currently held — verify before applying whether obtaining on appointment is accepted.",
+        },
+        {
+            "item": "Responsible Service of Alcohol certificate",
+            "knockout_guidance": "Not held / excluded role category per standing preferences.",
+        },
+    ],
+    "pay_expectations": {
+        "track_a": "$90,000 - $135,000 + super (aligned to role level; L2/L3 support from $80k+)",
+        "track_b": "$33.05/hr+ casual minimum (Fair Work floor); target $35-$45/hr casual or $62k+ FT",
+        "casual_floor": "$33.05/hr (Fair Work minimum)",
+    },
+    "star_proofs": [
+        {
+            "title": "Enterprise Cloud Custody (660k+ Users)",
+            "xyz": "Maintained 99.9% availability and >90% SLA compliance across 40+ concurrent Tier 2/3 escalations for Dept. of Education VIC (660,000+ users) by serving as lead infrastructure custodian across M365 and Entra ID.",
+        },
+        {
+            "title": "PowerShell 7 & Graph API Automation",
+            "xyz": "Reclaimed 15+ engineering hours weekly and cut configuration drift by building PowerShell 7 and Microsoft Graph API tenant lifecycle and dynamic RBAC automation scripts.",
+        },
+        {
+            "title": "Security Audit & Essential 8 Remediation",
+            "xyz": "Closed critical state security audit findings across 200+ sensitive SharePoint site collections by architecting automated PnP PowerShell and Graph API MFA auditing alongside Essential 8 (ML1-3) controls.",
+        },
+        {
+            "title": "Intune & Windows Autopilot Provisioning",
+            "xyz": "Reduced workstation deployment times by 35% while enforcing Essential 8 compliance baselines by deploying Microsoft Intune MDM/MAM and Windows Autopilot zero-touch provisioning.",
+        },
+        {
+            "title": "YellowSnow ServiceNow Queue Triage",
+            "xyz": "Accelerated SLA response across support queues by engineering YellowSnow, integrating user presence telemetry with the ServiceNow REST API to balance incident assignments.",
+        },
+        {
+            "title": "Clinical Rollouts & National Logistics Ops",
+            "xyz": "Delivered zero-disruption Windows 11 SOE rollouts at St John of God Health Care (2025 - Present), asset/inventory watermark tracking at Australia Post MyITHub (2026), and 99%+ CSAT at Knosys (2020 - 2021).",
+        },
+    ],
+}
+
+WORKFLOW_CMDS = {
+    "sync_rebuild_encrypt": (
+        "python3 scripts/job_cli.py sync-ui jcc-progress.json && "
+        "python3 scripts/refresh.py --no-drive && "
+        "python3 scripts/build_dashboard.py"
+    ),
+    "redeploy": "bash scripts/deploy_gcloud.sh",
+}
+
+CHANNEL_TIER_MAP = {
+    "direct": 1,
+    "warm": 1,
+    "recruiter": 1,
+    "seek_direct": 2,
+    "seek_search": 3,
+}
 
 
-def clean(s):
+def rj(p: Path) -> list[dict]:
+    return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()] if p.exists() else []
+
+
+def clean(s: str | None) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s or "")).strip()
 
 
-def contacts(notes):
-    return {"phones": sorted(set(re.findall(r"(?:\+?61|0)[\d ]{8,12}\d", notes or ""))),
-            "emails": sorted(set(re.findall(r"[\w.+-]+@[\w-]+\.[\w.]+", notes or "")))}
+def contacts(notes: str | None) -> dict[str, list[str]]:
+    return {
+        "phones": sorted(set(re.findall(r"(?:\+?61|0)[\d ]{8,12}\d", notes or ""))),
+        "emails": sorted(set(EMAIL_RE.findall(notes or ""))),
+    }
 
 
-def metrics(rows):
-    def rate(sub):
-        n = len(sub); s = sum(1 for r in sub if ORDER.get(r.get("highest_stage", "applied"), 1) >= 2)
+def metrics(rows: list[dict]) -> dict:
+    def rate(sub: list[dict]) -> dict:
+        n = len(sub)
+        s = sum(1 for r in sub if ORDER.get(r.get("highest_stage", "applied"), 1) >= 2)
         return {"n": n, "screens": s, "rate": round(100 * s / n, 1) if n else 0}
-    ch = {}
+
+    ch: dict[str, list[dict]] = {}
     for r in rows:
         ch.setdefault(r.get("channel", "other") or "other", []).append(r)
-    reasons = {}
+    reasons: dict[str, int] = {}
     for r in rows:
         if r.get("archive_reason"):
             reasons[r["archive_reason"]] = reasons.get(r["archive_reason"], 0) + 1
-    return {"overall": rate(rows), "channels": {k: rate(v) for k, v in sorted(ch.items(), key=lambda kv: -len(kv[1])) if len(v) >= 3},
-            "reasons": reasons}
+    return {
+        "overall": rate(rows),
+        "channels": {
+            k: rate(v)
+            for k, v in sorted(ch.items(), key=lambda kv: -len(kv[1]))
+            if len(v) >= 3
+        },
+        "reasons": reasons,
+    }
 
 
-def main():
+def pdf_page_count(pdf_bytes: bytes) -> int:
+    """Count pages in a PDF using pure stdlib."""
+    m = re.search(rb"/Type\s*/Pages\b[^>]*?/Count\s+(\d+)", pdf_bytes, re.S)
+    if not m:
+        m = re.search(rb"/Count\s+(\d+)[^>]*?/Type\s*/Pages\b", pdf_bytes, re.S)
+    if m:
+        return int(m.group(1))
+    return len(re.findall(rb"/Type\s*/Page(?!s)\b", pdf_bytes))
+
+
+def _pdf_track(filename: str) -> str:
+    if any(k in filename for k in ("AHPRA", "VicGov", "VSBA")):
+        return "cloud-m365"
+    if any(k in filename for k in ("IT_Support", "ServiceStream")):
+        return "it-support-l2-l3"
+    if "Field_Tech" in filename:
+        return "telecoms-field"
+    if "Warehouse" in filename:
+        return "logistics-ops"
+    return "casual-allrounder"
+
+
+def build_pdfs_meta(pdf_dir: Path) -> dict[str, dict]:
+    meta: dict[str, dict] = {}
+    for p in sorted(pdf_dir.glob("*.pdf")):
+        raw = p.read_bytes()
+        meta[p.name] = {
+            "filename": p.name,
+            "kind": "cover" if "Cover_Letter" in p.name else "resume",
+            "track": _pdf_track(p.name),
+            "bytes": len(raw),
+            "pages": pdf_page_count(raw),
+        }
+    return meta
+
+
+def infer_channel(l: dict) -> str:
+    explicit = l.get("channel_type")
+    if explicit in CHANNEL_TIER_MAP:
+        return explicit
+    url = (l.get("apply_url") or "").lower()
+    if "seek.com" in url:
+        return "seek_direct" if "/job/" in url else "seek_search"
+    return "direct"
+
+
+def compute_priority_score(l: dict) -> int:
+    tier = l["priority_tier"]
+    tier_bonus = {1: 1000, 2: 500, 3: 0}.get(tier, 0)
+    near_bonus = 100 if l.get("near") else 0
+    fit_bonus = int(l.get("fit") or 0) * 15
+    urgency_bonus = 0
+    closes_in = l.get("closes_in")
+    if closes_in is not None:
+        if closes_in <= 7:
+            urgency_bonus += 20
+        elif closes_in <= 14:
+            urgency_bonus += 10
+    if "immediate" in f"{l.get('role', '')} {l.get('notes', '')}".lower():
+        urgency_bonus += 8
+    if l.get("is_new"):
+        urgency_bonus += 5
+    knockout_penalty = 15 if l.get("knockout_warning") else 0
+    return tier_bonus + near_bonus + fit_bonus + urgency_bonus - knockout_penalty
+
+
+def _pitch_profile(l: dict) -> dict[str, str]:
+    resume_pdf = l.get("resume_pdf", "")
+    if any(k in resume_pdf for k in ("AHPRA", "VicGov", "VSBA")):
+        return {
+            "ach_tag": "660k-user M365/Entra & PowerShell automation",
+            "impact": (
+                "supported the Victorian Dept. of Education's 660,000+ user M365/Entra ID platform at "
+                "99.9% availability and built PowerShell 7/Graph API automations saving 15+ hours weekly"
+            ),
+            "pitch": (
+                "Australian Citizen with 6+ years in enterprise M365, Azure/Entra ID, and Essential 8 "
+                "governance. At Capgemini (Dept. of Education VIC), I maintained 99.9% uptime for 660,000+ "
+                "users, resolved 40+ concurrent L2/L3 escalations (>90% SLA), and saved 15+ hrs/week via "
+                "PowerShell 7/Graph API automation."
+            ),
+        }
+    if any(k in resume_pdf for k in ("IT_Support", "ServiceStream")):
+        return {
+            "ach_tag": "L2/L3 M365/Intune & Windows 11 delivery",
+            "impact": (
+                "resolved 40+ concurrent L2/L3 M365/Intune escalations at >90% SLA for 660,000+ users, "
+                "cut Autopilot builds by 35%, and delivered Windows 11 clinical rollouts at St John of God"
+            ),
+            "pitch": (
+                "Australian Citizen based in Balaclava VIC with 6+ years of L2/L3 support across M365, "
+                "Intune, Windows 11, and ServiceNow, plus full VIC licence and vehicle. Proven across "
+                "Capgemini (DoE VIC, >90% SLA), St John of God clinical rollouts, and Australia Post MyITHub."
+            ),
+        }
+    if "Field_Tech" in resume_pdf:
+        return {
+            "ach_tag": "ACMA Open Cabler, White Card & rollout ops",
+            "impact": (
+                "delivered high-volume Windows 11 hardware rollouts at St John of God Health Care and "
+                "asset/hub support at Australia Post, backed by ACMA Open Cabler, White Card, and Full VIC Licence"
+            ),
+            "pitch": (
+                "Available immediately from Balaclava VIC with ACMA Open Cabler Registration, White Card "
+                "(CPCCWHS101), and Full VIC Manual/Auto Licence + own vehicle. Proven in St John of God "
+                "clinical hardware rollouts, Australia Post MyITHub asset tracking, and 6+ years systems support."
+            ),
+        }
+    return {
+        "ach_tag": "Immediate local start — Full VIC Licence & White Card",
+        "impact": (
+            "managed end-to-end asset and inventory watermark tracking across Australia Post hubs and "
+            "executed structured hardware rollouts at St John of God Health Care with strict WHS compliance"
+        ),
+        "pitch": (
+            "Available immediately from Balaclava VIC 3183 with Full VIC Driver Licence (Manual & Auto) + "
+            "own vehicle and White Card (CPCCWHS101). Reliable hands-on experience in Australia Post "
+            "logistics/inventory tracking and St John of God clinical rollouts."
+        ),
+    }
+
+
+def _short_location(loc: str) -> str:
+    return (loc or "Melbourne").split("(")[0].strip()
+
+
+def _extract_contact_name(l: dict) -> str | None:
+    target = l.get("outreach_target") or ""
+    if "Reshmy" in target:
+        return "Reshmy"
+    if "Minka" in target:
+        return "Minka"
+    return None
+
+
+def build_outreach(l: dict, profile: dict[str, str]) -> dict[str, str]:
+    loc_short = _short_location(l.get("location", "Melbourne"))
+    company = l["company"]
+    role = l["role"]
+    notes = l.get("notes") or ""
+    hint = l.get("outreach_hint") or ""
+
+    emails = EMAIL_RE.findall(f"{notes} {hint}")
+    email = emails[0] if emails else ""
+    phones = re.findall(r"(?:\+?61|0)[\d ()-]{7,14}\d", f"{notes} {hint}")
+    to_hint = email or (l.get("outreach_target") or (phones[0].strip() if phones else f"Hiring Manager — {company}"))
+
+    first_name = _extract_contact_name(l)
+    greeting = f"Hi {first_name}," if first_name else "Hi Hiring Team,"
+    subject = f"{role} — {profile['ach_tag']}"
+
+    body = (
+        f"{greeting}\n\n"
+        f"I saw {company} is hiring for {role} ({loc_short}) and wanted to reach out directly "
+        f"regarding your {loc_short} opening.\n\n"
+        f"In my recent work via Capgemini, I {profile['impact']}. I am an Australian Citizen based in "
+        f"Balaclava VIC and ready to contribute quickly.\n\n"
+        f"Would you be open to a quick 15-minute chat this week?\n\n"
+        f"Best,\n"
+        f"Samuel (Sam) Ludwig\n"
+        f"0405 993 245 | linkedin.com/in/sam-ludwig"
+    )
+    if len(body.split()) >= 120:
+        body = (
+            f"{greeting}\n\n"
+            f"I applied for {role} at {company} ({loc_short}) and wanted to connect directly. "
+            f"In my recent work via Capgemini, I {profile['impact']}.\n\n"
+            f"Australian Citizen in Balaclava VIC, available immediately. Open to a quick 15-min chat?\n\n"
+            f"Best,\nSamuel (Sam) Ludwig | 0405 993 245"
+        )
+    mailto_hint = f"mailto:{email}?subject={quote(subject)}&body={quote(body)}"
+    return {
+        "subject": subject,
+        "body": body,
+        "to_hint": to_hint,
+        "mailto_hint": mailto_hint,
+    }
+
+
+def enrich_listing(l: dict, today_date: date) -> dict:
+    closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
+    l["is_new"] = (today_date - date.fromisoformat(l["first_seen"])).days <= 1
+    l["closes_in"] = (closes - today_date).days if closes else None
+    l["cover_text"] = (
+        (ROOT / l["cover_md"]).read_text(encoding="utf-8")
+        if l.get("cover_md") and (ROOT / l["cover_md"]).exists()
+        else ""
+    )
+
+    ch_type = infer_channel(l)
+    l["channel_type"] = ch_type
+    l["priority_tier"] = l.get("priority_tier") or CHANNEL_TIER_MAP[ch_type]
+    if "pool_warning" not in l:
+        l["pool_warning"] = (
+            "Generic SEEK search / high-applicant pool — pair with direct outreach"
+            if ch_type == "seek_search"
+            else None
+        )
+    if not l.get("outreach_target"):
+        l["outreach_target"] = f"Hiring Manager — {l['company']}"
+    if not l.get("outreach_hint"):
+        l["outreach_hint"] = (
+            f"Apply directly and follow up with {l['company']} hiring team."
+            if l["priority_tier"] == 1
+            else f"Apply via SEEK and pair with direct outreach to {l['company']}."
+        )
+
+    l["priority_score"] = compute_priority_score(l)
+    profile = _pitch_profile(l)
+    l["quick_pitch"] = f"Applying for {l['role']} at {l['company']}: {profile['pitch']}"
+    l["outreach_text"] = build_outreach(l, profile)
+    return l
+
+
+def build_followup(r: dict) -> dict[str, str] | None:
+    age = int(r.get("age_days") or 0)
+    status = r.get("status", "applied")
+    if age < 7 and status not in ("screen", "technical", "final", "offer"):
+        return None
+
+    company = r["company"]
+    role = r["role"] if r.get("role") and r["role"] != "(see email)" else "the open role"
+    c = r.get("contacts") or {}
+    emails = c.get("emails") or []
+    phones = c.get("phones") or []
+    to_hint = emails[0] if emails else (phones[0] if phones else f"Hiring Team — {company}")
+
+    subject = f"Following up: {role} application — Samuel Ludwig"
+    if status in ("technical", "final", "offer"):
+        body = (
+            f"Hi Hiring Team,\n\n"
+            f"Thank you again for speaking with me about {role} at {company}. "
+            f"I remain very enthusiastic about the opportunity and am happy to provide any "
+            f"additional details or references—please let me know if there is any update on next steps.\n\n"
+            f"Best,\nSamuel (Sam) Ludwig\n0405 993 245"
+        )
+    elif status == "screen":
+        body = (
+            f"Hi Hiring Team,\n\n"
+            f"Following up on the {role} screening stage at {company}—I'm available this week "
+            f"to complete next steps and would welcome a quick call.\n\n"
+            f"Best,\nSamuel (Sam) Ludwig\n0405 993 245"
+        )
+    else:
+        body = (
+            f"Hi Hiring Team,\n\n"
+            f"I applied for {role} at {company} {age} days ago and wanted to briefly reiterate "
+            f"my strong interest. With 6+ years of Australian experience and immediate availability "
+            f"in Melbourne, I'd welcome a quick chat if the role is still open.\n\n"
+            f"Best,\nSamuel (Sam) Ludwig\n0405 993 245"
+        )
+    return {"subject": subject, "body": body, "to_hint": to_hint}
+
+
+def main() -> None:
     t = datetime.now(ZoneInfo("Australia/Melbourne")).date()
     active, archive = rj(DATA / "applications.jsonl"), rj(DATA / "archive.jsonl")
     for r in active:
@@ -53,36 +449,73 @@ def main():
         r["contacts"] = contacts(r.get("notes", ""))
         r["notes"] = clean(r.get("notes", ""))
         r.pop("history", None)
+        r["followup_text"] = build_followup(r)
+
     listings = []
-    for l in json.loads((DATA / "listings.json").read_text()):
+    for l in json.loads((DATA / "listings.json").read_text(encoding="utf-8")):
         closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
         lv = date.fromisoformat(l["last_verified"])
         if (closes and closes < t) or (t - lv).days > 14:
             continue  # expired / stale listing -> hidden
-        l["is_new"] = (t - date.fromisoformat(l["first_seen"])).days <= 1
-        l["closes_in"] = (closes - t).days if closes else None
-        l["cover_text"] = (ROOT / l["cover_md"]).read_text() if l.get("cover_md") and (ROOT / l["cover_md"]).exists() else ""
-        listings.append(l)
-    pdfs = {p.name: base64.b64encode(p.read_bytes()).decode() for p in sorted((ROOT / "resumes" / "ready_pdfs").glob("*.pdf"))}
-    last = json.loads((DATA / "last_run.json").read_text()) if (DATA / "last_run.json").exists() else {}
-    state = {"today": t.isoformat(), "generated": datetime.now(ZoneInfo("Australia/Melbourne")).strftime("%d %b %Y %H:%M"),
-             "active": active, "listings": listings, "metrics": metrics(active + archive), "archived": len(archive),
-             "archive_sample": [{k: r.get(k) for k in ("company", "role", "status", "created_at", "archive_reason")} for r in archive[-400:]],
-             "last_run": last}
-    html = (ROOT / "app" / "template.html").read_text()
+        listings.append(enrich_listing(l, t))
+    listings.sort(key=lambda l: (-l["priority_score"], l["id"]))
+
+    pdf_dir = ROOT / "resumes" / "ready_pdfs"
+    pdfs = {p.name: base64.b64encode(p.read_bytes()).decode() for p in sorted(pdf_dir.glob("*.pdf"))}
+    pdfs_meta = build_pdfs_meta(pdf_dir)
+    last = json.loads((DATA / "last_run.json").read_text(encoding="utf-8")) if (DATA / "last_run.json").exists() else {}
+
+    archive_sample = [
+        {k: r.get(k) for k in ("company", "role", "status", "created_at", "archive_reason")}
+        for r in archive[-400:]
+        if not HOSPITALITY_RE.search(f"{r.get('company', '')} {r.get('role', '')}")
+    ]
+
+    state = {
+        "today": t.isoformat(),
+        "generated": datetime.now(ZoneInfo("Australia/Melbourne")).strftime("%d %b %Y %H:%M"),
+        "active": active,
+        "listings": listings,
+        "metrics": metrics(active + archive),
+        "archived": len(archive),
+        "archive_sample": archive_sample,
+        "last_run": last,
+        "answer_bank": ANSWER_BANK,
+        "pdfs_meta": pdfs_meta,
+        "workflow_cmds": WORKFLOW_CMDS,
+    }
+
+    tmpl_path = ROOT / "app" / "template.html"
+    html = tmpl_path.read_text(encoding="utf-8")
+    if "/*__STATE_START__*/null/*__STATE_END__*/" not in html:
+        raise RuntimeError("app/template.html missing /*__STATE_START__*/null/*__STATE_END__*/ marker")
+    if "/*__PDFS__*/{}" not in html:
+        raise RuntimeError("app/template.html missing /*__PDFS__*/{} marker")
+
     state_json = json.dumps(state, ensure_ascii=False).replace("</", "<\\/")
+    pdfs_json = json.dumps(pdfs)
     html = html.replace("/*__STATE_START__*/null/*__STATE_END__*/", f"/*__STATE_START__*/{state_json}/*__STATE_END__*/")
-    html = html.replace("/*__PDFS__*/{}", json.dumps(pdfs))
+    html = html.replace("/*__PDFS__*/{}", f"/*__PDFS__*/{pdfs_json}")
+
+    # Deterministic R2 guardrail gate BEFORE writing output HTML
+    violations = guardrail_check.validate_all(ROOT, html_text=html)
+    if violations:
+        print(f"BUILD BLOCKED: {len(violations)} R2 guardrail violation(s):", file=sys.stderr)
+        for v in violations:
+            print(f"  - {v}", file=sys.stderr)
+        sys.exit(1)
+
     out = ROOT / "app" / "command_center.html"
-    out.write_text(html)
+    out.write_text(html, encoding="utf-8")
     if ART and ART.exists():
-        (ART / "job_command_center.html").write_text(html)
-    print(f"built {out} ({len(html)//1024} KB): {len(active)} active, {len(listings)} listings, {len(pdfs)} pdfs")
+        (ART / "job_command_center.html").write_text(html, encoding="utf-8")
+    print(
+        f"built {out} ({len(html)//1024} KB): {len(active)} active, "
+        f"{len(listings)} listings, {len(pdfs)} pdfs"
+    )
     if (DATA / ".jcc_passphrase").exists() or os.environ.get("JCC_PASSPHRASE"):
-        import subprocess, sys
         subprocess.run([sys.executable, str(ROOT / "scripts" / "encrypt_page.py")], check=True)
 
 
 if __name__ == "__main__":
     main()
-

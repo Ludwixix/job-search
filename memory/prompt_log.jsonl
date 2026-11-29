@@ -6,3 +6,8 @@
 {"timestamp": "2026-11-28T23:16:19+00:00", "raw": "how an i move this convo to antigravity on my macbook", "intent": "general", "confidence": 0.3, "secondary_intents": [], "blocking_questions": []}
 {"timestamp": "2026-11-28T23:17:24+00:00", "raw": "pack it", "intent": "general", "confidence": 0.3, "secondary_intents": [], "blocking_questions": []}
 {"timestamp": "2026-11-28T23:26:03+00:00", "raw": "Create a new private github repo for the projet and upload it to a gcloud live site with password sam989", "intent": "dashboard_app", "confidence": 0.95, "secondary_intents": [], "blocking_questions": []}
+{"timestamp": "2026-11-28T23:31:48+00:00", "raw": "Upgrade and improve my job command centre, make the whole applicaiton process for me require as minimal input as possible while ensuring the greastest outcome", "intent": "find_jobs", "confidence": 0.57, "secondary_intents": [], "blocking_questions": []}
+{"timestamp": "2026-11-28T23:34:11+00:00", "raw": "2", "intent": "confirm_choice", "confidence": 0.9, "secondary_intents": [], "blocking_questions": []}
+{"timestamp": "2026-11-28T23:36:24+00:00", "raw": "approved", "intent": "general", "confidence": 0.3, "secondary_intents": [], "blocking_questions": []}
+{"timestamp": "2026-11-28T23:37:36+00:00", "raw": "feel free to look over my existing repo's and previous job search applications to pull anything you may find useful", "intent": "find_jobs", "confidence": 0.7, "secondary_intents": [], "blocking_questions": []}
+{"timestamp": "2026-11-29T03:52:07+00:00", "raw": "make sure everything is pushed to giut", "intent": "general", "confidence": 0.3, "secondary_intents": [], "blocking_questions": []}

@@ -15,7 +15,7 @@ Melbourne, VIC (Hybrid)
 
 Dear Hiring Team,
 
-I am writing to express my strong interest in the Systems Engineer - Cloud Infrastructure opportunity with the Australian Health Practitioner Regulation Agency (AHPRA). Bringing over 8 years of progressive IT infrastructure and cloud engineering experience across Microsoft Azure, Entra ID, Microsoft 365, and PowerShell automation, I specialise in delivering secure, modern, and reliable technology solutions across complex, regulated national environments.
+I am writing to express my strong interest in the Systems Engineer - Cloud Infrastructure opportunity with the Australian Health Practitioner Regulation Agency (AHPRA). Bringing 6+ years of progressive IT infrastructure and cloud engineering experience across Microsoft Azure, Entra ID, Microsoft 365, and PowerShell automation, I specialise in delivering secure, modern, and reliable technology solutions across complex, regulated national environments.
 
 During my tenure as Senior Consultant at Capgemini, I served as lead infrastructure custodian for the Victorian Department of Education tenancy supporting 660,000+ active users at 99.9% availability. In this capacity, I managed hybrid identity and cloud infrastructure, engineered custom PowerShell 7 and Microsoft Graph API automations that reclaimed 15+ engineering hours weekly, and led automated MFA auditing across 200+ sensitive SharePoint site collections to close critical state audit findings. Complementing this scale, my recent engagements with Australia Post and St John of God Health Care have given me direct experience supporting distributed national hubs and clinical healthcare environments under strict Standard Operating Environments (SOEs) and compliance frameworks.
 

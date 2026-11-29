@@ -19,7 +19,12 @@
     "last_verified": "2026-11-28",
     "fit": 5,
     "notes": "Verified live. Mandatory form on TZV portal; no agency apps. Direct channel = best screen rate.",
-    "gaps": "MCSA/VCP 'or equivalent experience' – lead with Capgemini/DoE scale."
+    "gaps": "MCSA/VCP 'or equivalent experience' – lead with Capgemini/DoE scale.",
+    "channel_type": "direct",
+    "priority_tier": 1,
+    "pool_warning": null,
+    "outreach_target": "Triple Zero Victoria ICT / Talent Team",
+    "outreach_hint": "Submit the mandatory Careers Vic TZV portal form (Ref 3034), then connect with Triple Zero Victoria Infrastructure / ICT Talent on LinkedIn."
   },
   {
     "id": "L-vsba-tech",
@@ -41,7 +46,12 @@
     "last_verified": "2026-11-28",
     "fit": 5,
     "notes": "Verified live. Direct DoE VIC / SharePoint overlap. Contact: Reshmy.SuvarnaPrabha@education.vic.gov.au",
-    "gaps": "Oracle ERP / Aconex exposure – emphasise rapid enterprise onboarding."
+    "gaps": "Oracle ERP / Aconex exposure – emphasise rapid enterprise onboarding.",
+    "channel_type": "direct",
+    "priority_tier": 1,
+    "pool_warning": null,
+    "outreach_target": "Reshmy Suvarna Prabha (DoE VIC)",
+    "outreach_hint": "Apply direct on Careers Vic and email Reshmy.SuvarnaPrabha@education.vic.gov.au referencing your Capgemini DoE VIC 660k-user M365/SharePoint custody."
   },
   {
     "id": "L-ahpra-cloud",
@@ -63,7 +73,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Azure / Entra / M365 + Essential 8. Search 'AHPRA' on results page.",
-    "gaps": "Terraform / IaC depth – highlight automation & Azure DevOps."
+    "gaps": "Terraform / IaC depth – highlight automation & Azure DevOps.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "AHPRA — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message AHPRA's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-servicestream",
@@ -85,7 +100,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "M365, Intune, Win11, L2/L3. Telco infra overlaps with Open Cabler.",
-    "gaps": "Pay not advertised – ask in screen."
+    "gaps": "Pay not advertised – ask in screen.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Service Stream — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message Service Stream's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-sice-syarra",
@@ -107,7 +127,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 1h ago. Remote + onsite IT helpdesk plus local server admin. Up to 3 extra leave days/yr.",
-    "gaps": "Confirm salary range in screen."
+    "gaps": "Confirm salary range in screen.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "SICE Pty Ltd — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message SICE Pty Ltd's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-vsk-malvern",
@@ -129,7 +154,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Immediate start, part-time hybrid in Malvern — great bridge role with NFP salary packaging.",
-    "gaps": "Check days/hours compatibility if paired with casual shifts."
+    "gaps": "Check days/hours compatibility if paired with casual shifts.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Very Special Kids — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message Very Special Kids's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-technetics-smelb",
@@ -151,7 +181,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 3h ago. South Melbourne hybrid MSP.",
-    "gaps": "Top of band is below senior level – pitch for L2/L3 escalation scope."
+    "gaps": "Top of band is below senior level – pitch for L2/L3 escalation scope.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Technetics Consulting — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message Technetics Consulting's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-spotlight-smelb",
@@ -173,7 +208,12 @@
     "last_verified": "2026-11-28",
     "fit": 5,
     "notes": "Listed 2d ago. End User Services AD + M365 admin, very close to Balaclava.",
-    "gaps": "None."
+    "gaps": "None.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Spotlight Pty Ltd — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message Spotlight Pty Ltd's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-mcg-smelb",
@@ -195,7 +235,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 2d ago. Combines system testing & IT support in South Melbourne.",
-    "gaps": "None."
+    "gaps": "None.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "MCG Computer Australia — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message MCG Computer Australia's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-entire-smelb",
@@ -217,7 +262,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 1d ago, Immediate start in South Melbourne.",
-    "gaps": "Salary unadvertised."
+    "gaps": "Salary unadvertised.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Entire — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message Entire's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-firmable-cremorne",
@@ -239,7 +289,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 1d ago. Own internal IT, systems, security & access across 5 countries.",
-    "gaps": "Strong IAM / RBAC overlap."
+    "gaps": "Strong IAM / RBAC overlap.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Firmable — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message Firmable's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-tct-portmelb",
@@ -261,7 +316,12 @@
     "last_verified": "2026-11-28",
     "fit": 5,
     "notes": "O365, Cloud, Firewall & Security L2/L3 + projects with onsite parking.",
-    "gaps": "Verify firewall vendor specifics in screen."
+    "gaps": "Verify firewall vendor specifics in screen.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Total Computer Technology — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message Total Computer Technology's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-kmt-portmelb",
@@ -283,7 +343,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Immediate start MSP in Port Melbourne.",
-    "gaps": "Entry-L2 pay range."
+    "gaps": "Entry-L2 pay range.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "KMT Group (KMTech) — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message KMT Group (KMTech)'s IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-edadv-portmelb",
@@ -305,7 +370,12 @@
     "last_verified": "2026-11-28",
     "fit": 5,
     "notes": "Listed 1d ago, Immediate start, education sector — huge overlap with DoE VIC experience.",
-    "gaps": "Ask if WWCC is required on offer."
+    "gaps": "Verify Working With Children clearance requirement on offer (not currently held).",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Education Advantage — IT / Infrastructure Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then message Education Advantage's IT Hiring Manager / People & Culture via LinkedIn or company contact to pair with direct outreach."
   },
   {
     "id": "L-duncan-portmelb",
@@ -327,7 +397,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Immediate start, tools provided. Great match for Open Cabler + White Card + VIC licence.",
-    "gaps": "Salary not listed."
+    "gaps": "Salary not listed.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Duncan Solutions — Field Operations Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then contact Duncan Solutions directly via company careers or LinkedIn Operations Manager to stand out from the SEEK pool."
   },
   {
     "id": "L-victrack-das",
@@ -349,7 +424,12 @@
     "last_verified": "2026-11-28",
     "fit": 5,
     "notes": "Distributed Antenna Systems (DAS) field ops – direct match for ACMA Open Cabler + telco interest.",
-    "gaps": "Check RF/DAS specific certs."
+    "gaps": "Check RF/DAS specific certs.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "VicTrack — Field Operations Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then contact VicTrack directly via company careers or LinkedIn Operations Manager to stand out from the SEEK pool."
   },
   {
     "id": "L-vicpol-prahran",
@@ -371,7 +451,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Verified live, walking/cycling distance from Balaclava. Needs M365 + asset/property custody + attached Word form. Contact: Minka Shiel (03) 9520 5265.",
-    "gaps": "Entry VPS2 pay; requires fingerprint/background check."
+    "gaps": "Entry VPS2 pay; requires fingerprint/background check.",
+    "channel_type": "direct",
+    "priority_tier": 1,
+    "pool_warning": null,
+    "outreach_target": "Minka Shiel (Victoria Police)",
+    "outreach_hint": "Apply on Careers Vic with the attached Word form and call Minka Shiel on (03) 9520 5265 to introduce your M365 + asset custody background."
   },
   {
     "id": "L-chandler",
@@ -393,7 +478,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Closest warehouse/driving role to home; uses full VIC licence.",
-    "gaps": "Above $33.05 casual minimum ✔"
+    "gaps": "Above $33.05 casual minimum ✔",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Chandler Services — Site / Operations Manager",
+    "outreach_hint": "Apply via SEEK, then contact Chandler Services's local Melbourne site/operations team directly with your Full VIC Licence and immediate start."
   },
   {
     "id": "L-hkroofing-elwood",
@@ -401,8 +491,8 @@
     "near": true,
     "company": "HK Roofing AU",
     "role": "Roof Plumbing Labourer (Work ute + fuel card)",
-    "pay": "$30.00 – $35.00/hr",
-    "type": "FT / Casual",
+    "pay": "$30.00 – $35.00/hr (FT)",
+    "type": "FT",
     "location": "Elwood (~5 min from Balaclava!)",
     "apply_url": "https://au.seek.com/labourer-jobs/in-St-Kilda-VIC-3182",
     "apply_label": "Open SEEK → search HK Roofing",
@@ -415,7 +505,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "5 min from Balaclava, work ute + fuel card, White Card ready.",
-    "gaps": "FLAG: If casual, ensure >= $33.05/hr Fair Work minimum."
+    "gaps": "Full-Time role only; confirm hourly award rate in screen.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "HK Roofing AU — Site / Operations Manager",
+    "outreach_hint": "Apply via SEEK, then contact HK Roofing AU's local Melbourne site/operations team directly with your Full VIC Licence and immediate start."
   },
   {
     "id": "L-habitat-caulfield",
@@ -437,7 +532,12 @@
     "last_verified": "2026-11-28",
     "fit": 3,
     "notes": "Right next door in Caulfield South, non-hospo customer-facing retail.",
-    "gaps": "Check award rate (GRIA min)."
+    "gaps": "Check award rate (GRIA min).",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Habitat Pet Supplies — Store / Retail Manager",
+    "outreach_hint": "Apply via SEEK, then drop into or call Habitat Pet Supplies locally with your Balaclava VIC availability and immediate start."
   },
   {
     "id": "L-alfred-casual",
@@ -459,7 +559,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 2d ago. Direct hospital campus 7 min away; clinical rollout experience at St John of God helps.",
-    "gaps": "Likely needs Police Check."
+    "gaps": "Likely needs Police Check.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Alfred Health / Bayside Health — Site / Operations Manager",
+    "outreach_hint": "Apply via SEEK, then contact Alfred Health / Bayside Health's local Melbourne site/operations team directly with your Full VIC Licence and immediate start."
   },
   {
     "id": "L-toscanos-toorak",
@@ -481,7 +586,12 @@
     "last_verified": "2026-11-28",
     "fit": 3,
     "notes": "Consistent hours right up the Sandringham/tram corridor.",
-    "gaps": "Verify hourly/salary rate vs award."
+    "gaps": "Verify hourly/salary rate vs award.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Toscano's Hawksburn — Store / Retail Manager",
+    "outreach_hint": "Apply via SEEK, then drop into or call Toscano's Hawksburn locally with your Balaclava VIC availability and immediate start."
   },
   {
     "id": "L-jv-syarra",
@@ -503,7 +613,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 3d ago. White Card required (you have it). Weekly pay + paid overtime.",
-    "gaps": "Needs steel-cap PPE & site labour readiness ✔"
+    "gaps": "Needs steel-cap PPE & site labour readiness ✔",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "JV Recruitment South Yarra Consultant",
+    "outreach_hint": "Apply via SEEK, then call JV Recruitment Melbourne directly to highlight White Card, Full VIC Licence, and immediate availability."
   },
   {
     "id": "L-roundwood-syarra",
@@ -525,7 +640,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "High casual rate in South Yarra. Lead with White Card + Open Cabler + deployment work.",
-    "gaps": "Well above casual minimum ✔"
+    "gaps": "Well above casual minimum ✔",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Roundwood Engineering & Civil — Site / Operations Manager",
+    "outreach_hint": "Apply via SEEK, then contact Roundwood Engineering & Civil's local Melbourne site/operations team directly with your Full VIC Licence and immediate start."
   },
   {
     "id": "L-bayside-cleaner",
@@ -547,7 +667,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Verified live. Direct council portal, paid travel + km in Bayside/Glen Eira, permanent leave benefits.",
-    "gaps": "Police check on offer."
+    "gaps": "Police check on offer.",
+    "channel_type": "direct",
+    "priority_tier": 1,
+    "pool_warning": null,
+    "outreach_target": "Bayside City Council People & Culture",
+    "outreach_hint": "Apply direct via the Bayside City Council Careers portal and follow up with Council recruitment if no update within 5 business days."
   },
   {
     "id": "L-vitura-smelb",
@@ -569,7 +694,12 @@
     "last_verified": "2026-11-28",
     "fit": 5,
     "notes": "Listed 18h ago. Immediate start in South Melbourne; asset/dispatch match with Australia Post.",
-    "gaps": "Verify casual rate >= $33.05/hr."
+    "gaps": "Verify casual rate >= $33.05/hr.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Vitura Health Limited — Site / Operations Manager",
+    "outreach_hint": "Apply via SEEK, then contact Vitura Health Limited's local Melbourne site/operations team directly with your Full VIC Licence and immediate start."
   },
   {
     "id": "L-rth-malverneast",
@@ -591,7 +721,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 2d ago. No prior tech exp needed, full training, high pay.",
-    "gaps": "Includes interstate work blocks – check clash with interviews."
+    "gaps": "Includes interstate work blocks – check clash with interviews.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Restart The Heart — Field Operations Hiring Manager",
+    "outreach_hint": "Apply via SEEK, then contact Restart The Heart directly via company careers or LinkedIn Operations Manager to stand out from the SEEK pool."
   },
   {
     "id": "L-peak-malverneast",
@@ -613,7 +748,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 2d ago. Government-contracted clients, weekday school hours only (great for keeping late afternoons free).",
-    "gaps": "Above $33.05 casual minimum ✔"
+    "gaps": "Above $33.05 casual minimum ✔",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Peak Home Services — Site / Operations Manager",
+    "outreach_hint": "Apply via SEEK, then contact Peak Home Services's local Melbourne site/operations team directly with your Full VIC Licence and immediate start."
   },
   {
     "id": "L-middys-portmelb",
@@ -635,7 +775,12 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Listed 20h ago. Electrical wholesaler – ACMA Open Cabler + White Card + Full Licence is a big edge.",
-    "gaps": "None."
+    "gaps": "None.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Middendorp Electric (Middy's) — Site / Operations Manager",
+    "outreach_hint": "Apply via SEEK, then contact Middendorp Electric (Middy's)'s local Melbourne site/operations team directly with your Full VIC Licence and immediate start."
   },
   {
     "id": "L-pmps-grounds",
@@ -657,7 +802,13 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Verified live. Direct school portal, finishes 2:30pm (leaves afternoons free for Track A interviews). Contact: 03 9646 1001.",
-    "gaps": "Requires Employee WWCC on appointment if hired (no WWCC currently held)."
+    "gaps": "Requires Victorian Working With Children clearance on appointment if hired (not currently held — verify eligibility before applying).",
+    "knockout_warning": "Working With Children clearance required on appointment (not currently held)",
+    "channel_type": "direct",
+    "priority_tier": 1,
+    "pool_warning": null,
+    "outreach_target": "Port Melbourne Primary School Office",
+    "outreach_hint": "Apply on Careers Vic and call (03) 9646 1001 to introduce yourself and confirm Working With Children clearance timing on appointment."
   },
   {
     "id": "L-omf-moorabbin",
@@ -679,7 +830,12 @@
     "last_verified": "2026-11-28",
     "fit": 3,
     "notes": "Listed 19h ago. Solid hourly rate well above casual min.",
-    "gaps": "Retail/sales focus."
+    "gaps": "Retail/sales focus.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Original Mattress Factory — Store / Retail Manager",
+    "outreach_hint": "Apply via SEEK, then drop into or call Original Mattress Factory locally with your Balaclava VIC availability and immediate start."
   },
   {
     "id": "L-statewide-moorabbin",
@@ -701,6 +857,11 @@
     "last_verified": "2026-11-28",
     "fit": 4,
     "notes": "Take-home company vehicle, healthcare equipment delivery & setup — pairs well with St John of God clinical site background.",
-    "gaps": "Verify physical lifting / manual handling scope."
+    "gaps": "Verify physical lifting / manual handling scope.",
+    "channel_type": "seek_search",
+    "priority_tier": 3,
+    "pool_warning": "Generic SEEK search / high-applicant pool — pair with direct outreach",
+    "outreach_target": "Statewide Home Health Care — Site / Operations Manager",
+    "outreach_hint": "Apply via SEEK, then contact Statewide Home Health Care's local Melbourne site/operations team directly with your Full VIC Licence and immediate start."
   }
 ]
