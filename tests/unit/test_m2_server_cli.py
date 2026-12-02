@@ -638,6 +638,504 @@ class TestM2ServerAndCLI(unittest.TestCase):
         self.assertIn("./command_center.html", idx)
         self.assertNotIn("/api/", idx)
 
+    def test_sync_ui_does_not_revert_status_via_linked_queue_stub(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _seed_temp_root(troot, with_command_center=True)
+            listings = json.loads((troot / "data" / "listings.json").read_text(encoding="utf-8"))
+            lid = listings[0]["id"]
+            other_lid = listings[1]["id"]
+
+            with _RunningServer(troot) as base_url:
+                # 1. Submit queue item -> creates server UUID record, then advance to screen
+                st_c, _, b_c = _http_request(
+                    base_url,
+                    "/api/applications",
+                    method="POST",
+                    json_body={"listing_id": lid, "status": "applied"},
+                )
+                self.assertEqual(st_c, 201)
+                srv_id = json.loads(b_c.decode("utf-8"))["application"]["id"]
+
+                st_u, _, _ = _http_request(
+                    base_url,
+                    "/api/applications/update",
+                    method="POST",
+                    json_body={"id": srv_id, "status": "screen"},
+                )
+                self.assertEqual(st_u, 200)
+
+                # 2. Stale L:<lid> stub with status='applied' and server_id=srv_id must NOT revert screen -> applied
+                st_s1, _, b_s1 = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid}": {
+                                "applied_at": "2026-11-29",
+                                "status": "applied",
+                                "server_id": srv_id,
+                            }
+                        }
+                    },
+                )
+                self.assertEqual(st_s1, 200)
+                self.assertEqual(json.loads(b_s1.decode("utf-8"))["updated"], 0)
+                apps = {r["id"]: r for r in job_cli.read_jsonl(troot / "data" / "applications.jsonl")}
+                self.assertEqual(apps[srv_id]["status"], "screen")
+
+                # 3. UUID key before L: key in payload -> stays at technical with zero bogus 'applied' history entry
+                st_s2, _, _ = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            srv_id: {"status": "technical"},
+                            f"L:{lid}": {
+                                "applied_at": "2026-11-29",
+                                "status": "applied",
+                                "server_id": srv_id,
+                            },
+                        }
+                    },
+                )
+                self.assertEqual(st_s2, 200)
+                apps2 = {r["id"]: r for r in job_cli.read_jsonl(troot / "data" / "applications.jsonl")}
+                self.assertEqual(apps2[srv_id]["status"], "technical")
+                synced_statuses = [h["status"] for h in apps2[srv_id]["history"] if h.get("note") == "Synced status from UI"]
+                self.assertEqual(synced_statuses, ["technical"])
+
+                # 4. Missing listing from listings.json still matches by server_id (no duplicate created)
+                (troot / "data" / "listings.json").write_text("[]", encoding="utf-8")
+                st_s3, _, b_s3 = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid}": {
+                                "applied_at": "2026-11-29",
+                                "status": "applied",
+                                "server_id": srv_id,
+                                "company": listings[0]["company"],
+                                "role": listings[0]["role"],
+                            }
+                        }
+                    },
+                )
+                self.assertEqual(st_s3, 200)
+                res_s3 = json.loads(b_s3.decode("utf-8"))
+                self.assertEqual(res_s3["created"], 0)
+                self.assertEqual(res_s3["updated"], 0)
+
+            # 5. Pure static-mode export (no server_id) creates id == 'L:...' and updates cleanly
+            (troot / "data" / "listings.json").write_text(json.dumps(listings, indent=2), encoding="utf-8")
+            res_stat1 = job_cli.sync_ui_overrides(
+                {"ov": {f"L:{other_lid}": {"applied_at": "2026-11-29", "status": "screen", "note": "Static screen"}}},
+                apps_path=troot / "data" / "applications.jsonl",
+                archive_path=troot / "data" / "archive.jsonl",
+                listings_path=troot / "data" / "listings.json",
+            )
+            self.assertEqual(res_stat1["created"], 1)
+            res_stat2 = job_cli.sync_ui_overrides(
+                {"ov": {f"L:{other_lid}": {"applied_at": "2026-11-29", "status": "offer"}}},
+                apps_path=troot / "data" / "applications.jsonl",
+                archive_path=troot / "data" / "archive.jsonl",
+                listings_path=troot / "data" / "listings.json",
+            )
+            self.assertEqual(res_stat2["updated"], 1)
+            apps_final = {r["id"]: r for r in job_cli.read_jsonl(troot / "data" / "applications.jsonl")}
+            self.assertEqual(apps_final[f"L:{other_lid}"]["status"], "offer")
+
+    def test_sync_ui_dual_key_archive_preserves_uuid_note_followed_and_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _seed_temp_root(troot, with_command_center=True)
+            listings = json.loads((troot / "data" / "listings.json").read_text(encoding="utf-8"))
+            lid_a = listings[0]["id"]
+            lid_b = listings[1]["id"]
+            lid_c = listings[2]["id"]
+            lid_d = listings[3]["id"]
+            apps_p = troot / "data" / "applications.jsonl"
+            arch_p = troot / "data" / "archive.jsonl"
+            list_p = troot / "data" / "listings.json"
+
+            with _RunningServer(troot) as base_url:
+                # Create 4 queue-linked applications on the server
+                srvs: dict[str, str] = {}
+                for lid in (lid_a, lid_b, lid_c, lid_d):
+                    st_c, _, b_c = _http_request(
+                        base_url,
+                        "/api/applications",
+                        method="POST",
+                        json_body={"listing_id": lid, "status": "applied"},
+                    )
+                    self.assertEqual(st_c, 201)
+                    srvs[lid] = json.loads(b_c.decode("utf-8"))["application"]["id"]
+
+                # Case A: L:<lid_a> (inserted before uuid_a) + uuid_a both archived/rejected with note & followed_at
+                st_a, _, b_a = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid_a}": {
+                                "applied_at": "2026-11-29",
+                                "server_id": srvs[lid_a],
+                                "archived": True,
+                                "status": "rejected",
+                            },
+                            srvs[lid_a]: {
+                                "status": "rejected",
+                                "archived": True,
+                                "note": "Offline rejection feedback A",
+                                "followed_at": "2026-11-29",
+                            },
+                        }
+                    },
+                )
+                self.assertEqual(st_a, 200)
+                self.assertEqual(
+                    json.loads(b_a.decode("utf-8")),
+                    {"ok": True, "created": 0, "updated": 1, "archived": 1},
+                )
+                arch_a = {r["id"]: r for r in job_cli.read_jsonl(arch_p)}
+                self.assertEqual(arch_a[srvs[lid_a]]["status"], "rejected")
+                self.assertIn("Offline rejection feedback A", arch_a[srvs[lid_a]]["notes"])
+                self.assertEqual(arch_a[srvs[lid_a]]["followed_at"], "2026-11-29")
+                self.assertEqual(arch_a[srvs[lid_a]]["archive_reason"], "rejected")
+
+                # Idempotent replay of Case A -> 0/0/0
+                st_a2, _, b_a2 = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid_a}": {
+                                "applied_at": "2026-11-29",
+                                "server_id": srvs[lid_a],
+                                "archived": True,
+                                "status": "rejected",
+                            },
+                            srvs[lid_a]: {
+                                "status": "rejected",
+                                "archived": True,
+                                "note": "Offline rejection feedback A",
+                                "followed_at": "2026-11-29",
+                            },
+                        }
+                    },
+                )
+                self.assertEqual(st_a2, 200)
+                self.assertEqual(
+                    json.loads(b_a2.decode("utf-8")),
+                    {"ok": True, "created": 0, "updated": 0, "archived": 0},
+                )
+
+                # Case B: L:<lid_b> (archived=True, no rejected) before uuid_b (status='screen', archived=True, note, followed_at)
+                st_b, _, b_b = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid_b}": {
+                                "applied_at": "2026-11-29",
+                                "server_id": srvs[lid_b],
+                                "archived": True,
+                            },
+                            srvs[lid_b]: {
+                                "status": "screen",
+                                "archived": True,
+                                "note": "Screen stage note B",
+                                "followed_at": "2026-11-29",
+                            },
+                        }
+                    },
+                )
+                self.assertEqual(st_b, 200)
+                self.assertEqual(json.loads(b_b.decode("utf-8")), {"ok": True, "created": 0, "updated": 1, "archived": 1})
+                arch_b = {r["id"]: r for r in job_cli.read_jsonl(arch_p)}
+                self.assertEqual(arch_b[srvs[lid_b]]["status"], "screen")
+                self.assertEqual(arch_b[srvs[lid_b]]["highest_stage"], "screen")
+                self.assertIn("Screen stage note B", arch_b[srvs[lid_b]]["notes"])
+                self.assertEqual(arch_b[srvs[lid_b]]["followed_at"], "2026-11-29")
+                self.assertEqual(arch_b[srvs[lid_b]]["archive_reason"], "archived in UI")
+
+                # Case C: uuid_c (archived=True) before L:<lid_c> (note, followed_at)
+                st_c2, _, b_c2 = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            srvs[lid_c]: {"archived": True},
+                            f"L:{lid_c}": {
+                                "applied_at": "2026-11-29",
+                                "server_id": srvs[lid_c],
+                                "note": "Stub note C",
+                                "followed_at": "2026-11-29",
+                            },
+                        }
+                    },
+                )
+                self.assertEqual(st_c2, 200)
+                self.assertEqual(json.loads(b_c2.decode("utf-8")), {"ok": True, "created": 0, "updated": 1, "archived": 1})
+                arch_c = {r["id"]: r for r in job_cli.read_jsonl(arch_p)}
+                self.assertIn("Stub note C", arch_c[srvs[lid_c]]["notes"])
+                self.assertEqual(arch_c[srvs[lid_c]]["followed_at"], "2026-11-29")
+
+                # Case D: BUG-2 holds (L:<lid_d> 'applied' before uuid_d 'technical') + late note merge into archive.jsonl
+                st_d, _, b_d = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid_d}": {
+                                "applied_at": "2026-11-29",
+                                "status": "applied",
+                                "server_id": srvs[lid_d],
+                            },
+                            srvs[lid_d]: {"status": "technical"},
+                        }
+                    },
+                )
+                self.assertEqual(st_d, 200)
+                apps_d = {r["id"]: r for r in job_cli.read_jsonl(apps_p)}
+                self.assertEqual(apps_d[srvs[lid_d]]["status"], "technical")
+                self.assertTrue(bool(apps_d[srvs[lid_d]]["channel"]))
+                synced_d = [h["status"] for h in apps_d[srvs[lid_d]]["history"] if h.get("note") == "Synced status from UI"]
+                self.assertEqual(synced_d, ["technical"])
+
+                # Merge missing note onto already-archived record in archive.jsonl + verify replay idempotency
+                res_late = job_cli.sync_ui_overrides(
+                    {"ov": {srvs[lid_c]: {"note": "Late archived note C"}}},
+                    apps_path=apps_p,
+                    archive_path=arch_p,
+                    listings_path=list_p,
+                )
+                self.assertEqual(res_late, {"ok": True, "created": 0, "updated": 1, "archived": 0})
+                arch_c2 = {r["id"]: r for r in job_cli.read_jsonl(arch_p)}
+                self.assertIn("Late archived note C", arch_c2[srvs[lid_c]]["notes"])
+                res_late_replay = job_cli.sync_ui_overrides(
+                    {"ov": {srvs[lid_c]: {"note": "Late archived note C"}}},
+                    apps_path=apps_p,
+                    archive_path=arch_p,
+                    listings_path=list_p,
+                )
+                self.assertEqual(res_late_replay, {"ok": True, "created": 0, "updated": 0, "archived": 0})
+
+    def test_server_update_metadata_on_already_archived_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _seed_temp_root(troot, with_command_center=True)
+            with _RunningServer(troot) as base_url:
+                st_c, _, b_c = _http_request(
+                    base_url,
+                    "/api/applications",
+                    method="POST",
+                    json_body={"company": "ArchiveCo", "role": "Platform Eng", "channel": "direct"},
+                )
+                self.assertEqual(st_c, 201)
+                app_id = json.loads(b_c.decode("utf-8"))["application"]["id"]
+
+                # Archive the application
+                st_arch, _, _ = _http_request(
+                    base_url,
+                    "/api/applications/update",
+                    method="POST",
+                    json_body={"id": app_id, "archived": True},
+                )
+                self.assertEqual(st_arch, 200)
+
+                # Update metadata on the already-archived record -> 200 OK
+                st_meta, _, b_meta = _http_request(
+                    base_url,
+                    "/api/applications/update",
+                    method="POST",
+                    json_body={"id": app_id, "notes": "Late note", "followed_at": "2026-11-29"},
+                )
+                self.assertEqual(st_meta, 200)
+                meta_rec = json.loads(b_meta.decode("utf-8"))["application"]
+                self.assertEqual(meta_rec["notes"], "Late note")
+                self.assertEqual(meta_rec["followed_at"], "2026-11-29")
+
+                apps_ids = {r["id"] for r in job_cli.read_jsonl(troot / "data" / "applications.jsonl")}
+                arch_map = {r["id"]: r for r in job_cli.read_jsonl(troot / "data" / "archive.jsonl")}
+                self.assertNotIn(app_id, apps_ids)
+                self.assertEqual(arch_map[app_id]["notes"], "Late note")
+                self.assertEqual(arch_map[app_id]["followed_at"], "2026-11-29")
+
+                # Conflicting status edit on archived record & unknown ID both return 404
+                st_conflict, _, _ = _http_request(
+                    base_url,
+                    "/api/applications/update",
+                    method="POST",
+                    json_body={"id": app_id, "status": "offer"},
+                )
+                self.assertEqual(st_conflict, 404)
+
+                st_missing, _, _ = _http_request(
+                    base_url,
+                    "/api/applications/update",
+                    method="POST",
+                    json_body={"id": "missing-id", "notes": "Nope"},
+                )
+                self.assertEqual(st_missing, 404)
+
+    def test_sync_ui_linked_queue_stub_forward_stage_and_backward_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            _seed_temp_root(troot, with_command_center=True)
+            listings = json.loads((troot / "data" / "listings.json").read_text(encoding="utf-8"))
+            lid1 = listings[0]["id"]
+            lid2 = listings[1]["id"]
+            apps_p = troot / "data" / "applications.jsonl"
+
+            with _RunningServer(troot) as base_url:
+                st_c1, _, b_c1 = _http_request(
+                    base_url,
+                    "/api/applications",
+                    method="POST",
+                    json_body={"listing_id": lid1, "status": "applied"},
+                )
+                self.assertEqual(st_c1, 201)
+                srv_id1 = json.loads(b_c1.decode("utf-8"))["application"]["id"]
+
+                # Forward stage update ('screen') on L:<lid1> with server_id when srv_id1 not in ov
+                st_f1, _, b_f1 = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid1}": {
+                                "applied_at": "2026-11-30",
+                                "server_id": srv_id1,
+                                "status": "screen",
+                                "dirty": True,
+                            }
+                        }
+                    },
+                )
+                self.assertEqual(st_f1, 200)
+                self.assertEqual(
+                    json.loads(b_f1.decode("utf-8")),
+                    {"ok": True, "created": 0, "updated": 1, "archived": 0},
+                )
+                apps1 = {r["id"]: r for r in job_cli.read_jsonl(apps_p)}
+                self.assertEqual(apps1[srv_id1]["status"], "screen")
+                self.assertEqual(apps1[srv_id1]["highest_stage"], "screen")
+
+                # Idempotent replay -> 0/0/0
+                st_rep, _, b_rep = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid1}": {
+                                "applied_at": "2026-11-30",
+                                "server_id": srv_id1,
+                                "status": "screen",
+                                "dirty": True,
+                            }
+                        }
+                    },
+                )
+                self.assertEqual(st_rep, 200)
+                self.assertEqual(
+                    json.loads(b_rep.decode("utf-8")),
+                    {"ok": True, "created": 0, "updated": 0, "archived": 0},
+                )
+
+                # Further forward stage updates ('final' -> 'offer') via L:<lid1>
+                for next_stage in ("final", "offer"):
+                    st_nx, _, b_nx = _http_request(
+                        base_url,
+                        "/api/sync-ui",
+                        method="POST",
+                        json_body={
+                            "ov": {
+                                f"L:{lid1}": {
+                                    "applied_at": "2026-11-30",
+                                    "server_id": srv_id1,
+                                    "status": next_stage,
+                                    "dirty": True,
+                                }
+                            }
+                        },
+                    )
+                    self.assertEqual(st_nx, 200)
+                    self.assertEqual(json.loads(b_nx.decode("utf-8"))["updated"], 1)
+                apps1_after = {r["id"]: r for r in job_cli.read_jsonl(apps_p)}
+                self.assertEqual(apps1_after[srv_id1]["status"], "offer")
+                self.assertEqual(apps1_after[srv_id1]["highest_stage"], "offer")
+
+                # BUG-2 backward-stage protection: stale 'applied' or 'screen' L:<lid2> must NOT revert 'technical'
+                st_c2, _, b_c2 = _http_request(
+                    base_url,
+                    "/api/applications",
+                    method="POST",
+                    json_body={"listing_id": lid2, "status": "applied"},
+                )
+                self.assertEqual(st_c2, 201)
+                srv_id2 = json.loads(b_c2.decode("utf-8"))["application"]["id"]
+                st_u2, _, _ = _http_request(
+                    base_url,
+                    "/api/applications/update",
+                    method="POST",
+                    json_body={"id": srv_id2, "status": "technical"},
+                )
+                self.assertEqual(st_u2, 200)
+
+                for stale_stage in ("applied", "screen"):
+                    st_b, _, b_b = _http_request(
+                        base_url,
+                        "/api/sync-ui",
+                        method="POST",
+                        json_body={
+                            "ov": {
+                                f"L:{lid2}": {
+                                    "applied_at": "2026-11-30",
+                                    "server_id": srv_id2,
+                                    "status": stale_stage,
+                                    "dirty": True,
+                                }
+                            }
+                        },
+                    )
+                    self.assertEqual(st_b, 200)
+                    self.assertEqual(json.loads(b_b.decode("utf-8"))["updated"], 0)
+                    apps2 = {r["id"]: r for r in job_cli.read_jsonl(apps_p)}
+                    self.assertEqual(apps2[srv_id2]["status"], "technical")
+
+                # Non-archived 'rejected' via L:<lid2> updates cleanly when srv_id2 not in ov
+                st_rej, _, b_rej = _http_request(
+                    base_url,
+                    "/api/sync-ui",
+                    method="POST",
+                    json_body={
+                        "ov": {
+                            f"L:{lid2}": {
+                                "applied_at": "2026-11-30",
+                                "server_id": srv_id2,
+                                "status": "rejected",
+                                "dirty": True,
+                            }
+                        }
+                    },
+                )
+                self.assertEqual(st_rej, 200)
+                self.assertEqual(json.loads(b_rej.decode("utf-8"))["updated"], 1)
+                apps2_rej = {r["id"]: r for r in job_cli.read_jsonl(apps_p)}
+                self.assertEqual(apps2_rej[srv_id2]["status"], "rejected")
+
 
 if __name__ == "__main__":
     unittest.main()

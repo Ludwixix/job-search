@@ -8,6 +8,7 @@ import html
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -183,17 +184,8 @@ def md_to_html(md_text: str) -> str:
 </html>"""
 
 
-def render_pdf(md_path: Path, pdf_path: Path, keep_confirm: bool = True) -> None:
-    md_text = md_path.read_text(encoding="utf-8")
-    cleaned = strip_meta_sections(md_text)
-    if not keep_confirm:
-        cleaned = cleaned.replace("[CONFIRM]", "").strip()
-    html_str = md_to_html(cleaned)
-    pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tmp:
-        tmp.write(html_str)
-        tmp_path = Path(tmp.name)
-    chrome = next(
+def _find_chrome() -> str | None:
+    return next(
         (c for c in (
             shutil.which("google-chrome"),
             shutil.which("chromium"),
@@ -203,23 +195,95 @@ def render_pdf(md_path: Path, pdf_path: Path, keep_confirm: bool = True) -> None
         ) if c and Path(c).exists()),
         None,
     )
+
+
+def _is_valid_pdf(pdf_path: Path) -> bool:
+    if not pdf_path.is_file():
+        return False
+    try:
+        size = pdf_path.stat().st_size
+        if size == 0:
+            return False
+        with pdf_path.open("rb") as f:
+            header = f.read(5)
+            if header != b"%PDF-":
+                return False
+            tail_len = min(size, 1024)
+            f.seek(-tail_len, 2)
+            tail = f.read(tail_len)
+        return b"%%EOF" in tail
+    except OSError:
+        return False
+
+
+def render_pdf(md_path: Path, pdf_path: Path, keep_confirm: bool = True) -> None:
+    md_text = md_path.read_text(encoding="utf-8")
+    chrome = _find_chrome()
     if not chrome:
         raise RuntimeError("Google Chrome / Chromium not found for PDF rendering")
+    cleaned = strip_meta_sections(md_text)
+    if not keep_confirm:
+        cleaned = cleaned.replace("[CONFIRM]", "").strip()
+    html_str = md_to_html(cleaned)
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as tmp:
+        tmp.write(html_str)
+        tmp_path = Path(tmp.name)
+    cmd = [
+        chrome,
+        "--headless",
+        "--disable-gpu",
+        "--no-sandbox",
+        "--no-pdf-header-footer",
+        f"--print-to-pdf={pdf_path}",
+        f"file://{tmp_path}",
+    ]
     try:
-        subprocess.run(
-            [
-                chrome,
-                "--headless",
-                "--disable-gpu",
-                "--no-sandbox",
-                "--no-pdf-header-footer",
-                f"--print-to-pdf={pdf_path}",
-                f"file://{tmp_path}",
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        pdf_path.unlink(missing_ok=True)
+        try:
+            res = subprocess.run(
+                cmd,
+                check=False,
+                timeout=120,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+        except subprocess.TimeoutExpired:
+            pdf_path.unlink(missing_ok=True)
+            raise
+        except subprocess.CalledProcessError as exc:
+            if _is_valid_pdf(pdf_path):
+                detail = (exc.stderr or "").strip().splitlines()[-1:] if isinstance(exc.stderr, str) else []
+                suffix = f" ({detail[0]})" if detail else ""
+                print(
+                    f"Warning: Chrome exited with status {exc.returncode} after writing valid PDF {pdf_path.name}{suffix}",
+                    file=sys.stderr,
+                )
+                return
+            pdf_path.unlink(missing_ok=True)
+            raise
+
+        if res.returncode == 0:
+            if not _is_valid_pdf(pdf_path):
+                pdf_path.unlink(missing_ok=True)
+                raise RuntimeError(f"Chrome exited 0 without producing a valid PDF: {pdf_path}")
+        else:
+            if _is_valid_pdf(pdf_path):
+                detail = (res.stderr or "").strip().splitlines()[-1:] if isinstance(res.stderr, str) else []
+                suffix = f" ({detail[0]})" if detail else ""
+                print(
+                    f"Warning: Chrome exited with status {res.returncode} after writing valid PDF {pdf_path.name}{suffix}",
+                    file=sys.stderr,
+                )
+            else:
+                pdf_path.unlink(missing_ok=True)
+                raise subprocess.CalledProcessError(
+                    res.returncode,
+                    res.args,
+                    output=res.stdout,
+                    stderr=res.stderr,
+                )
     finally:
         tmp_path.unlink(missing_ok=True)
 

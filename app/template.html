@@ -218,6 +218,9 @@ let lastFocus = null;
 let omCtx = null;
 const openNotes = new Set();
 const noteTimers = new Map();
+const appSyncChains = new Map();
+const appSyncSeq = new Map();
+let storageSyncTid = null;
 const srv = { connected: false, checked: false, built_at: null, busy: false, lastMsg: '' };
 
 /* ---------- clipboard & contacts ---------- */
@@ -307,7 +310,7 @@ const appliedFromQueue = () => {
       id: 'L:' + l.id,
       company: l.company,
       role: l.role,
-      status: (ov['L:' + l.id] && ov['L:' + l.id].status) || 'applied',
+      status: (ov['L:' + l.id] && ov['L:' + l.id].server_id && ov[ov['L:' + l.id].server_id] && ov[ov['L:' + l.id].server_id].status) || (ov['L:' + l.id] && ov['L:' + l.id].status) || 'applied',
       created_at: ov['L:' + l.id].applied_at,
       notes: l.notes || '',
       url: l.apply_url || '',
@@ -388,10 +391,21 @@ async function refreshFromServerData() {
       delete ov[a.id].note;
       delete ov[a.id].archived;
     }
+    const actPair = normKey(a.company, a.role);
     for (const k of Object.keys(ov)) {
-      if (k.startsWith('L:') && ov[k] && typeof ov[k] === 'object' && ov[k].server_id === a.id && !ov[k].dirty) {
+      if (!k.startsWith('L:') || !ov[k] || typeof ov[k] !== 'object') continue;
+      const lid = k.slice(2);
+      const matchesRow = ov[k].server_id === a.id
+        || (a.listing_id && a.listing_id === lid)
+        || (!ov[k].server_id && ov[k].company && ov[k].role && normKey(ov[k].company, ov[k].role) === actPair);
+      if (!matchesRow) continue;
+      if (!ov[k].server_id) ov[k].server_id = a.id;
+      if (!ov[k].dirty) {
         delete ov[k].archived;
         delete ov[k].status;
+      } else if (k !== a.id && !ov[k].archived && ov[k].status === 'applied') {
+        delete ov[k].status;
+        ov[k].dirty = false;
       }
     }
   }
@@ -459,14 +473,18 @@ function markLinkedQueueArchived(id, targetId, actItem, statusVal, dirtyFlag) {
   }
 }
 
-async function syncAppUpdate(id, patch) {
+async function _doSyncAppUpdate(id, targetId, patch, seq) {
   if (!srv.connected) return false;
-  const targetId = resolveServerId(id);
+  if (!(patch && patch.archived) && ((ov[id] && ov[id].archived) || (ov[targetId] && ov[targetId].archived))) {
+    return false;
+  }
   const actItem = (S.active || []).find(a => a.id === targetId || a.id === id);
   try {
     const resp = await apiPost('/api/applications/update', Object.assign({ id: targetId }, patch));
-    if (ov[id] && typeof ov[id] === 'object') ov[id].dirty = false;
-    if (ov[targetId] && typeof ov[targetId] === 'object') ov[targetId].dirty = false;
+    if (appSyncSeq.get(targetId) === seq) {
+      if (ov[id] && typeof ov[id] === 'object') ov[id].dirty = false;
+      if (ov[targetId] && typeof ov[targetId] === 'object') ov[targetId].dirty = false;
+    }
     if (patch && patch.archived) {
       markLinkedQueueArchived(id, targetId, actItem, patch.status || null, false);
       S.active = (S.active || []).filter(a => a.id !== targetId && a.id !== id);
@@ -486,10 +504,40 @@ async function syncAppUpdate(id, patch) {
   }
 }
 
+function syncAppUpdate(id, patch) {
+  if (!srv.connected) return Promise.resolve(false);
+  const targetId = resolveServerId(id);
+  const seq = (appSyncSeq.get(targetId) || 0) + 1;
+  appSyncSeq.set(targetId, seq);
+  const prev = appSyncChains.get(targetId) || Promise.resolve();
+  const next = prev.catch(() => false).then(() => _doSyncAppUpdate(id, targetId, patch, seq));
+  const tracked = next.finally(() => {
+    if (appSyncChains.get(targetId) === tracked) appSyncChains.delete(targetId);
+  });
+  appSyncChains.set(targetId, tracked);
+  return tracked;
+}
+
+async function flushPendingAppSync() {
+  if (!srv.connected) return;
+  for (const k of Array.from(noteTimers.keys())) {
+    clearTimeout(noteTimers.get(k));
+    noteTimers.delete(k);
+    const targetId = resolveServerId(k);
+    const isArch = (ov[k] && ov[k].archived) || (ov[targetId] && ov[targetId].archived);
+    if (!isArch && ov[k] && ov[k].note !== undefined) {
+      syncAppUpdate(k, { notes: ov[k].note });
+    }
+  }
+  const pending = Array.from(appSyncChains.values());
+  if (pending.length) await Promise.allSettled(pending);
+}
+
 async function syncUiToServer() {
   if (!srv.connected || srv.busy) return;
   srv.busy = true; render();
   try {
+    await flushPendingAppSync();
     const res = await apiPost('/api/sync-ui', { ov });
     for (const k of Object.keys(ov)) {
       if (ov[k] && typeof ov[k] === 'object') ov[k].dirty = false;
@@ -509,6 +557,7 @@ async function refreshPipelineServer() {
   if (!srv.connected || srv.busy) return;
   srv.busy = true; render();
   try {
+    await flushPendingAppSync();
     const res = await apiPost('/api/refresh', { no_drive: true });
     await refreshFromServerData();
     const sum = res.summary || {};
@@ -525,6 +574,7 @@ async function rebuildServer() {
   if (!srv.connected || srv.busy) return;
   srv.busy = true; render();
   try {
+    await flushPendingAppSync();
     if (Object.keys(ov).length) {
       await apiPost('/api/sync-ui', { ov });
       for (const k of Object.keys(ov)) {
@@ -1041,6 +1091,7 @@ async function submitted(id) {
       if (resp && resp.application) {
         ov['L:' + id].server_id = resp.application.id;
         ov['L:' + id].dirty = false;
+        delete ov['L:' + id].status;
         save();
         const appRow = normalizeActiveRow(Object.assign({}, resp.application));
         if (!(S.active || []).some(a => a.id === appRow.id)) {
@@ -1054,7 +1105,40 @@ async function submitted(id) {
   }
 }
 
+function clearNoteTimersFor(id, targetId, actItem) {
+  const keys = new Set([id, targetId]);
+  if (actItem && actItem.listing_id) keys.add('L:' + actItem.listing_id);
+  for (const k of Object.keys(ov)) {
+    if (k.startsWith('L:') && resolveServerId(k) === targetId) keys.add(k);
+  }
+  for (const k of Array.from(noteTimers.keys())) {
+    if (keys.has(k) || resolveServerId(k) === targetId) keys.add(k);
+  }
+  let hadTimer = false;
+  for (const k of keys) {
+    if (noteTimers.has(k)) {
+      clearTimeout(noteTimers.get(k));
+      noteTimers.delete(k);
+      hadTimer = true;
+    }
+  }
+  let pendingNote;
+  let anyDirty = false;
+  for (const k of keys) {
+    if (ov[k] && typeof ov[k] === 'object') {
+      if (ov[k].dirty) anyDirty = true;
+      if (pendingNote === undefined && ov[k].note !== undefined) pendingNote = ov[k].note;
+    }
+  }
+  const shouldIncludeNote = pendingNote !== undefined && (
+    hadTimer || anyDirty || (actItem && pendingNote !== (actItem.notes || ''))
+  );
+  return { hadTimer, pendingNote, shouldIncludeNote };
+}
+
 function undo(id) {
+  clearTimeout(noteTimers.get('L:' + id));
+  noteTimers.delete('L:' + id);
   delete ov['L:' + id];
   save();
   render();
@@ -1063,7 +1147,14 @@ function undo(id) {
 function setStatus(id, v) {
   const targetId = resolveServerId(id);
   const actItem = (S.active || []).find(x => x.id === id || x.id === targetId);
+  const { pendingNote, shouldIncludeNote } = clearNoteTimersFor(id, targetId, actItem);
+  if (targetId !== id && pendingNote !== undefined) {
+    o(targetId).note = pendingNote;
+    if (o(id).note === undefined) o(id).note = pendingNote;
+  }
   if (v === 'archive' || v === 'rejected') {
+    openNotes.delete(id);
+    openNotes.delete(targetId);
     const nowIso = new Date().toISOString();
     if (v === 'rejected') o(id).status = 'rejected';
     o(id).archived = true;
@@ -1079,26 +1170,60 @@ function setStatus(id, v) {
     if (actItem && v === 'rejected') actItem.status = 'rejected';
     save();
     render();
-    syncAppUpdate(id, v === 'rejected' ? { status: 'rejected', archived: true } : { archived: true });
+    const patch = v === 'rejected' ? { status: 'rejected', archived: true } : { archived: true };
+    if (shouldIncludeNote) patch.notes = pendingNote;
+    syncAppUpdate(id, patch);
   } else {
+    const nowIso = new Date().toISOString();
     o(id).status = v;
     o(id).dirty = true;
-    o(id).updated_at = new Date().toISOString();
+    o(id).updated_at = nowIso;
+    if (targetId !== id) {
+      o(targetId).status = v;
+      o(targetId).dirty = true;
+      o(targetId).updated_at = nowIso;
+    }
     if (actItem) actItem.status = v;
+    const actPair = actItem ? normKey(actItem.company, actItem.role) : '';
+    for (const k of Object.keys(ov)) {
+      if (k.startsWith('L:') && k !== id && ov[k] && typeof ov[k] === 'object') {
+        const lid = k.slice(2);
+        const matches = ov[k].server_id === targetId
+          || (actItem && actItem.listing_id && lid === actItem.listing_id)
+          || (!ov[k].server_id && actPair && ov[k].company && ov[k].role && normKey(ov[k].company, ov[k].role) === actPair);
+        if (matches) {
+          if (!ov[k].server_id) ov[k].server_id = targetId;
+          delete ov[k].status;
+          delete ov[k].archived;
+          ov[k].dirty = false;
+        }
+      }
+    }
     save();
     render();
-    syncAppUpdate(id, { status: v });
+    const patch = { status: v };
+    if (shouldIncludeNote) patch.notes = pendingNote;
+    syncAppUpdate(id, patch);
   }
 }
 
 function markFollowed(id) {
-  Object.assign(o(id), { followed: 1, followed_at: S.today, dirty: true, updated_at: new Date().toISOString() });
-  const a = (S.active || []).find(x => x.id === id);
+  const targetId = resolveServerId(id);
+  const a = (S.active || []).find(x => x.id === id || x.id === targetId);
+  const { pendingNote, shouldIncludeNote } = clearNoteTimersFor(id, targetId, a);
+  const nowIso = new Date().toISOString();
+  Object.assign(o(id), { followed: 1, followed_at: S.today, dirty: true, updated_at: nowIso });
+  if (targetId !== id) {
+    Object.assign(o(targetId), { followed: 1, followed_at: S.today, dirty: true, updated_at: nowIso });
+    if (pendingNote !== undefined) o(targetId).note = pendingNote;
+  }
   if (a) a.followed_at = S.today;
   save();
   render();
   toast('Marked followed up');
-  syncAppUpdate(id, { followed_at: S.today });
+  const patch = { followed_at: S.today };
+  if (shouldIncludeNote) patch.notes = pendingNote;
+  syncAppUpdate(id, patch);
 }
 
 function onNoteInput(id, v) {
@@ -1120,8 +1245,10 @@ function onNoteInput(id, v) {
 function flushNote(id, v) {
   clearTimeout(noteTimers.get(id));
   noteTimers.delete(id);
+  const targetId = resolveServerId(id);
+  if ((ov[id] && ov[id].archived) || (ov[targetId] && ov[targetId].archived)) return;
   Object.assign(o(id), { note: v, dirty: true, updated_at: new Date().toISOString() });
-  const a = (S.active || []).find(x => x.id === id);
+  const a = (S.active || []).find(x => x.id === id || x.id === targetId);
   if (a) a.notes = v;
   save();
   const np = byId('np-' + id);
@@ -1317,7 +1444,7 @@ function viewPipeline() {
       <textarea id="n-${esc(a.id)}" style="display:${isOpen ? 'block' : 'none'}" placeholder="Note…" oninput="onNoteInput(${jsArg(a.id)},this.value)" onchange="flushNote(${jsArg(a.id)},this.value)">${esc(curNote)}</textarea>
       <select aria-label="Move application status" onchange="setStatus(${jsArg(a.id)},this.value)">
         <option value="" disabled selected>Move to…</option>
-        ${COLS.map(c => `<option value="${c[0]}"${st === c[0] ? ' disabled' : ''}>${c[1]}</option>`).join('')}
+        ${[['applied', 'Applied'], ['screen', 'Screening'], ['technical', 'Interview'], ['final', 'Final Interview'], ['offer', 'Offer']].map(c => `<option value="${c[0]}"${st === c[0] ? ' disabled' : ''}>${c[1]}</option>`).join('')}
         <option value="rejected">Rejected → archive</option>
         <option value="archive">Archive (closed/ghosted)</option>
       </select>
@@ -1345,10 +1472,11 @@ function viewInsights() {
   const m = S.metrics || { channels: {}, reasons: {} };
   const ch = Object.entries(m.channels || {}), mx = Math.max(...ch.map(c => c[1].rate), 1);
   const lr = S.last_run || {}, g = lr.gmail || {};
-  const wf = S.workflow_cmds || {
+  const wf = Object.assign({
     sync_rebuild_encrypt: 'python3 scripts/job_cli.py sync-ui jcc-progress.json && python3 scripts/refresh.py --no-drive && python3 scripts/build_dashboard.py',
-    redeploy: 'bash scripts/deploy_gcloud.sh'
-  };
+    redeploy: 'bash scripts/deploy_gcloud.sh',
+    git_push: 'git status --short && git add -A && git commit -m "Update Job Command Center" && git push origin main'
+  }, S.workflow_cmds || {});
   const dirtyCount = Object.values(ov).filter(v => v && v.dirty).length;
 
   const workflowCard = srv.connected
@@ -1365,6 +1493,9 @@ function viewInsights() {
           <button type="button" class="btn ok sm" id="wf-rebuild-btn" ${srv.busy ? 'disabled' : ''} onclick="rebuildServer()">🔨 Rebuild &amp; Encrypt</button>
         </div>
         <div class="sm mut" style="margin-top:8px">Connected to <code>app/server.py</code>. Changes auto-sync to <code>data/applications.jsonl</code>; Gmail stays strictly read-only.</div>
+        <div class="sm" style="margin-top:10px"><b>Git Commit &amp; Push (<code>origin main</code>)</b> <span class="mut">(<code>data/.jcc_passphrase</code> stays gitignored)</span></div>
+        <div class="cli-code" id="wf-cmd-git">${esc(wf.git_push)}</div>
+        <button type="button" class="btn sm" onclick="copyText(${jsArg(wf.git_push)}, 'Git Commit & Push CLI copied')">📋 Copy Git Push CLI</button>
       </div>`
     : `<div class="card" id="workflow-panel">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
@@ -1381,6 +1512,9 @@ function viewInsights() {
         <div class="sm" style="margin-top:10px"><b>Redeploy CLI</b></div>
         <div class="cli-code" id="wf-cmd-redeploy">${esc(wf.redeploy)}</div>
         <button type="button" class="btn sm" onclick="copyText(${jsArg(wf.redeploy)}, 'Redeploy CLI copied')">📋 Copy Redeploy CLI</button>
+        <div class="sm" style="margin-top:10px"><b>Git Commit &amp; Push (<code>origin main</code>)</b> <span class="mut">(<code>data/.jcc_passphrase</code> stays gitignored)</span></div>
+        <div class="cli-code" id="wf-cmd-git">${esc(wf.git_push)}</div>
+        <button type="button" class="btn sm" onclick="copyText(${jsArg(wf.git_push)}, 'Git Commit & Push CLI copied')">📋 Copy Git Push CLI</button>
       </div>`;
 
   return `<div class="grid g3">
@@ -1471,6 +1605,40 @@ document.addEventListener('keydown', e => {
   if (e.key === 'r') getResume(l.id);
   if (e.key === 'c' && (l.cover_text || l.quick_pitch)) copyCover(l.id);
   if (e.key === 'a') submitted(l.id);
+});
+
+window.addEventListener('storage', e => {
+  if (e.storageArea !== localStorage) return;
+  if (e.key !== null && e.key !== KEY) return;
+  let inc = {};
+  if (e.key !== null && e.newValue) {
+    try {
+      inc = sanitizeOv(JSON.parse(e.newValue)) || {};
+    } catch (err) {
+      return;
+    }
+  }
+  const nextOv = Object.assign({}, inc);
+  for (const k of Object.keys(ov)) {
+    const cur = ov[k];
+    if (!cur || typeof cur !== 'object' || Array.isArray(cur)) continue;
+    if (noteTimers.has(k)) {
+      nextOv[k] = cur;
+    } else if (cur.dirty && Object.prototype.hasOwnProperty.call(inc, k)) {
+      const curTs = Date.parse(cur.updated_at || '') || 0;
+      const incTs = Date.parse((inc[k] && inc[k].updated_at) || '') || 0;
+      if (curTs > incTs) nextOv[k] = cur;
+    }
+  }
+  ov = nextOv;
+  render();
+  if (srv.connected) {
+    clearTimeout(storageSyncTid);
+    storageSyncTid = setTimeout(() => {
+      storageSyncTid = null;
+      refreshFromServerData().then(ok => { if (ok) render(); }).catch(() => {});
+    }, 120);
+  }
 });
 
 function init() {

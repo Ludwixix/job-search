@@ -268,58 +268,72 @@ _SPY_JS = r"""
 class _ChromeCDP:
     """Minimal self-contained headless Chrome CDP driver for isolated M3 tests."""
 
-    def __init__(self) -> None:
-        chrome = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-        if not chrome.exists():
-            alt = shutil.which("google-chrome") or shutil.which("chromium")
-            if not alt:
-                raise unittest.SkipTest("Google Chrome binary not found")
-            chrome = Path(alt)
-        self._prof = tempfile.TemporaryDirectory(prefix="m3_chrome_")
-        self._proc = subprocess.Popen(
-            [
-                str(chrome),
-                "--headless=new",
-                "--no-first-run",
-                "--no-default-browser-check",
-                "--remote-debugging-port=0",
-                f"--user-data-dir={self._prof.name}",
-                "about:blank",
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        port_file = Path(self._prof.name) / "DevToolsActivePort"
-        deadline = time.monotonic() + 15.0
-        port = None
-        while time.monotonic() < deadline:
-            if port_file.exists():
-                lines = [ln.strip() for ln in port_file.read_text().splitlines() if ln.strip()]
-                if lines and lines[0].isdigit():
-                    port = int(lines[0])
-                    break
-            time.sleep(0.05)
-        if port is None:
-            self.close()
-            raise RuntimeError("Timed out starting headless Chrome")
-
-        ws_url = None
-        while time.monotonic() < deadline:
-            try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=2.0) as resp:
-                    targets = json.loads(resp.read().decode("utf-8"))
-                for t in targets:
-                    if t.get("type") == "page" and t.get("webSocketDebuggerUrl"):
-                        ws_url = t["webSocketDebuggerUrl"]
+    def __init__(
+        self,
+        *,
+        _ws_url: str | None = None,
+        _port: int | None = None,
+        _close_cb: Any = None,
+    ) -> None:
+        self._prof: tempfile.TemporaryDirectory[str] | None = None
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._close_cb = _close_cb
+        if _ws_url is not None and _port is not None:
+            self._port = _port
+            ws_url = _ws_url
+        else:
+            chrome = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+            if not chrome.exists():
+                alt = shutil.which("google-chrome") or shutil.which("chromium")
+                if not alt:
+                    raise unittest.SkipTest("Google Chrome binary not found")
+                chrome = Path(alt)
+            self._prof = tempfile.TemporaryDirectory(prefix="m3_chrome_")
+            self._proc = subprocess.Popen(
+                [
+                    str(chrome),
+                    "--headless=new",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--remote-debugging-port=0",
+                    f"--user-data-dir={self._prof.name}",
+                    "about:blank",
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            port_file = Path(self._prof.name) / "DevToolsActivePort"
+            deadline = time.monotonic() + 15.0
+            port = None
+            while time.monotonic() < deadline:
+                if port_file.exists():
+                    lines = [ln.strip() for ln in port_file.read_text().splitlines() if ln.strip()]
+                    if lines and lines[0].isdigit():
+                        port = int(lines[0])
                         break
-                if ws_url:
-                    break
-            except Exception:
-                pass
-            time.sleep(0.05)
-        if not ws_url:
-            self.close()
-            raise RuntimeError("No CDP page target found")
+                time.sleep(0.05)
+            if port is None:
+                self.close()
+                raise RuntimeError("Timed out starting headless Chrome")
+            self._port = port
+
+            ws_url = None
+            while time.monotonic() < deadline:
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=2.0) as resp:
+                        targets = json.loads(resp.read().decode("utf-8"))
+                    for t in targets:
+                        if t.get("type") == "page" and t.get("webSocketDebuggerUrl"):
+                            ws_url = t["webSocketDebuggerUrl"]
+                            break
+                    if ws_url:
+                        break
+                except Exception:
+                    pass
+                time.sleep(0.05)
+            if not ws_url:
+                self.close()
+                raise RuntimeError("No CDP page target found")
 
         self.ws = _WSClient(ws_url)
         self._nid = 0
@@ -460,18 +474,56 @@ class _ChromeCDP:
             errs.append(le)
         return errs
 
+    def open_tab(self, url: str, wait_js: str = "document.readyState === 'complete'") -> "_ChromeCDP":
+        res = self.call("Target.createTarget", {"url": "about:blank"})
+        tid = res["targetId"]
+        tab_ws = None
+        deadline = time.monotonic() + 10.0
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self._port}/json/list", timeout=2.0) as resp:
+                    targets = json.loads(resp.read().decode("utf-8"))
+                for t in targets:
+                    if t.get("id") == tid and t.get("webSocketDebuggerUrl"):
+                        tab_ws = t["webSocketDebuggerUrl"]
+                        break
+                if tab_ws:
+                    break
+            except Exception:
+                pass
+            time.sleep(0.05)
+        if not tab_ws:
+            try:
+                self.call("Target.closeTarget", {"targetId": tid})
+            except Exception:
+                pass
+            raise RuntimeError(f"No CDP webSocketDebuggerUrl for target {tid}")
+        tab = _ChromeCDP(
+            _ws_url=tab_ws,
+            _port=self._port,
+            _close_cb=lambda: self.call("Target.closeTarget", {"targetId": tid}),
+        )
+        tab.navigate(url, wait_js=wait_js)
+        return tab
+
     def close(self) -> None:
         try:
             self.ws.close()
         except Exception:
             pass
-        if self._proc.poll() is None:
+        if self._close_cb is not None:
+            try:
+                self._close_cb()
+            except Exception:
+                pass
+        if self._proc is not None and self._proc.poll() is None:
             self._proc.terminate()
             try:
                 self._proc.wait(timeout=4)
             except subprocess.TimeoutExpired:
                 self._proc.kill()
-        self._prof.cleanup()
+        if self._prof is not None:
+            self._prof.cleanup()
 
 
 class _MockBackend:
@@ -482,6 +534,7 @@ class _MockBackend:
         self.lock = threading.Lock()
         self.base_state = base_state
         self.apps: list[dict[str, Any]] = json.loads(json.dumps(base_state["active"]))
+        self.archived: list[dict[str, Any]] = []
         self.calls: list[tuple[str, str, Any]] = []
         self.httpd: ThreadingHTTPServer | None = None
         self.thread: threading.Thread | None = None
@@ -490,6 +543,7 @@ class _MockBackend:
     def reset(self) -> None:
         with self.lock:
             self.apps = json.loads(json.dumps(self.base_state["active"]))
+            self.archived.clear()
             self.calls.clear()
 
     def start(self) -> str:
@@ -581,6 +635,8 @@ class _MockBackend:
                             rec["followed_at"] = data["followed_at"]
                         if data.get("archived"):
                             backend.apps = [a for a in backend.apps if a.get("id") != tid]
+                            backend.archived = [a for a in backend.archived if a.get("id") != tid]
+                            backend.archived.append(rec)
                         self._json(200, {"ok": True, "application": rec})
                     elif path == "/api/sync-ui":
                         self._json(200, {"ok": True, "created": 1, "updated": len(data.get("ov") or {})})
@@ -660,6 +716,14 @@ class TestM3UI(unittest.TestCase):
         if reset_storage:
             self.chrome.eval("localStorage.clear()")
             self.chrome.reload()
+        self.chrome.clear_errors()
+
+    def _open_connected(self, reset_storage: bool = True) -> None:
+        self.chrome.navigate(f"{self.base_url}/", wait_js="Boolean(document.querySelector('#nav button'))")
+        if reset_storage:
+            self.chrome.eval("localStorage.clear()")
+            self.chrome.reload()
+        self.chrome.wait_for("document.querySelector('#srv-badge').textContent.includes('Local Server')")
         self.chrome.clear_errors()
 
     def test_01_markers_guardrails_and_decryption(self) -> None:
@@ -913,8 +977,10 @@ class TestM3UI(unittest.TestCase):
         self.chrome.eval("go('queue')")
         self.chrome.eval("document.querySelector('[data-listing-id=\"L-vsba-tech\"] .btn.ok').click()")
         self.chrome.wait_for("Boolean(ov['L:L-vsba-tech'] && ov['L:L-vsba-tech'].server_id && ov['L:L-vsba-tech'].dirty === false)")
+        self.assertIsNone(self.chrome.eval("ov['L:L-vsba-tech'].status ?? null"))
         self.chrome.eval("document.querySelector('[data-listing-id=\"L-ahpra-cloud\"] .btn.ok').click()")
         self.chrome.wait_for("Boolean(ov['L:L-ahpra-cloud'] && ov['L:L-ahpra-cloud'].server_id && ov['L:L-ahpra-cloud'].dirty === false)")
+        self.assertIsNone(self.chrome.eval("ov['L:L-ahpra-cloud'].status ?? null"))
 
         posts = [c[2] for c in self.server.calls if c[0] == "POST" and c[1] == "/api/applications"]
         self.assertEqual(len(posts), 2)
@@ -998,8 +1064,33 @@ class TestM3UI(unittest.TestCase):
         self.assertEqual(self.chrome.eval("document.querySelectorAll('.col .k').length"), before_vsba_rej - 1)
         self.assertIsNone(self.chrome.eval("document.querySelector('[data-app-id=\"L:L-vsba-tech\"]')"))
 
-        # Insights Workflow Panel buttons
+        # Move L-ahpra-cloud through screen -> final, verify Interview column + sync/rebuild persistence (BUG-2)
+        ahpra_srv_id = self.chrome.eval("ov['L:L-ahpra-cloud'] && ov['L:L-ahpra-cloud'].server_id")
+        self.assertTrue(bool(ahpra_srv_id), f"Missing server_id for L-ahpra-cloud: {ahpra_srv_id}")
+        has_final_opt = self.chrome.eval(
+            f"Array.from(document.querySelector('[data-app-id=\"{ahpra_srv_id}\"] select').options).some(o => o.value === 'final')"
+        )
+        self.assertTrue(has_final_opt, "Pipeline select missing 'final' option")
+        self.chrome.eval(f"""(() => {{
+            const selEl = document.querySelector('[data-app-id="{ahpra_srv_id}"] select');
+            selEl.value = 'screen';
+            selEl.dispatchEvent(new Event('change'));
+        }})()""")
+        self.chrome.wait_for(f"Boolean(ov['{ahpra_srv_id}'] && ov['{ahpra_srv_id}'].dirty === false)")
+        self.chrome.eval(f"""(() => {{
+            const selEl = document.querySelector('[data-app-id="{ahpra_srv_id}"] select');
+            selEl.value = 'final';
+            selEl.dispatchEvent(new Event('change'));
+        }})()""")
+        self.chrome.wait_for(f"Boolean(ov['{ahpra_srv_id}'] && ov['{ahpra_srv_id}'].dirty === false)")
+        in_interview_col = self.chrome.eval(
+            f"document.querySelector('[data-app-id=\"{ahpra_srv_id}\"]').closest('.col').querySelector('h4').textContent.includes('Interview')"
+        )
+        self.assertTrue(in_interview_col)
+
+        # Insights Workflow Panel buttons + Git Push CLI
         self.chrome.eval("go('insights')")
+        self.assertIn("origin main", self.chrome.eval("document.querySelector('#wf-cmd-git').textContent"))
         self.chrome.eval("document.querySelector('#wf-sync-btn').click()")
         self.chrome.wait_for("!srv.busy && !document.querySelector('#wf-refresh-btn').disabled && srv.lastMsg.includes('Synced:')")
         self.chrome.eval("document.querySelector('#wf-refresh-btn').click()")
@@ -1010,6 +1101,20 @@ class TestM3UI(unittest.TestCase):
         self.assertIn("/api/sync-ui", post_paths)
         self.assertIn("/api/refresh", post_paths)
         self.assertIn("/api/rebuild", post_paths)
+
+        # Reload after sync + rebuild: L-ahpra-cloud must stay 'final' (never reverted to 'applied')
+        self.chrome.reload()
+        self.chrome.wait_for("document.querySelector('#srv-badge').textContent.includes('Local Server')")
+        self.chrome.eval("go('pipeline')")
+        persisted_status = self.chrome.eval(
+            f"(S.active.find(a => a.id === '{ahpra_srv_id}') || {{}}).status"
+        )
+        self.assertEqual(persisted_status, "final")
+        self.assertTrue(
+            self.chrome.eval(
+                f"document.querySelector('[data-app-id=\"{ahpra_srv_id}\"]').closest('.col').querySelector('h4').textContent.includes('Interview')"
+            )
+        )
         self.assertEqual(self.chrome.errors(), [])
 
     def test_08_static_mode_fallback_workflow_panel_and_keyboard_safety(self) -> None:
@@ -1019,6 +1124,7 @@ class TestM3UI(unittest.TestCase):
         self.assertIn("Static / Offline Mode", wf_txt)
         self.assertIn("job_cli.py sync-ui", wf_txt)
         self.assertIn("deploy_gcloud.sh", wf_txt)
+        self.assertIn("origin main", self.chrome.eval("document.querySelector('#wf-cmd-git').textContent"))
 
         # importData(f) rejects null / array JSON without overwriting ov, accepts valid object
         self.chrome.eval("ov = { keep: { status: 'screen' } }; save();")
@@ -1089,6 +1195,205 @@ class TestM3UI(unittest.TestCase):
         self.assertEqual(self.chrome.eval("sel"), 1)
         self.chrome.press_key("1")
         self.assertEqual(self.chrome.eval("tab"), "today")
+        self.assertEqual(self.chrome.errors(), [])
+
+    def test_09_note_timer_race_archive_stage_follow_and_sync_rebuild(self) -> None:
+        self._open_connected()
+
+        # 1. Submit L-ahpra-cloud -> Pipeline -> input note -> immediately select 'archive' (no blur)
+        self.chrome.eval("submitted('L-ahpra-cloud')")
+        self.chrome.wait_for("Boolean(ov['L:L-ahpra-cloud'] && ov['L:L-ahpra-cloud'].server_id)")
+        ahpra_id = self.chrome.eval("ov['L:L-ahpra-cloud'].server_id")
+        self.chrome.eval("go('pipeline')")
+        self.chrome.eval(f"tgl('{ahpra_id}')")
+        self.chrome.eval(f"""(() => {{
+            const ta = document.querySelector('#n-{ahpra_id}');
+            ta.value = 'Timer race note 800ms';
+            ta.dispatchEvent(new Event('input'));
+            const selEl = document.querySelector('[data-app-id="{ahpra_id}"] select');
+            selEl.value = 'archive';
+            selEl.dispatchEvent(new Event('change'));
+        }})()""")
+        self.chrome.pump(0.9)
+        self.assertEqual(self.chrome.errors(), [])
+        self.assertNotIn("server sync failed", self.chrome.eval("document.querySelector('#toast').textContent || ''"))
+        self.assertEqual(self.chrome.eval("noteTimers.size"), 0)
+        arch1 = next((a for a in self.server.archived if a.get("id") == ahpra_id), None)
+        self.assertIsNotNone(arch1)
+        self.assertEqual(arch1["notes"], "Timer race note 800ms")
+        upd_calls_1 = [c for c in self.server.calls if c[0] == "POST" and c[1] == "/api/applications/update" and c[2].get("id") == ahpra_id]
+        self.assertEqual(len(upd_calls_1), 1)
+
+        # 2. Repeat with 'rejected' on dc47f66b
+        self.chrome.eval(f"""(() => {{
+            const ta = document.querySelector('#n-dc47f66b');
+            ta.value = 'Rejected timer race note';
+            ta.dispatchEvent(new Event('input'));
+            const selEl = document.querySelector('[data-app-id="dc47f66b"] select');
+            selEl.value = 'rejected';
+            selEl.dispatchEvent(new Event('change'));
+        }})()""")
+        self.chrome.pump(0.9)
+        self.assertEqual(self.chrome.errors(), [])
+        arch2 = next((a for a in self.server.archived if a.get("id") == "dc47f66b"), None)
+        self.assertIsNotNone(arch2)
+        self.assertEqual(arch2["status"], "rejected")
+        self.assertEqual(arch2["notes"], "Rejected timer race note")
+
+        # 3. Stage race on d103721a: input note -> immediately change stage to 'screen'
+        self.chrome.eval("""(() => {
+            const ta = document.querySelector('#n-d103721a');
+            ta.value = 'Stage race note';
+            ta.dispatchEvent(new Event('input'));
+            const selEl = document.querySelector('[data-app-id="d103721a"] select');
+            selEl.value = 'screen';
+            selEl.dispatchEvent(new Event('change'));
+        })()""")
+        self.chrome.pump(0.9)
+        self.chrome.eval("refreshFromServerData().then(() => render())")
+        self.chrome.pump(0.2)
+        srv_d10 = next(a for a in self.server.apps if a.get("id") == "d103721a")
+        self.assertEqual(srv_d10["status"], "screen")
+        self.assertEqual(srv_d10["notes"], "Stage race note")
+        self.assertEqual(self.chrome.eval("S.active.find(a => a.id === 'd103721a').notes"), "Stage race note")
+        self.assertEqual(self.chrome.eval("S.active.find(a => a.id === 'd103721a').status"), "screen")
+
+        # 4. Follow race on g05680496: input note -> immediately markFollowed
+        self.chrome.eval("""(() => {
+            const ta = document.querySelector('#n-g05680496');
+            ta.value = 'Follow race note';
+            ta.dispatchEvent(new Event('input'));
+            markFollowed('g05680496');
+        })()""")
+        self.chrome.pump(0.9)
+        self.assertEqual(self.chrome.errors(), [])
+        srv_g05 = next(a for a in self.server.apps if a.get("id") == "g05680496")
+        self.assertTrue(bool(srv_g05.get("followed_at")))
+        self.assertEqual(srv_g05["notes"], "Follow race note")
+
+        # 5. Sync race on d103721a: input note replacing previous -> immediately click #wf-sync-btn
+        calls_before_sync = len(self.server.calls)
+        self.chrome.eval("""(() => {
+            const ta = document.querySelector('#n-d103721a');
+            ta.value = 'Exact sync note';
+            ta.dispatchEvent(new Event('input'));
+            go('insights');
+            document.querySelector('#wf-sync-btn').click();
+        })()""")
+        self.chrome.wait_for("!srv.busy && srv.lastMsg.includes('Synced:')")
+        self.chrome.pump(0.9)
+        self.assertEqual(self.chrome.errors(), [])
+        self.assertEqual(self.chrome.eval("noteTimers.size"), 0)
+        srv_d10_after = next(a for a in self.server.apps if a.get("id") == "d103721a")
+        self.assertEqual(srv_d10_after["notes"], "Exact sync note")
+        post_seq = [c[1] for c in self.server.calls[calls_before_sync:] if c[0] == "POST"]
+        self.assertIn("/api/applications/update", post_seq)
+        self.assertIn("/api/sync-ui", post_seq)
+        self.assertLess(post_seq.index("/api/applications/update"), post_seq.index("/api/sync-ui"))
+
+        # 6. Same-tick flushNote (textarea onchange) followed immediately by select change ('archive')
+        self.chrome.eval("go('pipeline')")
+        self.chrome.eval("""(() => {
+            const ta = document.querySelector('#n-g05680496');
+            ta.value = 'Same tick flush archive note';
+            ta.dispatchEvent(new Event('change'));
+            const selEl = document.querySelector('[data-app-id="g05680496"] select');
+            selEl.value = 'archive';
+            selEl.dispatchEvent(new Event('change'));
+        })()""")
+        self.chrome.pump(0.9)
+        self.assertEqual(self.chrome.errors(), [])
+        arch_g05 = next((a for a in self.server.archived if a.get("id") == "g05680496"), None)
+        self.assertIsNotNone(arch_g05)
+        self.assertEqual(arch_g05["notes"], "Same tick flush archive note")
+
+    def test_10_multi_tab_local_storage_sync_and_contended_actions(self) -> None:
+        self._open_connected()
+        tab2 = self.chrome.open_tab(
+            self.base_url + "/",
+            wait_js="Boolean(document.querySelector('#srv-badge')) && srv.checked",
+        )
+        try:
+            tab2.wait_for("document.querySelector('#srv-badge').textContent.includes('Local Server')")
+
+            # 1. Tab 1 submits L-vsba-tech -> Tab 2 removes it from queue() via storage event + refresh without reload
+            self.chrome.eval("submitted('L-vsba-tech')")
+            self.chrome.wait_for("Boolean(ov['L:L-vsba-tech'] && ov['L:L-vsba-tech'].server_id)")
+            tab2.wait_for("!queue().some(l => l.id === 'L-vsba-tech')")
+            tab2.pump(0.25)
+
+            # 2. Tab 2 edits note on d103721a -> localStorage['jcc.v2'] still preserves L:L-vsba-tech (no clobber)
+            tab2.eval("go('pipeline')")
+            tab2.eval("onNoteInput('d103721a', 'Tab2 note'); flushNote('d103721a', 'Tab2 note');")
+            tab2.wait_for("Boolean(ov['d103721a'] && ov['d103721a'].dirty === false)")
+            stored_keys = tab2.eval("Object.keys(JSON.parse(localStorage.getItem('jcc.v2') || '{}'))")
+            self.assertIn("L:L-vsba-tech", stored_keys)
+            self.assertIn("d103721a", stored_keys)
+
+            # 3. Tab 1 archives dc47f66b -> Tab 2 removes dc47f66b from allActive() cleanly
+            self.chrome.eval("go('pipeline')")
+            self.chrome.eval("setStatus('dc47f66b', 'archive')")
+            self.chrome.wait_for("!allActive().some(a => a.id === 'dc47f66b')")
+            tab2.wait_for("!allActive().some(a => a.id === 'dc47f66b')")
+            tab2.pump(0.25)
+
+            self.assertEqual(self.chrome.errors(), [])
+            self.assertEqual(tab2.errors(), [])
+        finally:
+            tab2.close()
+
+    def test_11_static_linked_queue_stub_stage_progression_mirrors_server_id(self) -> None:
+        self._open_static()
+        # Simulate static/encrypted view where L:L-vsba-tech has server_id absent from static S.active
+        self.chrome.eval("""
+            importData(new File([JSON.stringify({
+                'L:L-vsba-tech': {
+                    applied_at: '2026-11-30',
+                    channel: 'direct',
+                    company: 'VSBA (Dept of Education VIC)',
+                    role: 'Technology Advisor – Systems Support (VPSG4)',
+                    server_id: '3a984ce8',
+                    status: 'applied'
+                }
+            })], 'export.json', {type: 'application/json'}));
+        """)
+        self.chrome.wait_for("Boolean(ov['L:L-vsba-tech'] && ov['L:L-vsba-tech'].server_id === '3a984ce8')")
+        self.chrome.eval("go('pipeline')")
+        self.chrome.wait_for("Boolean(document.querySelector('[data-app-id=\"L:L-vsba-tech\"]'))")
+
+        # Edit note and immediately advance stage to 'screen' on the L:L-vsba-tech card
+        self.chrome.eval("""(() => {
+            onNoteInput('L:L-vsba-tech', 'Updated static screen note');
+            const selEl = document.querySelector('[data-app-id="L:L-vsba-tech"] select');
+            selEl.value = 'screen';
+            selEl.dispatchEvent(new Event('change'));
+        })()""")
+        self.chrome.pump(0.1)
+
+        self.assertEqual(self.chrome.eval("ov['L:L-vsba-tech'] && ov['L:L-vsba-tech'].status"), "screen")
+        self.assertTrue(self.chrome.eval("Boolean(ov['L:L-vsba-tech'] && ov['L:L-vsba-tech'].dirty)"))
+        self.assertEqual(self.chrome.eval("ov['3a984ce8'] && ov['3a984ce8'].status"), "screen")
+        self.assertTrue(self.chrome.eval("Boolean(ov['3a984ce8'] && ov['3a984ce8'].dirty)"))
+        self.assertEqual(self.chrome.eval("ov['3a984ce8'] && ov['3a984ce8'].note"), "Updated static screen note")
+        self.assertTrue(
+            self.chrome.eval(
+                "document.querySelector('[data-app-id=\"L:L-vsba-tech\"]').closest('.col').querySelector('h4').textContent.includes('Screening')"
+            )
+        )
+
+        # Advance further to 'final' -> mirrored onto 3a984ce8 and moves to Interview column
+        self.chrome.eval("""(() => {
+            const selEl = document.querySelector('[data-app-id="L:L-vsba-tech"] select');
+            selEl.value = 'final';
+            selEl.dispatchEvent(new Event('change'));
+        })()""")
+        self.chrome.pump(0.1)
+        self.assertEqual(self.chrome.eval("ov['3a984ce8'] && ov['3a984ce8'].status"), "final")
+        self.assertTrue(
+            self.chrome.eval(
+                "document.querySelector('[data-app-id=\"L:L-vsba-tech\"]').closest('.col').querySelector('h4').textContent.includes('Interview')"
+            )
+        )
         self.assertEqual(self.chrome.errors(), [])
 
 

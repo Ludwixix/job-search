@@ -137,6 +137,7 @@ WORKFLOW_CMDS = {
         "python3 scripts/build_dashboard.py"
     ),
     "redeploy": "bash scripts/deploy_gcloud.sh",
+    "git_push": 'git status --short && git add -A && git commit -m "Update Job Command Center" && git push origin main',
 }
 
 CHANNEL_TIER_MAP = {

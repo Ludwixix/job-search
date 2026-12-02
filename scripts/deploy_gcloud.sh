@@ -37,8 +37,22 @@ if ! grep -q 'AES-GCM' "$PROTECTED_HTML" || ! grep -q 'PBKDF2' "$PROTECTED_HTML"
   exit 1
 fi
 
+print_git_sync_note() {
+  if command -v git >/dev/null 2>&1 && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    local dirty
+    dirty="$(git -C "$ROOT" status --short 2>/dev/null || true)"
+    if [[ -n "$dirty" ]]; then
+      echo "Git note: uncommitted updates present (data/.jcc_passphrase stays gitignored). Commit & push with:"
+      echo "  git add -A && git commit -m \"Update Job Command Center\" && git push origin main"
+    else
+      echo "Git note: working tree clean (push any local commits with: git push origin main)."
+    fi
+  fi
+}
+
 if [[ "$DRY_RUN" == "true" ]]; then
   echo "Dry-run preflight passed: build, R2 guardrails, and encrypted bundle verified."
+  print_git_sync_note
   exit 0
 fi
 
@@ -65,3 +79,5 @@ gcloud run deploy "$SERVICE" \
   --min-instances 0 \
   --max-instances 1 \
   --memory 128Mi
+
+print_git_sync_note

@@ -247,6 +247,37 @@ def update_application(
             break
 
     if idx is None:
+        if app_id:
+            archive = read_jsonl(archive_path)
+            arch_idx: int | None = None
+            for i, r in enumerate(archive):
+                if r.get("id") == app_id:
+                    arch_idx = i
+                    break
+            if arch_idx is not None:
+                arch_rec = archive[arch_idx]
+                if not new_status or new_status == "archive" or new_status == arch_rec.get("status"):
+                    ts = now_iso()
+                    archive_requested = bool(payload.get("archived")) or (new_status == "archive")
+                    has_notes = "notes" in payload or "note" in payload
+                    raw_notes = payload.get("notes") if "notes" in payload else payload.get("note")
+                    if has_notes and raw_notes is not None:
+                        arch_rec["notes"] = str(raw_notes)
+                    if payload.get("followed_at"):
+                        arch_rec["followed_at"] = str(payload["followed_at"])
+                    elif payload.get("followed"):
+                        arch_rec["followed_at"] = today_iso()
+                    arch_rec["updated_at"] = ts
+                    hist_note = (
+                        str(raw_notes)
+                        if (has_notes and raw_notes is not None)
+                        else ("Archived in UI" if archive_requested else "Updated in UI")
+                    )
+                    arch_rec.setdefault("history", []).append(
+                        {"status": arch_rec.get("status", "applied"), "at": ts, "note": hist_note}
+                    )
+                    atomic_write_jsonl(archive_path, archive)
+                    return arch_rec
         return None
 
     rec = apps[idx]
@@ -302,19 +333,65 @@ def _find_matching_record(
     key: str,
     lid: str,
     listing: dict[str, Any] | None,
+    server_id: str | None = None,
+    entry: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
+    if server_id:
+        for r in records:
+            if r.get("id") == server_id:
+                return r
     for r in records:
         if r.get("id") == key or (lid and r.get("listing_id") == lid):
             return r
-    if listing:
-        apply_url = (listing.get("apply_url") or "").strip()
-        target_cr = (_norm_text(listing.get("company")), _norm_text(listing.get("role")))
+    apply_url = ((listing.get("apply_url") if listing else "") or (entry.get("url") if entry else "") or "").strip()
+    co = (listing.get("company") if listing else "") or (entry.get("company") if entry else "")
+    ro = (listing.get("role") if listing else "") or (entry.get("role") if entry else "")
+    target_cr = (_norm_text(co), _norm_text(ro))
+    if apply_url or (target_cr[0] and target_cr[1]):
         for r in records:
             if apply_url and r.get("url") == apply_url:
                 return r
             if target_cr[0] and target_cr[1] and (_norm_text(r.get("company")), _norm_text(r.get("role"))) == target_cr:
                 return r
     return None
+
+
+def _merge_notes_and_followup(
+    rec: dict[str, Any],
+    entry: dict[str, Any],
+    ts: str,
+    today_s: str,
+) -> bool:
+    changed = False
+    note_val = str(entry.get("note") or entry.get("notes") or "").strip()
+    if note_val:
+        existing_notes = str(rec.get("notes") or "")
+        if not existing_notes:
+            rec["notes"] = note_val
+            rec.setdefault("history", []).append(
+                {"status": rec.get("status", "applied"), "at": ts, "note": f"UI note: {note_val[:80]}"}
+            )
+            changed = True
+        elif note_val not in existing_notes:
+            rec["notes"] = f"{existing_notes} | {note_val}"
+            rec.setdefault("history", []).append(
+                {"status": rec.get("status", "applied"), "at": ts, "note": f"UI note: {note_val[:80]}"}
+            )
+            changed = True
+
+    followed_val = entry.get("followed_at") or entry.get("followed")
+    if followed_val and not rec.get("followed_at"):
+        rec["followed_at"] = (
+            entry["followed_at"]
+            if isinstance(entry.get("followed_at"), str) and entry.get("followed_at")
+            else today_s
+        )
+        rec.setdefault("history", []).append(
+            {"status": rec.get("status", "applied"), "at": ts, "note": "Follow-up completed in UI"}
+        )
+        changed = True
+
+    return changed
 
 
 def sync_ui_overrides(
@@ -340,14 +417,22 @@ def sync_ui_overrides(
     listings_map = _load_listings_map(listings_path)
 
     created = 0
-    updated = 0
     archived_count = 0
     apps_dirty = False
     arch_dirty = False
     ts = now_iso()
     today_s = today_iso()
 
-    for key, entry in ov.items():
+    # Pass 1: Process non-'L:' keys (authoritative UUID records) before 'L:' queue stubs,
+    # merging status/notes/follow-up non-destructively and deferring archive moves to Pass 2.
+    ordered_items = [
+        *((k, v) for k, v in ov.items() if not (isinstance(k, str) and k.startswith("L:"))),
+        *((k, v) for k, v in ov.items() if isinstance(k, str) and k.startswith("L:")),
+    ]
+    updated_rec_ids: set[int] = set()
+    pending_archives: dict[int, tuple[dict[str, Any], str | None]] = {}
+
+    for key, entry in ordered_items:
         if not isinstance(entry, dict):
             continue
 
@@ -355,10 +440,29 @@ def sync_ui_overrides(
         if isinstance(key, str) and key.startswith("L:"):
             lid = key[2:]
             listing = listings_map.get(lid)
-            rec = _find_matching_record(apps, key=key, lid=lid, listing=listing)
+            entry_server_id = str(entry.get("server_id") or "").strip() or None
+            rec = _find_matching_record(
+                apps,
+                key=key,
+                lid=lid,
+                listing=listing,
+                server_id=entry_server_id,
+                entry=entry,
+            )
             if rec is None:
-                archived_match = _find_matching_record(archive, key=key, lid=lid, listing=listing)
+                archived_match = _find_matching_record(
+                    archive,
+                    key=key,
+                    lid=lid,
+                    listing=listing,
+                    server_id=entry_server_id,
+                    entry=entry,
+                )
                 if archived_match is not None:
+                    if _merge_notes_and_followup(archived_match, entry, ts, today_s):
+                        archived_match["updated_at"] = ts
+                        arch_dirty = True
+                        updated_rec_ids.add(id(archived_match))
                     continue
 
                 entry_status = entry.get("status")
@@ -432,14 +536,43 @@ def sync_ui_overrides(
         else:
             rec = next((r for r in apps if r.get("id") == key), None)
             if rec is None:
+                arch_rec = next((r for r in archive if r.get("id") == key), None)
+                if arch_rec is not None:
+                    if _merge_notes_and_followup(arch_rec, entry, ts, today_s):
+                        arch_rec["updated_at"] = ts
+                        arch_dirty = True
+                        updated_rec_ids.add(id(arch_rec))
                 continue
 
         # Existing active record: non-destructive update only when fields change
         changed = False
-        archived_now = False
         entry_status = entry.get("status")
+        is_linked_queue_stub = isinstance(key, str) and key.startswith("L:") and rec.get("id") != key
+        rec_status = rec.get("status")
+        is_backward_stage = (
+            entry_status != "rejected"
+            and isinstance(entry_status, str)
+            and entry_status in STAGE_ORDER
+            and isinstance(rec_status, str)
+            and rec_status in STAGE_ORDER
+            and STAGE_ORDER[entry_status] < STAGE_ORDER[rec_status]
+        )
+        skip_status_update = (
+            is_linked_queue_stub
+            and not (bool(entry.get("archived")) and entry_status == "rejected")
+            and (
+                rec.get("id") in ov
+                or (entry_status == "applied" and rec_status != "applied")
+                or is_backward_stage
+            )
+        )
 
-        if isinstance(entry_status, str) and entry_status in VALID_STATUSES and entry_status != rec.get("status"):
+        if (
+            not skip_status_update
+            and isinstance(entry_status, str)
+            and entry_status in VALID_STATUSES
+            and entry_status != rec.get("status")
+        ):
             rec["status"] = entry_status
             if entry_status in STAGE_ORDER:
                 prev_rank = STAGE_ORDER.get(rec.get("highest_stage", "saved"), 0)
@@ -448,65 +581,48 @@ def sync_ui_overrides(
             rec.setdefault("history", []).append({"status": entry_status, "at": ts, "note": "Synced status from UI"})
             changed = True
 
-        note_val = str(entry.get("note") or entry.get("notes") or "").strip()
-        if note_val:
-            existing_notes = str(rec.get("notes") or "")
-            if not existing_notes:
-                rec["notes"] = note_val
-                rec.setdefault("history", []).append(
-                    {"status": rec.get("status", "applied"), "at": ts, "note": f"UI note: {note_val[:80]}"}
-                )
-                changed = True
-            elif note_val not in existing_notes:
-                rec["notes"] = f"{existing_notes} | {note_val}"
-                rec.setdefault("history", []).append(
-                    {"status": rec.get("status", "applied"), "at": ts, "note": f"UI note: {note_val[:80]}"}
-                )
-                changed = True
-
-        followed_val = entry.get("followed_at") or entry.get("followed")
-        if followed_val and not rec.get("followed_at"):
-            rec["followed_at"] = (
-                entry["followed_at"]
-                if isinstance(entry.get("followed_at"), str) and entry.get("followed_at")
-                else today_s
-            )
-            rec.setdefault("history", []).append(
-                {"status": rec.get("status", "applied"), "at": ts, "note": "Follow-up completed in UI"}
-            )
+        if _merge_notes_and_followup(rec, entry, ts, today_s):
             changed = True
 
         if bool(entry.get("archived")) or entry_status == "archive":
-            rec["archived_on"] = today_s
-            rec["archive_reason"] = str(
-                entry.get("archive_reason")
-                or ("rejected" if rec.get("status") == "rejected" else "archived in UI")
-            )
-            rec["updated_at"] = ts
-            rec.setdefault("history", []).append(
-                {"status": rec.get("status", "applied"), "at": ts, "note": f"Archived in UI ({rec['archive_reason']})"}
-            )
-            apps = [a for a in apps if a is not rec]
-            archive = [a for a in archive if a.get("id") != rec.get("id")]
-            archive.append(rec)
-            apps_dirty = True
-            arch_dirty = True
-            archived_now = True
-            archived_count += 1
-            changed = True
+            rid = id(rec)
+            new_reason = entry.get("archive_reason")
+            if rid not in pending_archives:
+                pending_archives[rid] = (rec, new_reason)
+            elif pending_archives[rid][1] is None and new_reason is not None:
+                pending_archives[rid] = (rec, new_reason)
 
         if changed:
-            if not archived_now:
+            updated_rec_ids.add(id(rec))
+            if id(rec) not in pending_archives:
                 rec["updated_at"] = ts
                 apps_dirty = True
-            updated += 1
+
+    # Pass 2: Execute deferred archive moves using final merged status/notes/follow-up
+    for rec, explicit_reason in pending_archives.values():
+        rec["archived_on"] = today_s
+        rec["archive_reason"] = str(
+            explicit_reason
+            or ("rejected" if rec.get("status") == "rejected" else "archived in UI")
+        )
+        rec["updated_at"] = ts
+        rec.setdefault("history", []).append(
+            {"status": rec.get("status", "applied"), "at": ts, "note": f"Archived in UI ({rec['archive_reason']})"}
+        )
+        apps = [a for a in apps if a is not rec]
+        archive = [a for a in archive if a.get("id") != rec.get("id")]
+        archive.append(rec)
+        apps_dirty = True
+        arch_dirty = True
+        archived_count += 1
+        updated_rec_ids.add(id(rec))
 
     if apps_dirty:
         atomic_write_jsonl(apps_path, apps)
     if arch_dirty:
         atomic_write_jsonl(archive_path, archive)
 
-    return {"ok": True, "created": created, "updated": updated, "archived": archived_count}
+    return {"ok": True, "created": created, "updated": len(updated_rec_ids), "archived": archived_count}
 
 
 def _root_paths(args: argparse.Namespace) -> tuple[Path, Path, Path, Path]:

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+import contextlib
+import io
 import json
 import re
 import subprocess
@@ -11,6 +13,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
@@ -21,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts import guardrail_check  # noqa: E402
+from scripts import guardrail_check, render_resume_pdf  # noqa: E402
 
 
 def _extract_state(html_text: str) -> dict:
@@ -152,6 +155,8 @@ class TestM1Pipeline(unittest.TestCase):
         wf = self.state["workflow_cmds"]
         self.assertIn("sync_rebuild_encrypt", wf)
         self.assertIn("redeploy", wf)
+        self.assertIn("git_push", wf)
+        self.assertIn("origin main", wf["git_push"])
 
     def test_listings_hygiene_and_enrichment(self) -> None:
         listings = self.state["listings"]
@@ -308,6 +313,87 @@ class TestM1Pipeline(unittest.TestCase):
         wrong_key = PBKDF2HMAC(hashes.SHA256(), 32, salt, iters).derive(b"wrong-pass")
         with self.assertRaises(InvalidTag):
             AESGCM(wrong_key).decrypt(iv, ct, None)
+
+    def test_render_resume_pdf_chrome_exit2_with_valid_pdf_succeeds(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            troot = Path(tmp)
+            in_md = troot / "resume.md"
+            out_pdf = troot / "out.pdf"
+            in_md.write_text("# Sam Ludwig\n6+ years systems engineering.\n", encoding="utf-8")
+
+            def fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                out_pdf.write_bytes(_make_synthetic_pdf("Sam Ludwig 6+ years"))
+                return subprocess.CompletedProcess(cmd, 2, "", "Teardown watchdog expired\n")
+
+            stdout_buf = io.StringIO()
+            stderr_buf = io.StringIO()
+            with (
+                mock.patch.object(render_resume_pdf, "_find_chrome", return_value="/fake/chrome"),
+                mock.patch.object(render_resume_pdf.subprocess, "run", side_effect=fake_run),
+                contextlib.redirect_stdout(stdout_buf),
+                contextlib.redirect_stderr(stderr_buf),
+            ):
+                render_resume_pdf.render_pdf(in_md, out_pdf, keep_confirm=False)
+
+            self.assertTrue(out_pdf.exists())
+            self.assertTrue(render_resume_pdf._is_valid_pdf(out_pdf))
+            self.assertEqual(stdout_buf.getvalue(), "")
+            self.assertIn("Warning: Chrome exited with status 2", stderr_buf.getvalue())
+            self.assertIn("Teardown watchdog expired", stderr_buf.getvalue())
+
+    def test_render_resume_pdf_chrome_exit2_with_invalid_or_timeout_fails(self) -> None:
+        cases = [
+            ("missing", None, False),
+            ("empty", b"", False),
+            ("bad_header", b"<html>not a pdf</html>%%EOF", False),
+            ("missing_eof", b"%PDF-1.4\ntruncated", False),
+            ("stale_preexisting", None, True),
+        ]
+        for label, payload, pre_seed in cases:
+            with self.subTest(case=label):
+                with tempfile.TemporaryDirectory() as tmp:
+                    troot = Path(tmp)
+                    in_md = troot / "resume.md"
+                    out_pdf = troot / "out.pdf"
+                    in_md.write_text("# Sam Ludwig\n6+ years.\n", encoding="utf-8")
+                    if pre_seed:
+                        out_pdf.write_bytes(_make_synthetic_pdf("stale pdf"))
+
+                    def fake_run(
+                        cmd: list[str],
+                        _payload: bytes | None = payload,
+                        **kwargs: object,
+                    ) -> subprocess.CompletedProcess[str]:
+                        if _payload is not None:
+                            out_pdf.write_bytes(_payload)
+                        return subprocess.CompletedProcess(cmd, 2, "", "Chrome failed\n")
+
+                    with (
+                        mock.patch.object(render_resume_pdf, "_find_chrome", return_value="/fake/chrome"),
+                        mock.patch.object(render_resume_pdf.subprocess, "run", side_effect=fake_run),
+                    ):
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            render_resume_pdf.render_pdf(in_md, out_pdf, keep_confirm=False)
+                    self.assertFalse(out_pdf.exists(), f"{label} left invalid/stale output PDF behind")
+
+        with self.subTest(case="timeout"):
+            with tempfile.TemporaryDirectory() as tmp:
+                troot = Path(tmp)
+                in_md = troot / "resume.md"
+                out_pdf = troot / "out.pdf"
+                in_md.write_text("# Sam Ludwig\n6+ years.\n", encoding="utf-8")
+
+                def fake_timeout(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+                    out_pdf.write_bytes(_make_synthetic_pdf("partial"))
+                    raise subprocess.TimeoutExpired(cmd, 120)
+
+                with (
+                    mock.patch.object(render_resume_pdf, "_find_chrome", return_value="/fake/chrome"),
+                    mock.patch.object(render_resume_pdf.subprocess, "run", side_effect=fake_timeout),
+                ):
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        render_resume_pdf.render_pdf(in_md, out_pdf, keep_confirm=False)
+                self.assertFalse(out_pdf.exists())
 
 
 if __name__ == "__main__":
