@@ -1,0 +1,105 @@
+name: Daily Job Scout & Command Center Deploy
+
+on:
+  schedule:
+    # 7:00 AM AEDT (20:00 UTC) and 2:00 PM AEDT (03:00 UTC) daily
+    - cron: '0 20 * * *'
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/template.html'
+      - 'app/protected/index.html'
+      - 'data/listings.json'
+      - 'data/applications.jsonl'
+      - 'scripts/build_dashboard.py'
+      - '.github/workflows/daily_scout_and_deploy.yml'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: job-command-center-pages
+  cancel-in-progress: false
+
+jobs:
+  scout_and_build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install encryption dependency
+        run: python3 -m pip install --quiet cryptography
+
+      - name: Run multi-source job scout & pipeline refresh
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 scripts/job_scout.py || true
+          python3 scripts/refresh.py --no-gmail --no-drive --no-build
+
+      - name: Rebuild Command Center & encrypt bundle
+        env:
+          JCC_PASSPHRASE: ${{ secrets.JCC_PASSPHRASE }}
+        run: |
+          if [ -n "${JCC_PASSPHRASE:-}" ]; then
+            python3 scripts/build_dashboard.py
+            python3 scripts/encrypt_page.py
+          else
+            echo "JCC_PASSPHRASE secret not set; verifying existing encrypted bundle."
+            test -s app/protected/index.html
+          fi
+
+      - name: Run R2 guardrail gate
+        run: python3 scripts/guardrail_check.py --root .
+
+      - name: Verify AES-GCM encryption markers on Pages bundle
+        run: |
+          grep -q 'AES-GCM' app/protected/index.html
+          grep -q 'PBKDF2' app/protected/index.html
+
+      - name: Commit updated listings & dashboard back to main
+        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && secrets.JCC_PASSPHRASE != ''
+        run: |
+          git config user.name "job-scout-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/listings.json data/applications.jsonl data/archive.jsonl data/last_run.json app/command_center.html app/protected/index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(auto-scout): refresh live Melbourne job listings & rebuild Command Center [skip ci]"
+            git push origin main
+          else
+            echo "No pipeline or listing changes to commit."
+          fi
+
+      - name: Stage encrypted-only GitHub Pages artifact
+        run: |
+          rm -rf _pages_site
+          mkdir -p _pages_site
+          cp app/protected/index.html _pages_site/index.html
+          touch _pages_site/.nojekyll
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _pages_site
+
+  deploy_pages:
+    needs: scout_and_build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy encrypted Command Center to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
