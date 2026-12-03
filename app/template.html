@@ -2268,10 +2268,31 @@ function importData(f) {
 function goToListing(id) {
   tab = 'queue';
   qf = 'all';
-  const idx = qList().findIndex(x => x.id === id);
-  sel = idx >= 0 ? idx : 0;
+  qCat = 'all';
+  qType = 'all';
+  qMinFit = 0;
+  qOnlyNew = false;
+  qOnlyClosing = false;
+  const list = qList();
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) {
+    sel = idx;
+    const target = list[idx];
+    if (target && typeof inferCategory === 'function') {
+      qOpenCats.add(inferCategory(target));
+    }
+  } else {
+    sel = 0;
+  }
   render();
-  setTimeout(() => byId('q' + sel)?.scrollIntoView({ block: 'center' }), 0);
+  setTimeout(() => {
+    const el = byId('q' + sel) || document.querySelector(`[data-listing-id="${CSS.escape(String(id))}"]`);
+    if (el) {
+      const det = el.closest('details.cat-group');
+      if (det && !det.open) det.open = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, 30);
 }
 
 /* ---------- views ---------- */
@@ -2730,29 +2751,45 @@ function viewQueue() {
       <button type="button" class="btn sm" onclick="toggleHideListing(${jsArg(l.id)}, ${!isHid})" title="${isHid ? 'Restore to queue' : 'Hide from queue'}">${isHid ? '👁' : '🙈'}</button>
     </div>`;
     if (qCompact) {
+      const noteSnippet = (l.notes || '').trim();
+      const shortNote = noteSnippet.length > 170 ? noteSnippet.slice(0, 167) + '…' : noteSnippet;
       return `<div class="card q compact ${esc(l.track)} ${tierCls} ${i === sel ? 'sel' : ''}" id="q${i}" data-listing-id="${esc(l.id)}" onclick="selectQueueCard(${i}, event)">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start">
           <div style="min-width:0;flex:1">
             <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
               ${channelBadge(l)}
               <span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span>
+              ${l.semantic_match && l.semantic_match.score != null ? `<span class="badge ${l.semantic_match.score >= 70 ? 'ok' : (l.semantic_match.score >= 50 ? 'warn' : '')}">🎯 ${l.semantic_match.score}%</span>` : ''}
+              ${l.freshness_tier === 'hot_72h' ? '<span class="badge ok">🔥 &lt;72h</span>' : ''}
+              ${l.is_agency ? '<span class="badge warn">📞 Agency</span>' : ''}
+              ${l.near ? '<span class="badge ok">📍 Near</span>' : ''}
               ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
               ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
             </div>
             <h3>${esc(l.company)} – ${esc(l.role)}</h3>
+            ${shortNote ? `<div class="sm mut" style="margin:3px 0 6px;line-height:1.4">${esc(shortNote)}</div>` : ''}
+            ${l.knockout_warning ? `<div class="kobox sm" style="margin:4px 0">🚫 <b>Knockout:</b> ${esc(l.knockout_warning)}</div>` : ''}
             <div class="job-meta-grid">
               ${l.apply_url ? `<a class="job-pill" href="${esc(l.apply_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation();markStep(${jsArg(l.id)},'open')">🔗 Ad (${esc(urlHost(l.apply_url) || 'link')}) ↗</a>` : ''}
               ${l.pay ? `<span class="job-pill ok">💰 ${esc(l.pay)}</span>` : ''}
+              ${l.type ? `<span class="job-pill">💼 ${esc(l.type)}</span>` : ''}
               ${l.location ? `<span class="job-pill">📍 ${esc(l.location)}</span>` : ''}
-              <span class="job-pill">⭐ ${'★'.repeat(l.fit || 0)}</span>
+              <span class="job-pill">⭐ ${'★'.repeat(l.fit || 0)}${'☆'.repeat(Math.max(0, 5 - (l.fit || 0)))}</span>
+              ${l.resume_pdf ? `<span class="job-pill mut">📄 ${esc(l.resume_pdf.replace(/^Sam_Ludwig_Resume_/, '').replace(/\.pdf$/i, '').replace(/_/g, ' '))}</span>` : ''}
               ${bespokePill(l)}
+            </div>
+            <div class="q-prog-row" style="margin-top:6px">
+              <div class="q-prog"><div class="q-prog-fill" style="width:${pct}%"></div></div>
+              <span class="sm mut" style="font-variant-numeric:tabular-nums">${doneSteps}/${totalSteps} prep</span>
+              ${l.gaps ? `<span class="sm mut" style="margin-left:6px">Gap: ${esc(l.gaps.slice(0, 70))}${l.gaps.length > 70 ? '…' : ''}</span>` : ''}
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
             ${catSelectHtml}
-            <div style="display:flex;gap:5px;flex-wrap:wrap" onclick="event.stopPropagation()">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end" onclick="event.stopPropagation()">
               <button type="button" class="btn pri sm" onclick="openJob(${jsArg(l.id)})">Open ↗</button>
               <button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})">👁 PDF</button>
+              <button type="button" class="btn sm" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Outreach</button>
               <button type="button" class="btn ok sm" onclick="submitted(${jsArg(l.id)})">✓ Applied</button>
             </div>
           </div>
@@ -2915,7 +2952,7 @@ function bespokePill(l) {
       ? `<span class="job-pill" title="Saved to OneDrive (auto-deletes after 7 days: ${esc(b.onedrive_expires_at.slice(0, 10))})">☁ OneDrive 7d</span>`
       : '';
     if (resHref || covHref) {
-      return `${resHref ? `<a class="job-pill ok" href="${resHref}" download target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download customized Resume PDF">⬇ Resume PDF</a>` : ''}${covHref ? `<a class="job-pill ok" href="${covHref}" download target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download customized Cover Letter PDF">⬇ Cover PDF</a>` : ''}${odNote}${badge}`;
+      return `${resHref ? `<a class="job-pill ok" href="${resHref}" download target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download customized Resume PDF">⬇ Resume PDF</a>` : ''}${covHref ? `<a class="job-pill ok" href="${covHref}" download target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download customized Cover Letter PDF">⬇ Cover PDF</a>` : ''}<button type="button" class="job-pill" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="Regenerate customized application docs">↻ Regenerate</button>${odNote}${badge}`;
     }
     return `<span class="job-pill ok" title="Generated locally — open via local server or sync to Drive to download">✓ Customized Docs Ready (Local)</span>${badge}`;
   }
