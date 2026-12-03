@@ -12,11 +12,12 @@ async function upsertBespokeDoc(store: any, listingId: string, record: Record<st
 }
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const MODEL = "anthropic/claude-sonnet-4.5";
+const WRITER_MODEL = "anthropic/claude-sonnet-4.5";
+const REVIEWER_MODEL = "openai/gpt-4o-mini";
 const FALLBACK_MODEL = "openai/gpt-4o-mini";
 
-const BANNED_RE = /\b(AZ-104|RSA|WWCC|Working with Children|MS-102|MD-102|SC-300|CompTIA|CCNA)\b/gi;
-const SLOP_RE = /\b(leverage|synerg(?:y|ies|istic)|spearhead(?:ed|ing)?|dynamic self-starter|results-driven professional|proven track record of excellence|hit the ground running|passionate about|highly motivated|tailored for this role|ATS[- ]friendly)\b/i;
+const BANNED_RE = /\b(RSA|WWCC|Working with Children|MS-102|MD-102|SC-300|CompTIA|CCNA)\b/gi;
+const SLOP_RE = /\b(leverage|synerg(?:y|ies|istic)|spearhead(?:ed|ing)?|dynamic self-starter|results-driven professional|proven track record of excellence|hit the ground running|passionate about|highly motivated|tailored for this role|ATS[- ]friendly|bespoke)\b/i;
 
 function readMasterProfile(): string {
   for (const rel of ["profile/master_profile.md", "profile/fact_inventory.json"]) {
@@ -26,82 +27,132 @@ function readMasterProfile(): string {
   return "";
 }
 
-async function renderTextToA4Pdf(title: string, markdown: string, maxPages = 2): Promise<Uint8Array> {
-  const doc = await PDFDocument.create();
-  const fontReg = await doc.embedFont(StandardFonts.Helvetica);
-  const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+function cleanMarkdownInline(raw: string): string {
+  return raw
+    // Convert [label](url) -> label (strip raw markdown link syntax)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/`(.+?)`/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .trim();
+}
 
-  const pageW = 595.28; // A4 width pt
-  const pageH = 841.89; // A4 height pt
-  const marginX = 46;
-  const marginTop = 44;
-  const marginBottom = 42;
-  const maxW = pageW - marginX * 2;
+async function renderTextToA4Pdf(
+  title: string,
+  markdown: string,
+  maxPages = 2
+): Promise<{ bytes: Uint8Array; overflowed: boolean; pageCount: number }> {
+  const tryRender = async (baseSize: number) => {
+    const doc = await PDFDocument.create();
+    const fontReg = await doc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
 
-  let page = doc.addPage([pageW, pageH]);
-  let y = pageH - marginTop;
+    const pageW = 595.28; // A4 width pt
+    const pageH = 841.89; // A4 height pt
+    const marginX = 44;
+    const marginTop = 40;
+    const marginBottom = 38;
+    const maxW = pageW - marginX * 2;
 
-  const ensureSpace = (needed: number) => {
-    if (y - needed < marginBottom) {
-      if (doc.getPageCount() >= maxPages) return false;
-      page = doc.addPage([pageW, pageH]);
-      y = pageH - marginTop;
-    }
-    return true;
-  };
+    let page = doc.addPage([pageW, pageH]);
+    let y = pageH - marginTop;
+    let overflowed = false;
 
-  const wrapAndDraw = (text: string, size: number, bold: boolean, color = rgb(0.1, 0.12, 0.16), indent = 0) => {
-    const f = bold ? fontBold : fontReg;
-    const words = text.replace(/\s+/g, " ").trim().split(" ");
-    let line = "";
-    const avail = maxW - indent;
-    const lineH = size * 1.35;
-    for (const w of words) {
-      const test = line ? `${line} ${w}` : w;
-      if (f.widthOfTextAtSize(test, size) > avail && line) {
+    const ensureSpace = (needed: number) => {
+      if (y - needed < marginBottom) {
+        if (doc.getPageCount() >= maxPages) {
+          overflowed = true;
+          return false;
+        }
+        page = doc.addPage([pageW, pageH]);
+        y = pageH - marginTop;
+      }
+      return true;
+    };
+
+    const wrapAndDraw = (
+      text: string,
+      size: number,
+      bold: boolean,
+      color = rgb(0.1, 0.12, 0.16),
+      indent = 0
+    ) => {
+      const f = bold ? fontBold : fontReg;
+      const words = text.replace(/\s+/g, " ").trim().split(" ");
+      let line = "";
+      const avail = maxW - indent;
+      const lineH = size * 1.32;
+      for (const w of words) {
+        const test = line ? `${line} ${w}` : w;
+        if (f.widthOfTextAtSize(test, size) > avail && line) {
+          if (!ensureSpace(lineH)) return;
+          page.drawText(line, { x: marginX + indent, y, size, font: f, color });
+          y -= lineH;
+          line = w;
+        } else {
+          line = test;
+        }
+      }
+      if (line) {
         if (!ensureSpace(lineH)) return;
         page.drawText(line, { x: marginX + indent, y, size, font: f, color });
         y -= lineH;
-        line = w;
+      }
+    };
+
+    const lines = markdown.replace(/\r/g, "").split("\n");
+    for (const raw of lines) {
+      const trimmed = raw.trim();
+      // Skip markdown horizontal rules (---, ***, ___) so they never print literally
+      if (/^([-*_])\1{2,}$/.test(trimmed)) {
+        y -= 3;
+        continue;
+      }
+      const clean = cleanMarkdownInline(trimmed);
+      if (!clean) {
+        y -= 4;
+        continue;
+      }
+      if (clean.startsWith("# ")) {
+        wrapAndDraw(clean.slice(2), baseSize + 6.5, true, rgb(0.05, 0.15, 0.32));
+        y -= 2;
+      } else if (clean.startsWith("## ")) {
+        y -= 4;
+        // Require at least 42pt so a section heading is never orphaned at the bottom of a page
+        if (ensureSpace(42)) {
+          wrapAndDraw(clean.slice(3).toUpperCase(), baseSize + 1, true, rgb(0.08, 0.28, 0.55));
+          page.drawLine({
+            start: { x: marginX, y: y + 3 },
+            end: { x: pageW - marginX, y: y + 3 },
+            thickness: 0.7,
+            color: rgb(0.75, 0.8, 0.88)
+          });
+          y -= 3;
+        }
+      } else if (clean.startsWith("### ")) {
+        y -= 2;
+        if (ensureSpace(30)) {
+          wrapAndDraw(clean.slice(4), baseSize + 0.5, true, rgb(0.1, 0.12, 0.16));
+        }
+      } else if (clean.startsWith("- ") || clean.startsWith("* ") || clean.startsWith("• ")) {
+        const body = clean.replace(/^[-*•]\s+/, "");
+        wrapAndDraw("• " + body, baseSize, false, rgb(0.14, 0.16, 0.2), 10);
       } else {
-        line = test;
+        wrapAndDraw(clean, baseSize, false, rgb(0.14, 0.16, 0.2));
       }
     }
-    if (line && ensureSpace(lineH)) {
-      page.drawText(line, { x: marginX + indent, y, size, font: f, color });
-      y -= lineH;
-    }
+
+    doc.setTitle(title);
+    return { bytes: await doc.save(), overflowed, pageCount: doc.getPageCount() };
   };
 
-  const lines = markdown.replace(/\r/g, "").split("\n");
-  for (const raw of lines) {
-    const clean = raw.replace(/\*\*(.+?)\*\*/g, "$1").replace(/`(.+?)`/g, "$1").trim();
-    if (!clean) {
-      y -= 5;
-      continue;
-    }
-    if (clean.startsWith("# ")) {
-      wrapAndDraw(clean.slice(2), 16, true, rgb(0.05, 0.15, 0.32));
-      y -= 2;
-    } else if (clean.startsWith("## ")) {
-      y -= 5;
-      if (ensureSpace(20)) {
-        wrapAndDraw(clean.slice(3).toUpperCase(), 10.5, true, rgb(0.08, 0.28, 0.55));
-        page.drawLine({ start: { x: marginX, y: y + 3 }, end: { x: pageW - marginX, y: y + 3 }, thickness: 0.7, color: rgb(0.75, 0.8, 0.88) });
-        y -= 3;
-      }
-    } else if (clean.startsWith("### ")) {
-      y -= 2;
-      wrapAndDraw(clean.slice(4), 10, true, rgb(0.1, 0.12, 0.16));
-    } else if (clean.startsWith("- ") || clean.startsWith("* ")) {
-      wrapAndDraw("• " + clean.slice(2), 9.5, false, rgb(0.14, 0.16, 0.2), 10);
-    } else {
-      wrapAndDraw(clean, 9.5, false, rgb(0.14, 0.16, 0.2));
-    }
+  // Try comfortable 9.5pt first; if it overflows maxPages, step down to 8.8pt then 8.3pt
+  for (const sz of [9.5, 8.8, 8.3]) {
+    const res = await tryRender(sz);
+    if (!res.overflowed) return res;
   }
-
-  doc.setTitle(title);
-  return await doc.save();
+  return await tryRender(8.3);
 }
 
 async function callOpenRouter(apiKey: string, model: string, systemPrompt: string, userPrompt: string) {
@@ -115,7 +166,7 @@ async function callOpenRouter(apiKey: string, model: string, systemPrompt: strin
     },
     body: JSON.stringify({
       model,
-      temperature: 0.25,
+      temperature: 0.2,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },
@@ -124,14 +175,60 @@ async function callOpenRouter(apiKey: string, model: string, systemPrompt: strin
     })
   });
   if (!res.ok) {
-    const txt = await res.text().catch(() => "");
-    throw new Error(`OpenRouter HTTP ${res.status}: ${txt.slice(0, 180)}`);
+    const errText = await res.text();
+    throw new Error(`OpenRouter ${res.status}: ${errText.slice(0, 300)}`);
   }
   const data = (await res.json()) as any;
   const content = data?.choices?.[0]?.message?.content;
   if (!content) throw new Error("Empty OpenRouter response");
   return { parsed: JSON.parse(content), model: data?.model || model };
 }
+
+function deterministicCheck(resumeMd: string, coverMd: string): string[] {
+  const issues: string[] = [];
+  const combined = resumeMd + "\n" + coverMd;
+  const banned = combined.match(BANNED_RE);
+  if (banned) issues.push(`Banned/unheld token(s): ${[...new Set(banned)].join(", ")}`);
+  const slop = combined.match(SLOP_RE);
+  if (slop) issues.push(`AI buzzword(s) found: ${[...new Set(slop)].join(", ")}`);
+  if (/\[[^\]]+\]\(https?:\/\/[^)]+\)/.test(combined)) {
+    issues.push("Contains raw Markdown link syntax [label](url) — use plain domain text like linkedin.com/in/sam-ludwig");
+  }
+  if (/^\s*([-*_])\1{2,}\s*$/m.test(combined)) {
+    issues.push("Contains raw '---' horizontal rule lines — omit '---' dividers");
+  }
+  const resWords = resumeMd.trim().split(/\s+/).length;
+  const covWords = coverMd.trim().split(/\s+/).length;
+  if (resWords > 620) issues.push(`Resume too long (${resWords} words; must be <= 600 words to fit cleanly on 2 A4 pages)`);
+  if (covWords > 360) issues.push(`Cover letter too long (${covWords} words; must be <= 340 words to fit cleanly on 1 A4 page)`);
+  return issues;
+}
+
+const WRITER_SYSTEM =
+  "You are an expert Australian IT/Infrastructure & Operations CV and Cover Letter writer. " +
+  "Output valid JSON with keys: resume_md, cover_letter_md, tailoring_notes.\n" +
+  "CRITICAL RULES FOR resume_md:\n" +
+  "- Tailor specifically to the target job: prioritise the 4-5 most relevant roles with 2-4 XYZ impact bullets each, and keep older/less relevant roles to 1 line or omit if not relevant.\n" +
+  "- Word budget: 450-580 words total so it fits cleanly on 2 A4 pages with zero truncation.\n" +
+  "- Australian English, year-only dates (e.g. 2021 - 2026), verified facts ONLY from the master profile.\n" +
+  "- Clean formatting: use '# Samuel Ludwig', '## SECTION', '### Role — Company (Years)', and '- bullet'.\n" +
+  "- NEVER use raw Markdown links like [text](url) — write plain text: 'linkedin.com/in/sam-ludwig | github.com/Ludwixix'.\n" +
+  "- NEVER use '---' horizontal rules.\n" +
+  "- NEVER include banned tokens (RSA, WWCC, MS-102, MD-102, SC-300, CompTIA, CCNA), [CONFIRM] tags, or AI buzzwords (leverage, synergy, spearheaded, bespoke, highly motivated, tailored for this role).\n" +
+  "CRITICAL RULES FOR cover_letter_md:\n" +
+  "- 230-320 words (1 A4 page), sharp opening tailored to the employer, 2 concrete proof stories from Sam's verified history, clean sign-off.";
+
+const RECRUITER_SYSTEM =
+  "You are a skeptical Australian technical recruiter with 15 years of experience. " +
+  "Review the candidate's tailored resume and cover letter against the target job ad and verified master profile. " +
+  "Your job is to catch defects and reject poor-quality drafts BEFORE they are shown to the candidate.\n" +
+  "Check strictly:\n" +
+  "1. FABRICATION: any employer, date, title, certification, metric, or skill not in the master profile -> BLOCKER.\n" +
+  "2. FORMATTING & LENGTH: any raw markdown links [text](url), literal '---' dividers, orphaned section headings, or >600 words -> BLOCKER.\n" +
+  "3. TAILORING: is the resume actually tailored to the target role (not a generic dump of every role)? -> BLOCKER if generic.\n" +
+  "4. QUALITY: strong XYZ impact bullets, Australian English, zero AI slop, sharp 1-page cover letter.\n" +
+  "Output valid JSON ONLY: {\"verdict\":\"approved\"|\"rejected\",\"score\":0-100,\"blockers\":[...],\"warnings\":[...],\"fix_instructions\":\"...\"}. " +
+  "Approve ONLY if score >= 78 and blockers is empty.";
 
 export default async (req: Request, context: Context) => {
   if (req.method !== "POST") {
@@ -145,6 +242,8 @@ export default async (req: Request, context: Context) => {
   }
 
   const store = getPipelineStore(context);
+  const apiKey = String(Netlify.env.get("OPENROUTER_API_KEY") || "").trim();
+
   if (!apiKey) {
     await upsertBespokeDoc(store, listingId, {
       listing_id: listingId,
@@ -171,38 +270,107 @@ export default async (req: Request, context: Context) => {
 
   try {
     const profileText = readMasterProfile();
-    const systemPrompt =
-      "You are an expert Australian IT/Infrastructure CV & Cover Letter writer. " +
-      "Output valid JSON with keys: resume_md (<=750 words, single-column markdown, Australian English, year-only dates, XYZ impact bullets, verified facts ONLY), " +
-      "cover_letter_md (250-350 words, 1 page, sharp opening + 2 proof stories + clean close), and tailoring_notes (short summary). " +
-      "NEVER include banned tokens (AZ-104, RSA, WWCC, MS-102, MD-102, SC-300, CompTIA, CCNA), [CONFIRM] tags, or AI buzzwords (leverage, synergy, spearheaded, highly motivated, tailored for this role).";
-    const userPrompt =
+    const baseUserPrompt =
       `TARGET ROLE:\nCompany: ${listing.company}\nRole: ${listing.role}\nLocation: ${listing.location || "Melbourne VIC"}\nPay: ${listing.pay || ""}\nNotes: ${listing.notes || ""}\n\n` +
       `SAM LUDWIG VERIFIED PROFILE:\n${profileText.slice(0, 12000)}`;
 
-    let out: { parsed: any; model: string };
-    try {
-      out = await callOpenRouter(apiKey, MODEL, systemPrompt, userPrompt);
-    } catch {
-      out = await callOpenRouter(apiKey, FALLBACK_MODEL, systemPrompt, userPrompt);
+    let resumeMd = "";
+    let coverMd = "";
+    let tailoringNotes = "";
+    let writerModel = WRITER_MODEL;
+    let review: { verdict: string; score: number; blockers: string[]; warnings: string[]; fix_instructions?: string } = {
+      verdict: "rejected",
+      score: 0,
+      blockers: ["Not reviewed yet"],
+      warnings: []
+    };
+    let resRender = { bytes: new Uint8Array(), overflowed: true, pageCount: 0 };
+    let covRender = { bytes: new Uint8Array(), overflowed: true, pageCount: 0 };
+    let repairFeedback = "";
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const prompt = repairFeedback
+        ? `${baseUserPrompt}\n\nPREVIOUS DRAFT FAILED RECRUITER REVIEW / QUALITY GATE (Attempt ${attempt - 1}). FIX ALL OF THESE ISSUES:\n${repairFeedback}`
+        : baseUserPrompt;
+
+      let out: { parsed: any; model: string };
+      try {
+        out = await callOpenRouter(apiKey, WRITER_MODEL, WRITER_SYSTEM, prompt);
+      } catch {
+        out = await callOpenRouter(apiKey, FALLBACK_MODEL, WRITER_SYSTEM, prompt);
+      }
+      writerModel = out.model;
+      resumeMd = String(out.parsed?.resume_md || "").trim();
+      coverMd = String(out.parsed?.cover_letter_md || "").trim();
+      tailoringNotes = String(out.parsed?.tailoring_notes || "").trim();
+
+      if (!resumeMd || !coverMd) {
+        repairFeedback = "Missing resume_md or cover_letter_md in JSON output.";
+        continue;
+      }
+
+      const detIssues = deterministicCheck(resumeMd, coverMd);
+      resRender = await renderTextToA4Pdf(`Sam Ludwig Resume - ${listing.company}`, resumeMd, 2);
+      covRender = await renderTextToA4Pdf(`Sam Ludwig Cover Letter - ${listing.company}`, coverMd, 1);
+
+      if (resRender.overflowed) detIssues.push("Resume overflowed 2 A4 pages and got truncated — shorten bullets/roles to <= 540 words.");
+      if (covRender.overflowed) detIssues.push("Cover letter overflowed 1 A4 page and got truncated — shorten to <= 300 words.");
+
+      if (detIssues.length > 0) {
+        repairFeedback = detIssues.join("\n");
+        review = { verdict: "rejected", score: 45, blockers: detIssues, warnings: [] };
+        continue;
+      }
+
+      // Independent Recruiter Reviewer LLM gate
+      const reviewPrompt =
+        `TARGET JOB:\nCompany: ${listing.company}\nRole: ${listing.role}\nNotes: ${listing.notes || ""}\n\n` +
+        `CANDIDATE RESUME:\n${resumeMd}\n\nCANDIDATE COVER LETTER:\n${coverMd}\n\n` +
+        `VERIFIED MASTER PROFILE:\n${profileText.slice(0, 9000)}`;
+
+      const revOut = await callOpenRouter(apiKey, REVIEWER_MODEL, RECRUITER_SYSTEM, reviewPrompt);
+      const rp = revOut.parsed || {};
+      const blockers = Array.isArray(rp.blockers) ? rp.blockers.map(String) : [];
+      const warnings = Array.isArray(rp.warnings) ? rp.warnings.map(String) : [];
+      const score = Number(rp.score ?? 0);
+      const verdict = String(rp.verdict || "rejected").toLowerCase();
+
+      review = {
+        verdict: verdict === "approved" && score >= 78 && blockers.length === 0 ? "approved" : "rejected",
+        score,
+        blockers,
+        warnings,
+        fix_instructions: String(rp.fix_instructions || "")
+      };
+
+      if (review.verdict === "approved") {
+        break;
+      }
+      repairFeedback =
+        `Recruiter score: ${score}/100\nBlockers: ${blockers.join("; ")}\n` +
+        (review.fix_instructions ? `Fix instructions: ${review.fix_instructions}` : "");
     }
 
-    const resumeMd = String(out.parsed?.resume_md || "").trim();
-    const coverMd = String(out.parsed?.cover_letter_md || "").trim();
-    if (!resumeMd || !coverMd) throw new Error("Missing resume_md or cover_letter_md from model");
-    if (BANNED_RE.test(resumeMd + " " + coverMd)) {
-      throw new Error("Draft failed banned-credential guardrail check");
+    if (review.verdict !== "approved") {
+      await upsertBespokeDoc(store, listingId, {
+        listing_id: listingId,
+        company: listing.company,
+        role: listing.role,
+        status: "pending_approval",
+        model: writerModel,
+        finished: nowMelbourneIso(),
+        recruiter_verdict: "rejected",
+        recruiter_score: review.score,
+        recruiter_blockers: review.blockers,
+        recruiter_warnings: review.warnings,
+        error: `Recruiter reviewer rejected after auto-fix (${review.score}/100): ${review.blockers.slice(0, 2).join("; ")}`
+      });
+      return;
     }
-    if (SLOP_RE.test(resumeMd + " " + coverMd)) {
-      throw new Error("Draft failed anti-AI-slop guardrail check");
-    }
-
-    const resPdfBytes = await renderTextToA4Pdf(`Sam Ludwig Resume - ${listing.company}`, resumeMd, 2);
-    const covPdfBytes = await renderTextToA4Pdf(`Sam Ludwig Cover Letter - ${listing.company}`, coverMd, 1);
 
     await Promise.all([
-      store.set(`bespoke_pdf:${listingId}:resume`, new Blob([resPdfBytes], { type: "application/pdf" })),
-      store.set(`bespoke_pdf:${listingId}:cover_letter`, new Blob([covPdfBytes], { type: "application/pdf" }))
+      store.set(`bespoke_pdf:${listingId}:resume`, new Blob([resRender.bytes], { type: "application/pdf" })),
+      store.set(`bespoke_pdf:${listingId}:cover_letter`, new Blob([covRender.bytes], { type: "application/pdf" }))
     ]);
 
     const safeSlug = `${listing.company || "Company"}_${listing.role || listingId}`
@@ -215,8 +383,8 @@ export default async (req: Request, context: Context) => {
     if (isOneDriveConfigured()) {
       try {
         const [resOd, covOd] = await Promise.all([
-          uploadPdfToOneDrive(`Sam_Ludwig_Resume_${safeSlug}_${listingId}.pdf`, resPdfBytes),
-          uploadPdfToOneDrive(`Sam_Ludwig_Cover_Letter_${safeSlug}_${listingId}.pdf`, covPdfBytes)
+          uploadPdfToOneDrive(`Sam_Ludwig_Resume_${safeSlug}_${listingId}.pdf`, resRender.bytes),
+          uploadPdfToOneDrive(`Sam_Ludwig_Cover_Letter_${safeSlug}_${listingId}.pdf`, covRender.bytes)
         ]);
         onedriveFiles.resume = resOd;
         onedriveFiles.cover_letter = covOd;
@@ -232,11 +400,14 @@ export default async (req: Request, context: Context) => {
       company: listing.company,
       role: listing.role,
       status: "ready",
-      model: out.model,
+      model: writerModel,
       finished: nowMelbourneIso(),
       resume_pdf: `netlify-blobs:${listingId}:resume`,
       cover_pdf: `netlify-blobs:${listingId}:cover_letter`,
-      tailoring_notes: String(out.parsed?.tailoring_notes || ""),
+      tailoring_notes: tailoringNotes,
+      recruiter_verdict: "approved",
+      recruiter_score: review.score,
+      recruiter_warnings: review.warnings,
       drive_file_ids: {},
       onedrive_status: onedriveStatus,
       onedrive_error: onedriveError || undefined,
@@ -254,6 +425,3 @@ export default async (req: Request, context: Context) => {
     });
   }
 };
-
-// Served automatically by Netlify as a background function at
-// /.netlify/functions/bespoke-worker-background (returns 202 immediately).
