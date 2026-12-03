@@ -138,7 +138,11 @@ def review_docs(listing: dict, resume_md: str, cover_md: str,
     det_problems = bd.validate({
         "resume_markdown": resume_md,
         "cover_letter_markdown": cover_md,
-    })
+    }, listing=listing)
+    alignment = bd.analyze_alignment({
+        "resume_markdown": resume_md,
+        "cover_letter_markdown": cover_md,
+    }, listing=listing)
 
     # LLM recruiter pass.
     result = orc.chat(
@@ -178,6 +182,11 @@ def review_docs(listing: dict, resume_md: str, cover_md: str,
         "blockers": blockers,
         "warnings": warnings,
         "deterministic_problems": det_problems,
+        "alignment": {
+            "jd_score": (alignment.get("jd_match") or {}).get("overall_score"),
+            "quantified_pct": ((alignment.get("ats_audit") or {}).get("metrics") or {}).get("quantified_pct"),
+            "company_in_cover": alignment.get("company_in_cover"),
+        },
         "model": result.get("model", ""),
         "reviewed": _now(),
     })

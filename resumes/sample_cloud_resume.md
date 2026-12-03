@@ -19,8 +19,9 @@ Senior IT Infrastructure & Cloud Specialist with 6+ years of progressive experie
 ## Professional Experience
 
 ### Capgemini Australia — Senior Consultant / Managed Services Engineer (Dept. of Education VIC)
-*Melbourne, VIC | 2021 – Present*
-*Managed services for the Southern Hemisphere's largest educational Microsoft 365 tenancy — 660,000+ active users.*
+
+_Melbourne, VIC | 2021 – Present_
+_Managed services for the Southern Hemisphere's largest educational Microsoft 365 tenancy — 660,000+ active users._
 
 - Served as lead infrastructure custodian for the 660,000+ user tenancy, maintaining 99.9% platform availability across Microsoft 365, Entra ID and hybrid identity.
 - Acted as primary technical escalation authority across SharePoint Online, Exchange Online, Teams and Entra ID, resolving 40+ concurrent high-priority escalations at >90% SLA compliance.
@@ -31,23 +32,26 @@ Senior IT Infrastructure & Cloud Specialist with 6+ years of progressive experie
 - Built "YellowSnow", integrating user presence telemetry with the ServiceNow REST API to balance incident assignments and remove manual queue triage.
 
 ### St John of God Health Care (via Capgemini) — Windows 11 Deployment Engineer
-*Melbourne, VIC | 2025 – Present*
-*High-volume endpoint refresh across live clinical sites under strict Standard Operating Environments.*
+
+_Melbourne, VIC | 2025 – Present_
+_High-volume endpoint refresh across live clinical sites under strict Standard Operating Environments._
 
 - Executed structured Windows 11 SOE rollouts across clinical environments, staging and handing over devices with zero disruption to frontline care.
 - Maintained hardware inventory tracking, deployment status records and compliance documentation across multi-wave refresh schedules.
 
 ### Australia Post (via Capgemini) — Technical Systems & Support Specialist (MyITHub)
-*Melbourne, VIC | 2026*
-*Dedicated technical support across corporate, retail and logistics hubs under strict SLAs.*
+
+_Melbourne, VIC | 2026_
+_Dedicated technical support across corporate, retail and logistics hubs under strict SLAs._
 
 - Delivered technical systems support across corporate, retail and logistics hubs, resolving high-priority incidents under strict SLAs.
 - Engineered a workflow automation utility in enterprise terminal environments to streamline incident tracking and operational reporting.
 - Coordinated with operations and dispatch teams to maintain hardware, peripheral and digital system readiness across sites.
 
 ### Knosys — Systems & Application Support Specialist
-*Melbourne, VIC | 2020 – 2021*
-*Application and systems support for enterprise clients across Australia.*
+
+_Melbourne, VIC | 2020 – 2021_
+_Application and systems support for enterprise clients across Australia._
 
 - Delivered end-to-end operational and systems support for enterprise clients, investigating integration anomalies and software configurations.
 - Maintained 99%+ CSAT and authored operational runbooks for Tier 1/2 teams.

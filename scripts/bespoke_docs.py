@@ -61,14 +61,22 @@ BANNED_TOKENS = tuple(_FACTS.get("certifications_never_claim") or
 SLOP_PATTERNS = (
     r"i am writing to (express|apply)",
     r"in today'?s (fast-paced|digital|competitive)",
-    r"\b(leverage|synerg(?:y|ies|istic)|spearhead(?:ed|ing)?|dynamic self-starter)\b",
+    r"\b(leverag(?:e|ed|es|ing)|synerg(?:y|ies|istic|is(?:e|ed|es|ing)|iz(?:e|ed|es|ing))|spearhead(?:ed|ing)?|dynamic self-starter)\b",
+    r"\bdelv(?:e[ds]?|ing)\b",
+    r"\btapestry\b",
+    r"\btestament to\b",
+    r"\bthrilled to apply\b",
+    r"\bthank you for your (?:time and )?consideration\b",
+    r"\bto whom it may concern\b",
+    r"\bdear sir\s*/\s*madam\b",
+    r"\bbespoke (?:resume|cv|cover letter|application|document)\b",
     r"\bresults-driven professional\b",
     r"\bproven track record of excellence\b",
     r"\bhit the ground running\b",
     r"\bpassionate about\b",
     r"\bnot only .{0,60} but (?:also|I)\b",
     r"\bresponsible for\b",
-    r"i look forward to hearing from you",
+    r"\bi look forward to\b",
     # Never expose the tailoring process inside a submitted document.
     r"\btailor(?:ed|ing)?\b",
     r"\bcustomi[sz]ed for (?:this|the) role\b",
@@ -77,7 +85,7 @@ SLOP_PATTERNS = (
     r"\bATS[- ](?:friendly|optimised|compliant)\b",
     r"\bhighly motivated\b",
     r"\bi am (?:excited|confident in my ability|particularly drawn)\b",
-    r"\bthank you for considering my application\b",
+    r"\bthank you for considering(?: my application)?\b",
     r"\bi would welcome the opportunity\b",
     r"\bas advertised\b",
     r"(?m)^\s*#{1,6}\s*paragraph\b",
@@ -85,6 +93,7 @@ SLOP_PATTERNS = (
 ) + tuple(re.escape(p) for p in (_FACTS.get("banned_phrases") or []))
 # A term repeated more than this many times reads as keyword stuffing.
 MAX_TERM_REPEATS = 9
+MAX_COVER_TERM_REPEATS = 6
 
 # Words that legitimately recur and must not trip the stuffing check.
 _COMMON_WORDS = {
@@ -100,11 +109,17 @@ _COMMON_WORDS = {
     "customer", "clients", "business", "project", "projects", "role",
 }
 PLACEHOLDER_TOKENS = ("[CONFIRM]", "[TODO]", "TBD", "XXX", "Lorem ipsum")
+TEMPLATE_PLACEHOLDER_PATTERNS = (
+    r"\[(?:company|employer|hiring\s+manager|recipient|insert|role|date|your\s+\w+)[^\]]*\]",
+    r"<(?:company|employer|role|name)[^>]*>",
+)
 ALLOWED_CERTS = ("AZ-900", "AZ-104", "ITIL 4 Foundation", "CSM", "ISO 27001")
 RESUME_MAX_WORDS = 950
 # A generation normally takes ~2 minutes; anything older than this is dead.
 STALE_JOB_SECONDS = 900
 COVER_MIN_WORDS, COVER_MAX_WORDS = 230, 400
+MAX_COVER_RETRIES = 2
+MAX_RESUME_RETRIES = 1
 
 
 class BespokeError(RuntimeError):
@@ -215,8 +230,8 @@ FACTS (never change, never embellish):
   PolaAir HVAC 2016 - 2018.
 - Qualifications held: Diploma of Information Technology; Full Victorian
   Driver's Licence (Manual & Automatic) + own reliable vehicle; White Card
-  (CPCCWHS101); ACMA Open Cabler Registration; AZ-900, AZ-104, ITIL 4
-  Foundation, CSM, ISO 27001.
+  (CPCCWHS101); ACMA Open Cabler Registration (TITAB T63375, valid through
+  05/11/2029); AZ-900, AZ-104, ITIL 4 Foundation, CSM, ISO 27001.
 - Employment gap: May 2026 - Present. Label it honestly as "Career Transition
   & Technical Consolidation". Never conceal it and never invent work in it.
 - NEVER mention RSA, WWCC or Working with Children. Sam does not hold them.
@@ -227,9 +242,10 @@ FACTS (never change, never embellish):
   cycles, 20% less manual patching, 15% fewer recurring incidents, 100+
   clinical endpoints migrated, 5+ intranets, 20% M365 adoption uplift, 200+
   high-risk site collections audited, 30+ runbooks, 100+ hours/month saved,
-  20% walk-up queue deflection, 35% faster deployments. Do NOT invent other
-  percentages, device counts, site counts or dollar figures. If you need a number you do not have,
-  describe the outcome qualitatively instead.
+  20% walk-up queue deflection. Use ONLY those exact verified percentages
+  (99.9%, 95%, >90%, 87%, 25%, 20%, 15%) - do NOT use 100% or 99%, and do NOT
+  invent other percentages, device counts, site counts or dollar figures. If you
+  need a number you do not have, describe the outcome qualitatively instead.
 
 MANDATORY HEADER (top of the resume, in the body - never a header/footer):
 - Name, then one contact line with phone, email, LinkedIn and "Melbourne, VIC".
@@ -321,19 +337,83 @@ resume_markdown and cover_letter_markdown are plain markdown using # for the
 name, ## for section headings, and - for bullets."""
 
 
+def _company_research_context(company: str) -> str:
+    """Load matching company dossier from research/ if present."""
+    if not company:
+        return ""
+    research_dir = ROOT / "research"
+    if not research_dir.is_dir():
+        return ""
+    slug = re.sub(r"[^a-z0-9]+", "", company.lower())
+    if len(slug) < 3:
+        return ""
+    for path in sorted(research_dir.iterdir()):
+        if path.suffix.lower() not in (".md", ".txt"):
+            continue
+        stem = re.sub(r"[^a-z0-9]+", "", path.stem.lower())
+        if slug in stem or (len(stem) >= 4 and stem in slug):
+            try:
+                return path.read_text(encoding="utf-8")[:2500]
+            except OSError:
+                return ""
+    return ""
+
+
+def _listing_jd_text(listing: dict) -> str:
+    """Return full JD text, falling back to listing metadata (role, notes, gaps)."""
+    jd = (listing.get("description") or listing.get("summary") or "").strip()
+    if jd:
+        return jd
+    parts = [
+        str(listing.get(k) or "").strip()
+        for k in ("role", "title", "company", "type", "location", "pay", "notes", "gaps")
+    ]
+    return "\n".join(p for p in parts if p)
+
+
+def _extract_jd_targets(listing: dict) -> str:
+    """Extract deterministic JD keywords, concepts, and knockout gates for the writer."""
+    jd = _listing_jd_text(listing)
+    if len(jd) < 40:
+        return ""
+    try:
+        import semantic_matcher as sm
+    except ImportError:
+        return ""
+    kw = [tok for tok, _ in sm.extract_keywords(jd).most_common(12)]
+    concepts = sorted(c.replace("_", " ") for c in sm.extract_concepts(jd).keys())[:10]
+    knockouts = sm.detect_knockout_risks(jd)
+    lines = []
+    if kw:
+        lines.append(f"- Top JD keywords to mirror truthfully: {', '.join(kw)}")
+    if concepts:
+        lines.append(f"- Core JD domain concepts: {', '.join(concepts)}")
+    if knockouts:
+        lines.append(f"- Potential knockout gates in JD (address honestly, never fabricate): {'; '.join(knockouts)}")
+    return "\n".join(lines)
+
+
 def build_prompt(listing: dict, profile: str) -> str:
-    jd = listing.get("description") or listing.get("summary") or ""
+    jd = _listing_jd_text(listing)
+    company = listing.get("company") or ""
     facts = fact_sheet()
+    jd_targets = _extract_jd_targets(listing)
+    research = _company_research_context(company)
+    extra_sections = ""
+    if jd_targets:
+        extra_sections += f"\nPRE-FLIGHT JD SIGNALS (verified extractor):\n{jd_targets}\n"
+    if research:
+        extra_sections += f"\nCOMPANY RESEARCH DOSSIER:\n{research}\n"
     return f"""Write a tailored resume and cover letter for this job.
 
 JOB TITLE: {listing.get('role') or listing.get('title') or ''}
-COMPANY: {listing.get('company') or ''}
+COMPANY: {company}
 LOCATION: {listing.get('location') or ''}
-APPLY URL: {listing.get('url') or ''}
+APPLY URL: {listing.get('apply_url') or listing.get('url') or ''}
 
 JOB ADVERTISEMENT:
 {jd[:12000]}
-
+{extra_sections}
 SAM'S VERIFIED PROFILE (SINGLE SOURCE OF TRUTH - full master resume):
 {profile[:60000]}
 
@@ -347,8 +427,8 @@ Before writing, silently extract from the ad:
 4. The single biggest problem this role exists to solve.
 
 Then write the resume so the top third answers (1), (3) and (4) immediately,
-and the cover letter opens on (4). Reorder or re-emphasise bullets to match
-(3) - but never change a fact, date, employer or metric.
+and the cover letter opens on (4) and explicitly names {company or 'the company'}.
+Reorder or re-emphasise bullets to match (3) - but never change a fact, date, employer or metric.
 
 Return the JSON object only."""
 
@@ -357,70 +437,337 @@ def _word_count(text: str) -> int:
     return len(re.findall(r"\b[\w'-]+\b", text))
 
 
-def validate(docs: dict) -> list[str]:
-    """Return a list of problems. Empty list means the docs are safe to send."""
-    problems: list[str] = []
+def _localize_docs(docs: dict) -> dict:
+    """Deterministically normalise safe US->AU spellings before validation."""
+    try:
+        from text_quality import localize_australian
+    except ImportError:
+        return docs
+    updated = dict(docs)
+    for key in ("resume_markdown", "cover_letter_markdown"):
+        if isinstance(updated.get(key), str) and updated[key]:
+            updated[key] = localize_australian(updated[key])
+    return updated
+
+
+def _company_name_present(company: str, text: str) -> bool:
+    """Return True if the target company name (or core name) appears in text."""
+    raw = (company or "").strip()
+    if not raw or raw.lower() in {"confidential", "unknown", "n/a", "tba"}:
+        return True
+    if re.search(rf"\b{re.escape(raw)}\b", text, re.I):
+        return True
+    stripped = re.sub(
+        r"\b(?:pty\.?\s*ltd\.?|limited|ltd\.?|inc\.?|llc|australia|group|"
+        r"services|solutions|technologies|technology|corp(?:oration)?)\b",
+        "",
+        raw,
+        flags=re.I,
+    )
+    core = re.sub(r"\s{2,}", " ", stripped).strip(" ,.-")
+    if len(core) >= 3 and re.search(rf"\b{re.escape(core)}\b", text, re.I):
+        return True
+    return False
+
+
+def analyze_alignment(docs: dict, listing: dict | None = None) -> dict:
+    """Compute deterministic ATS formatting, bullet quality, and JD/company alignment."""
     resume = docs.get("resume_markdown") or ""
     cover = docs.get("cover_letter_markdown") or ""
-    if not resume.strip() or not cover.strip():
-        problems.append("model returned an empty resume or cover letter")
-        return problems
-    blob = f"{resume}\n{cover}"
-    for tok in BANNED_TOKENS:
-        if re.search(rf"\b{re.escape(tok)}\b", blob, re.I):
-            problems.append(f"banned credential mentioned: {tok}")
-    for tok in PLACEHOLDER_TOKENS:
-        if tok.lower() in blob.lower():
-            problems.append(f"placeholder left in output: {tok}")
-    if "```" in blob:
-        problems.append("markdown code fence in output")
-    # Structural labels the model sometimes leaks into the cover letter.
-    if re.search(r"(?im)^\s*(?:\*\*)?(?:paragraph|para|hook|proof(?: point)?|close)\s*\d*\s*[:.\-–—]", cover):
-        problems.append("structural label leaked into cover letter (e.g. 'Paragraph 1')")
-    # Top-quarter triage: contact email + explicit AU work rights must be present.
-    top_q = resume[: max(300, len(resume) // 4)]
-    if "@" not in top_q:
-        problems.append("resume top quarter missing email contact")
-    if not re.search(r"\b(?:australian\s+citizen|work\s+rights)\b", top_q, re.I):
-        problems.append("resume top quarter missing explicit Australian work rights statement")
-    # Anti-fabrication: only these metrics are verified. Any other percentage is
-    # almost certainly invented, so reject it rather than ship a false claim.
-    allowed_pcts = {"99.9", "90", "95", "87", "35", "25", "20", "15"}
-    for pct in re.findall(r"(\d+(?:\.\d+)?)\s*%", blob):
-        if pct not in allowed_pcts:
-            problems.append(f"unverified percentage in output: {pct}% (not in verified metrics)")
-    rw = _word_count(resume)
-    if rw > RESUME_MAX_WORDS:
-        problems.append(f"resume too long: {rw} words (max {RESUME_MAX_WORDS})")
-    cw = _word_count(cover)
-    if not (COVER_MIN_WORDS <= cw <= COVER_MAX_WORDS):
-        problems.append(f"cover letter {cw} words (want {COVER_MIN_WORDS}-{COVER_MAX_WORDS})")
-    for pat in SLOP_PATTERNS:
-        m = re.search(pat, blob, re.I)
-        if m:
-            problems.append(f"AI-slop / weak phrasing: '{m.group(0)[:50]}'")
-    # Keyword stuffing: any single content word repeated too often.
-    words = [w.lower() for w in re.findall(r"\b[a-z][a-z+#./-]{3,}\b", blob)]
-    for w, n in Counter(words).items():
-        if n > MAX_TERM_REPEATS and w not in _COMMON_WORDS:
-            problems.append(f"possible keyword stuffing: '{w}' x{n}")
-            break
-    # A date the profile does not support is a fabrication signal. Sam's
-    # earliest verified role starts in 2020, so anything earlier is invented.
-    earliest = int((_FACTS.get("experience") or {}).get("earliest_verified_year") or 2020)
-    for year in re.findall(r"\b(19\d{2}|20\d{2})\b", blob):
-        if int(year) < earliest or int(year) > datetime.now().year:
-            problems.append(f"unsupported year in output: {year} (earliest verified role is {earliest})")
-    # Australian English is a hard rule of the master resume. US spellings in
-    # a submitted document read as carelessness to an AU recruiter.
+    report: dict = {"ats_audit": {}, "jd_match": {}, "company_in_cover": True}
+
     try:
-        from text_quality import find_us_spellings
-        us = find_us_spellings(blob)
-        if us:
-            problems.append("US spellings in output (must be Australian English): " + ", ".join(sorted(set(us))))
+        import guardrail_check as gc
+        report["ats_audit"] = gc.audit_resume_ats(resume)
     except ImportError:
         pass
-    return problems
+
+    if listing:
+        company = (listing.get("company") or "").strip()
+        report["company_in_cover"] = _company_name_present(company, cover)
+        jd = _listing_jd_text(listing)
+        if len(jd) >= 80:
+            try:
+                import semantic_matcher as sm
+                match = sm.strategic_gap_analysis(
+                    jd,
+                    resume,
+                    role_title=str(listing.get("role") or listing.get("title") or ""),
+                    ats_platform=str(listing.get("ats_platform") or ""),
+                    track=str(listing.get("track") or "A"),
+                )
+                report["jd_match"] = match
+            except ImportError:
+                pass
+    return report
+
+
+_CREDENTIAL_VALIDITY_LINE_RE = re.compile(
+    r"\b(?:validity|current\s+through\s+to|valid\s+through|expir(?:es?|y))\b",
+    re.I,
+)
+_CREDENTIAL_CONTEXT_RE = re.compile(
+    r"\b(?:acma|titab|t63375|cabler|cabling|registration|reg\.?|licence|license|"
+    r"credential|ticket|white\s+card|cpccwhs101|cpccohs1001a|validity|valid\s+through|"
+    r"current\s+through|expir(?:es?|y)|endorse(?:d|ments?))\b",
+    re.I,
+)
+_ALLOWED_PCTS = frozenset({"99.9", "90", "95", "87", "25", "20", "15"})
+
+
+def _verified_future_credential_years() -> set[int]:
+    """Extract verified future validity years strictly from credential/registration lines."""
+    current_year = datetime.now().year
+    years: set[int] = set()
+    for y in (_FACTS.get("verified_future_years") or ()):
+        try:
+            yi = int(y)
+            if yi > current_year:
+                years.add(yi)
+        except (TypeError, ValueError):
+            pass
+    try:
+        sheet = fact_sheet()
+    except BespokeError:
+        sheet = ""
+    for line in sheet.splitlines():
+        if _CREDENTIAL_VALIDITY_LINE_RE.search(line):
+            for ym in re.findall(r"\b(20\d{2})\b", line):
+                yi = int(ym)
+                if yi > current_year:
+                    years.add(yi)
+    return years
+
+
+def _is_credential_year_context(text: str, start: int, end: int, year_str: str) -> bool:
+    """Return True iff `year_str` at [start:end] sits in a credential validity context (not an employment range)."""
+    line_start = text.rfind("\n", 0, start) + 1
+    line_end = text.find("\n", end)
+    if line_end == -1:
+        line_end = len(text)
+    cur_line = text[line_start:line_end]
+
+    # Reject employment/tenure date ranges such as "2021 - 2029" or "Dec 2021 – May 2029".
+    if re.search(rf"\b(?:19|20)\d{{2}}\s*[-–—]\s*{re.escape(year_str)}\b", cur_line):
+        return False
+    if re.search(
+        rf"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{{4}}\s*[-–—]\s*"
+        rf"(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+)?{re.escape(year_str)}\b",
+        cur_line,
+        re.I,
+    ):
+        return False
+
+    # Inspect a bounded multi-line window (stopping at unrelated section headings).
+    lines = text.splitlines()
+    line_idx = text[:start].count("\n")
+    window_lines = [cur_line]
+    for back in range(1, 4):
+        idx = line_idx - back
+        if idx < 0:
+            break
+        ln = lines[idx]
+        if re.match(r"^\s*#{1,2}\s+", ln):
+            if _CREDENTIAL_CONTEXT_RE.search(ln):
+                window_lines.append(ln)
+            break
+        window_lines.append(ln)
+    if line_idx + 1 < len(lines):
+        nxt = lines[line_idx + 1]
+        if not re.match(r"^\s*#{1,2}\s+", nxt):
+            window_lines.append(nxt)
+
+    window = "\n".join(window_lines)
+    return bool(_CREDENTIAL_CONTEXT_RE.search(window))
+
+
+def _validate_doc_common(
+    text: str,
+    doc_label: str,
+    *,
+    max_term_repeats: int,
+    earliest: int,
+    current_year: int,
+    verified_future_years: set[int],
+    problems_out: list[str],
+) -> None:
+    """Run shared deterministic checks on a single document (`resume` or `cover`)."""
+    for tok in BANNED_TOKENS:
+        if re.search(rf"\b{re.escape(tok)}\b", text, re.I):
+            problems_out.append(f"banned credential mentioned: {tok}")
+    for tok in PLACEHOLDER_TOKENS:
+        if tok.lower() in text.lower():
+            problems_out.append(f"placeholder left in output: {tok}")
+    for pat in TEMPLATE_PLACEHOLDER_PATTERNS:
+        m = re.search(pat, text, re.I)
+        if m:
+            problems_out.append(f"placeholder left in output: {m.group(0)}")
+    if "```" in text:
+        problems_out.append("markdown code fence in output")
+    if "\\|" in text:
+        problems_out.append(f"escaped markdown pipe in {doc_label}")
+    if re.search(r"</?(?:div|table|tr|td|th|span|img|br|style|script)\b", text, re.I):
+        problems_out.append("raw HTML tag detected in markdown output")
+    # Anti-fabrication: only these metrics are verified.
+    for pct in re.findall(r"(\d+(?:\.\d+)?)\s*%", text):
+        if pct not in _ALLOWED_PCTS:
+            problems_out.append(f"unverified percentage in output: {pct}% (not in verified metrics)")
+    for pat in SLOP_PATTERNS:
+        m = re.search(pat, text, re.I)
+        if m:
+            problems_out.append(f"AI-slop / weak phrasing: '{m.group(0)[:50]}'")
+    # Keyword stuffing: any single content word repeated too often in this document.
+    words = [w.lower() for w in re.findall(r"\b[a-z][a-z+#./-]{3,}\b", text)]
+    for w, n in Counter(words).items():
+        if n > max_term_repeats and w not in _COMMON_WORDS:
+            problems_out.append(f"possible keyword stuffing: '{w}' x{n}")
+            break
+    # Date fabrication / unverified future-year check.
+    for ym in re.finditer(r"\b(19\d{2}|20\d{2})\b", text):
+        year = ym.group(1)
+        yi = int(year)
+        if yi < earliest:
+            problems_out.append(
+                f"unsupported year in output: {year} (earlier than earliest verified role {earliest})"
+            )
+        elif yi > current_year:
+            if not (yi in verified_future_years and _is_credential_year_context(text, ym.start(), ym.end(), year)):
+                problems_out.append(
+                    f"unsupported year in output: {year} (unverified future year)"
+                )
+    # Australian English check.
+    try:
+        from text_quality import find_us_spellings
+        us = find_us_spellings(text)
+        if us:
+            problems_out.append(
+                "US spellings in output (must be Australian English): " + ", ".join(sorted(set(us)))
+            )
+    except ImportError:
+        pass
+
+
+def validate_classified(docs: dict, listing: dict | None = None) -> dict[str, list[str]]:
+    """Classify deterministic validation defects into resume, cover, and shared buckets."""
+    resume_probs: list[str] = []
+    cover_probs: list[str] = []
+    shared_probs: list[str] = []
+    resume = docs.get("resume_markdown") or ""
+    cover = docs.get("cover_letter_markdown") or ""
+
+    if not resume.strip() and not cover.strip():
+        shared_probs.append("model returned an empty resume or cover letter")
+        return {"resume": resume_probs, "cover": cover_probs, "shared": shared_probs}
+    if not resume.strip():
+        resume_probs.append("model returned an empty resume")
+    if not cover.strip():
+        cover_probs.append("model returned an empty cover letter")
+
+    earliest = int((_FACTS.get("experience") or {}).get("earliest_verified_year") or 2020)
+    current_year = datetime.now().year
+    verified_future_years = _verified_future_credential_years()
+
+    if resume.strip():
+        _validate_doc_common(
+            resume,
+            "resume",
+            max_term_repeats=MAX_TERM_REPEATS,
+            earliest=earliest,
+            current_year=current_year,
+            verified_future_years=verified_future_years,
+            problems_out=resume_probs,
+        )
+        # Formatting & ATS structure checks (resume).
+        if not re.search(r"(?m)^#\s+\S+", resume):
+            resume_probs.append("resume missing top-level '# Name' heading")
+        h2_count = len(re.findall(r"(?m)^##\s+\S+", resume))
+        if h2_count < 2:
+            resume_probs.append(f"resume has {h2_count} '##' section heading(s) (need >= 2 standard ATS sections)")
+        if re.search(r"(?m)^\s*\|.+\|\s*$\n\s*\|[\s:|-]+\|", resume):
+            resume_probs.append("markdown table detected in resume (breaks single-column ATS parsing)")
+        # Top-quarter triage: contact email + explicit AU work rights must be present.
+        top_q = resume[: max(300, len(resume) // 4)]
+        if "@" not in top_q:
+            resume_probs.append("resume top quarter missing email contact")
+        if not re.search(r"\b(?:australian\s+citizen|work\s+rights)\b", top_q, re.I):
+            resume_probs.append("resume top quarter missing explicit Australian work rights statement")
+        rw = _word_count(resume)
+        if rw > RESUME_MAX_WORDS:
+            resume_probs.append(f"resume too long: {rw} words (max {RESUME_MAX_WORDS})")
+
+    if cover.strip():
+        _validate_doc_common(
+            cover,
+            "cover letter",
+            max_term_repeats=MAX_COVER_TERM_REPEATS,
+            earliest=earliest,
+            current_year=current_year,
+            verified_future_years=verified_future_years,
+            problems_out=cover_probs,
+        )
+        # Structural labels and formatting leaks in prose cover letter.
+        if re.search(r"(?im)^\s*(?:\*\*)?(?:paragraph|para|hook|proof(?: point)?|close)\s*\d*\s*[:.\-–—]", cover):
+            cover_probs.append("structural label leaked into cover letter (e.g. 'Paragraph 1')")
+        if re.search(r"(?m)^\s*#{1,6}\s+\S+", cover):
+            cover_probs.append("stray markdown heading in cover letter")
+        if re.search(r"(?m)^\s*(?:-{3,}|\*{3,})\s*$", cover):
+            cover_probs.append("horizontal rule divider in cover letter")
+        try:
+            import guardrail_check as gc
+            for hit in gc.scan_prompt_injection(cover):
+                cover_probs.append(f"prompt injection / hidden text in cover letter: {hit}")
+        except ImportError:
+            pass
+        cw = _word_count(cover)
+        if not (COVER_MIN_WORDS <= cw <= COVER_MAX_WORDS):
+            cover_probs.append(f"cover letter {cw} words (want {COVER_MIN_WORDS}-{COVER_MAX_WORDS})")
+
+    # Deterministic ATS, bullet quality, and target JD/company alignment checks.
+    alignment = analyze_alignment(docs, listing)
+    if resume.strip():
+        ats = alignment.get("ats_audit") or {}
+        for crit in ats.get("critical") or []:
+            msg = f"ATS audit critical: {crit}"
+            if crit not in resume_probs and msg not in resume_probs:
+                resume_probs.append(msg)
+        metrics = ats.get("metrics") or {}
+        for warn in ats.get("warnings") or []:
+            if "passive duty-style" in warn or "icon/emoji glyphs" in warn or "non-standard section heading" in warn:
+                resume_probs.append(f"ATS formatting/wording: {warn}")
+            elif "low bullet quantification" in warn and (metrics.get("total_bullets") or 0) >= 4:
+                resume_probs.append(f"ATS bullet rigor: {warn}")
+
+    if listing:
+        company = (listing.get("company") or "").strip()
+        if cover.strip() and company and not alignment.get("company_in_cover", True):
+            cover_probs.append(f"cover letter does not mention target company '{company}'")
+        if resume.strip():
+            jd_match = alignment.get("jd_match") or {}
+            if jd_match:
+                overall = jd_match.get("overall_score", 100)
+                breakdown = jd_match.get("breakdown") or {}
+                kw_sem = breakdown.get("keyword_semantic_40", 40.0)
+                title_25 = breakdown.get("title_alignment_25", 25.0)
+                cos_sim = jd_match.get("cosine_similarity", 1.0)
+                if overall < 50 or kw_sem < 10.0 or (cos_sim < 0.15 and title_25 < 10.0):
+                    missing = ", ".join((jd_match.get("missing_keywords") or [])[:5])
+                    resume_probs.append(
+                        f"low JD alignment score: {overall}/100 (cosine {cos_sim:.2f}, "
+                        f"title {title_25}/25; missing JD terms: {missing or 'n/a'})"
+                    )
+
+    return {
+        "resume": list(dict.fromkeys(resume_probs)),
+        "cover": list(dict.fromkeys(cover_probs)),
+        "shared": list(dict.fromkeys(shared_probs)),
+    }
+
+
+def validate(docs: dict, listing: dict | None = None) -> list[str]:
+    """Return a list of problems. Empty list means the docs are safe to send."""
+    classified = validate_classified(docs, listing=listing)
+    flat = classified["resume"] + classified["cover"] + classified["shared"]
+    return list(dict.fromkeys(flat))
 
 
 def _safe_slug(text: str, limit: int = 40) -> str:
@@ -474,6 +821,44 @@ def render_pdfs(listing_id: str, docs: dict, listing: dict | None = None) -> dic
                 raise BespokeError(f"PDF render failed for {name}: {proc.stderr.strip()[:400]}")
             paths[name] = pdf
     return paths
+
+
+def verify_rendered_pdfs(paths: dict[str, Path]) -> list[str]:
+    """Verify rendered PDF page limits, selectable text, and zero leaked markers."""
+    problems: list[str] = []
+    limits = {"resume": (1, 2), "cover_letter": (1, 1)}
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        PdfReader = None  # type: ignore[assignment]
+    try:
+        import guardrail_check as gc
+    except ImportError:
+        gc = None  # type: ignore[assignment]
+
+    for name, pdf_path in paths.items():
+        if not pdf_path.exists() or pdf_path.stat().st_size == 0:
+            problems.append(f"rendered PDF missing or empty: {name}")
+            continue
+        if PdfReader is not None:
+            try:
+                pages = len(PdfReader(str(pdf_path)).pages)
+                lo, hi = limits.get(name, (1, 2))
+                if not (lo <= pages <= hi):
+                    problems.append(f"{name} PDF is {pages} page(s) (expected {lo}-{hi})")
+            except Exception as exc:  # noqa: BLE001
+                problems.append(f"{name} PDF unreadable by pypdf: {exc}")
+        if gc is not None:
+            try:
+                extracted = gc.extract_pdf_text(pdf_path.read_bytes())
+                if len(extracted.strip()) < 80:
+                    problems.append(f"{name} PDF has insufficient selectable text ({len(extracted.strip())} chars)")
+                for tok in PLACEHOLDER_TOKENS:
+                    if tok.lower() in extracted.lower():
+                        problems.append(f"{name} PDF leaked placeholder '{tok}'")
+            except Exception as exc:  # noqa: BLE001
+                problems.append(f"{name} PDF text extraction failed: {exc}")
+    return problems
 
 
 def _find_gdrive() -> str:
@@ -533,13 +918,17 @@ Return ONLY a JSON object: {"cover_letter_markdown": "..."}
 
 HARD REQUIREMENTS:
 - 280-340 words. Count them before answering. Under 250 is a failure.
-- Four paragraphs of roughly 70-90 words each.
+- Four paragraphs of roughly 70-90 words each, plain prose only (no `#` headings,
+  no `---`/`***` dividers, no placeholders like `[Company Name]`).
+- Explicitly name the target company in Paragraph 1 (and optionally Paragraph 4) -
+  omitting the employer name is an automatic failure.
 - Australian English. Plain, direct, confident. No adjectives doing the work
   of evidence.
 
-PARAGRAPH 1 - HOOK (70-90 words). Open on the employer's operational reality
-or the problem this role exists to solve. Do NOT open with "I am writing to",
-"I am excited", "I am confident", "I am drawn to", or the job title.
+PARAGRAPH 1 - HOOK (70-90 words). Name the target company and open on the
+employer's operational reality or the problem this role exists to solve. Do NOT
+open with "I am writing to", "I am excited", "I am confident", "I am drawn to",
+"To whom it may concern", or the job title.
 
 PARAGRAPH 2 - PROOF (70-90 words). One quantified achievement from the profile
 that maps to the ad's single biggest requirement. Name the system, the scale,
@@ -548,19 +937,34 @@ the outcome.
 PARAGRAPH 3 - PROOF + GAP (70-90 words). A second, different proof point, then
 one calm sentence covering May 2026 to now. No apology, no over-explaining.
 
-PARAGRAPH 4 - CLOSE (40-60 words). Availability, work rights, licence. One or
-two lines. No "I look forward to", no "thank you for considering".
+PARAGRAPH 4 - CLOSE (40-60 words). Availability, work rights, licence, and
+direct contact details. Never use "I look forward to", "Thank you for
+considering", or "Thank you for your time and consideration". Example compliant
+close:
+"I am an Australian Citizen (Full Work Rights) with a Full Victorian Driver's Licence and own vehicle, available immediately in Melbourne. Please contact me on 0405 993 245 or sam.ludwig@gmail.com to arrange a discussion.
+
+Kind regards,
+Sam Ludwig"
 
 BANNED: "I am writing to", "I am excited", "I am confident in my ability",
 "I am particularly drawn to", "I look forward to", "Thank you for considering",
-"I would welcome the opportunity", "as advertised", "highly motivated",
-"passionate", "dynamic", "leverage", "synergy", "responsible for", "tailored".
+"Thank you for your time and consideration", "I would welcome the opportunity",
+"as advertised", "highly motivated", "passionate", "dynamic", "leverage",
+"leveraged", "synergy", "synergised", "delve", "tapestry", "testament to",
+"thrilled to apply", "to whom it may concern", "dear sir/madam",
+"responsible for", "tailored", "bespoke resume/cover letter".
 Never reveal that this letter was generated or tailored for this ad.
 Never emit structural labels ("Paragraph 1", "Hook:", "Proof 2") - prose only.
 Do not restate the resume bullet-for-bullet. Argue fit; the resume proves it.
 Never invent a fact, date, employer, metric or certification. Use only the
-verified metrics: 660,000+ users, 99.9% availability, 40+ escalations, >90%
-SLA, 200+ site collections, 15+ hours/week, 35% faster, 99%+ CSAT."""
+verified metrics: 660,000+ active users, 1,000+ site collections, 99.9%
+platform uptime, 95% SLA resolution, >90% SLA compliance, 40+ concurrent
+escalations, 87% faster cloud data compilation, 25% faster deployment cycles,
+20% less manual patching, 15% fewer recurring incidents, 100+ clinical
+endpoints migrated, 200+ high-risk site collections audited, 100+ hours/month
+saved, 20% walk-up queue deflection, 30+ runbooks.
+Use ONLY those exact verified percentages (99.9%, 95%, >90%, 87%, 25%, 20%,
+15%) - do NOT use 100% or 99%."""
 
 
 def _clean_letter(text: str) -> str:
@@ -594,15 +998,31 @@ def _clean_letter(text: str) -> str:
     return "\n\n".join(paras)
 
 
-def _write_cover_letter(orc, model_id: str, listing: dict, profile: str,
-                        resume_md: str) -> str:
+def _write_cover_letter(
+    orc,
+    model_id: str,
+    listing: dict,
+    profile: str,
+    resume_md: str,
+    api_key: str = "",
+    *,
+    fix_problems: list[str] | None = None,
+    previous_draft: str = "",
+) -> str:
     """Dedicated cover-letter pass with its own token budget."""
-    jd = (listing.get("description") or listing.get("summary") or "")[:9000]
+    jd = _listing_jd_text(listing)[:9000]
     facts = fact_sheet()
+    company = (listing.get("company") or "").strip()
+    company_rule = (
+        f'Explicitly name "{company}" in Paragraph 1 (and optionally Paragraph 4) - '
+        "omitting the employer name is an automatic failure."
+        if company else
+        "Explicitly name the target employer in Paragraph 1."
+    )
     user = f"""Write the cover letter for this job.
 
 JOB TITLE: {listing.get('role') or listing.get('title') or ''}
-COMPANY: {listing.get('company') or ''}
+COMPANY: {company}
 LOCATION: {listing.get('location') or ''}
 
 JOB ADVERTISEMENT:
@@ -617,27 +1037,128 @@ DISTILLED FACT SHEET (authoritative hard facts):
 THE RESUME ALREADY SENT (do not repeat it - complement it):
 {resume_md[:3000]}
 
-Write 280-340 words in four paragraphs. Return the JSON object only."""
+MANDATORY RULES FOR THIS LETTER:
+- {company_rule}
+- Write 280-340 words in four plain-prose paragraphs (no headings, no dividers).
+- Never use "I look forward to", "Thank you for considering", or unverified percentages (do NOT use 100% or 99%).
+Return the JSON object only."""
+    messages = [
+        {"role": "system", "content": COVER_SYSTEM},
+        {"role": "user", "content": user},
+    ]
+    temperature = 0.5
+    if fix_problems:
+        temperature = 0.25
+        if previous_draft.strip():
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": json.dumps({"cover_letter_markdown": previous_draft}, ensure_ascii=False),
+                }
+            )
+        fix_bullets = "\n- ".join(fix_problems)
+        messages.append(
+            {
+                "role": "user",
+                "content": (
+                    "Your previous cover letter draft failed these checks:\n"
+                    f"- {fix_bullets}\n\n"
+                    f"Rewrite the cover letter fixing every listed issue. {company_rule} "
+                    "Preserve only verified facts and metrics from the profile/fact sheet. "
+                    "Return ONLY the JSON object {\"cover_letter_markdown\": \"...\"}."
+                ),
+            }
+        )
     # A stronger writer for the letter: it is the piece recruiters actually
     # read. Reasoning is disabled so the budget goes to prose, not thinking.
     letter_model = os.environ.get("BESPOKE_LETTER_MODEL") or "openai/gpt-oss-120b"
     out = orc.chat(
-        [{"role": "system", "content": COVER_SYSTEM},
-         {"role": "user", "content": user}],
+        messages,
         model=letter_model, json_mode=True, max_tokens=6000,
-        temperature=0.5, reasoning_effort="low", key=api_key,
+        temperature=temperature, reasoning_effort="low", key=api_key,
     )
+    raw_text = out["text"]
     try:
-        data = json.loads(out["text"])
+        data = json.loads(raw_text)
         return _clean_letter((data.get("cover_letter_markdown") or "").strip())
     except json.JSONDecodeError:
-        m = re.search(r"\{.*\}", out["text"], re.S)
+        m = re.search(r"\{.*\}", raw_text, re.S)
         if m:
             try:
-                return (json.loads(m.group(0)).get("cover_letter_markdown") or "").strip()
+                return _clean_letter((json.loads(m.group(0)).get("cover_letter_markdown") or "").strip())
             except json.JSONDecodeError:
                 pass
-    return _clean_letter(out["text"].strip())
+    return _clean_letter(raw_text.strip())
+
+
+def _parse_json_dict(text: str, error_msg: str) -> dict:
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", text, re.S)
+        if not m:
+            raise BespokeError(error_msg)
+        try:
+            parsed = json.loads(m.group(0))
+        except json.JSONDecodeError as exc:
+            raise BespokeError(error_msg) from exc
+    if not isinstance(parsed, dict):
+        raise BespokeError(error_msg)
+    return parsed
+
+
+def _classify_recruiter_blockers(
+    blockers: list[str],
+    docs: dict,
+    listing: dict | None = None,
+) -> tuple[list[str], list[str]]:
+    """Partition fixable recruiter blockers into (resume_blockers, cover_blockers)."""
+    resume_blockers: list[str] = []
+    cover_blockers: list[str] = []
+    classified = validate_classified(docs, listing=listing)
+    cover_det = set(classified["cover"])
+    resume_det = set(classified["resume"])
+
+    for blocker in blockers:
+        if blocker.startswith("deterministic check: "):
+            msg = blocker[len("deterministic check: "):]
+            in_cover = msg in cover_det
+            in_resume = msg in resume_det
+            if in_cover and not in_resume:
+                cover_blockers.append(blocker)
+                continue
+            if in_resume and not in_cover:
+                resume_blockers.append(blocker)
+                continue
+            if in_cover and in_resume:
+                resume_blockers.append(blocker)
+                cover_blockers.append(blocker)
+                continue
+
+        bl = blocker.lower()
+        mentions_cover = any(
+            k in bl
+            for k in (
+                "cover letter", "cover_letter", "cover-letter",
+                "target company", "opener", "closer",
+                "paragraph 1", "paragraph 2", "paragraph 3", "paragraph 4",
+                "structural label", "horizontal rule",
+            )
+        )
+        mentions_resume = bool(
+            re.search(r"\b(?:resume|cv|bullet|bullets|top third|section heading)\b", bl)
+        )
+        if mentions_cover and not mentions_resume:
+            cover_blockers.append(blocker)
+        elif mentions_resume and not mentions_cover:
+            resume_blockers.append(blocker)
+        elif mentions_cover and mentions_resume:
+            resume_blockers.append(blocker)
+            cover_blockers.append(blocker)
+        else:
+            resume_blockers.append(blocker)
+
+    return resume_blockers, cover_blockers
 
 
 def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
@@ -681,47 +1202,116 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             model=model["id"], json_mode=True, max_tokens=12000, temperature=0.35,
             reasoning_effort="low", key=api_key,
         )
-        try:
-            docs = json.loads(result["text"])
-        except json.JSONDecodeError:
-            m = re.search(r"\{.*\}", result["text"], re.S)
-            if not m:
-                raise BespokeError("model did not return JSON")
-            docs = json.loads(m.group(0))
+        docs = _parse_json_dict(result["text"], "model did not return JSON")
 
         # The combined call often under-writes the letter while spending its
         # budget on the resume. Generate the letter in its own pass so it gets
         # a full budget and undivided attention.
         docs["cover_letter_markdown"] = _write_cover_letter(
-            orc, model["id"], listing, profile, docs.get("resume_markdown", "")
+            orc, model["id"], listing, profile, docs.get("resume_markdown", ""),
+            api_key=api_key,
         )
+        docs = _localize_docs(docs)
 
-        problems = validate(docs)
-        if problems:
-            # One corrective retry: tell the model exactly what failed rather
-            # than discarding a nearly-good draft.
+        cover_retries = 0
+        resume_retries = 0
+        while True:
+            classified = validate_classified(docs, listing=listing)
+            resume_errs = classified["resume"] + classified["shared"]
+            cover_errs = classified["cover"] + classified["shared"]
+            if not resume_errs and not cover_errs:
+                break
+
+            if cover_errs and not resume_errs:
+                if cover_retries >= MAX_COVER_RETRIES:
+                    break
+                docs["cover_letter_markdown"] = _write_cover_letter(
+                    orc,
+                    model["id"],
+                    listing,
+                    profile,
+                    docs.get("resume_markdown", ""),
+                    api_key=api_key,
+                    fix_problems=cover_errs,
+                    previous_draft=docs.get("cover_letter_markdown", ""),
+                )
+                docs = _localize_docs(docs)
+                cover_retries += 1
+                continue
+
+            if resume_errs and not cover_errs:
+                if resume_retries >= MAX_RESUME_RETRIES:
+                    break
+                prev_resume = docs.get("resume_markdown", "")
+                passing_cover = docs.get("cover_letter_markdown", "")
+                fix = (
+                    "Your previous resume output failed these checks:\n- "
+                    + "\n- ".join(resume_errs)
+                    + "\n\nRewrite the resume fixing every issue while keeping all facts identical. "
+                    "Return the same JSON object only."
+                )
+                result = orc.chat(
+                    [{"role": "system", "content": SYSTEM_PROMPT},
+                     {"role": "user", "content": build_prompt(listing, profile)},
+                     {"role": "assistant", "content": json.dumps(docs, ensure_ascii=False)},
+                     {"role": "user", "content": fix}],
+                    model=model["id"], json_mode=True, max_tokens=12000, temperature=0.25,
+                    reasoning_effort="low", key=api_key,
+                )
+                rewritten = _parse_json_dict(result["text"], "model did not return JSON on retry")
+                new_resume = (rewritten.get("resume_markdown") or "").strip()
+                if new_resume:
+                    docs["resume_markdown"] = rewritten["resume_markdown"]
+                elif not prev_resume.strip():
+                    raise BespokeError("model returned empty resume_markdown on retry")
+                if rewritten.get("tailoring_notes"):
+                    docs["tailoring_notes"] = rewritten["tailoring_notes"]
+                docs["cover_letter_markdown"] = passing_cover
+                docs = _localize_docs(docs)
+                resume_retries += 1
+                continue
+
+            # Both resume and cover failed.
+            if resume_retries >= MAX_RESUME_RETRIES:
+                break
+            prev_resume = docs.get("resume_markdown", "")
+            prev_cover = docs.get("cover_letter_markdown", "")
             fix = (
-                "Your previous output failed these checks:\n- "
-                + "\n- ".join(problems)
-                + "\n\nRewrite it, fixing every issue. Keep all facts identical. "
+                "Your previous resume output failed these checks:\n- "
+                + "\n- ".join(resume_errs)
+                + "\n\nRewrite the resume fixing every issue while keeping all facts identical. "
                 "Return the same JSON object only."
             )
             result = orc.chat(
                 [{"role": "system", "content": SYSTEM_PROMPT},
                  {"role": "user", "content": build_prompt(listing, profile)},
-                 {"role": "assistant", "content": result["text"]},
+                 {"role": "assistant", "content": json.dumps(docs, ensure_ascii=False)},
                  {"role": "user", "content": fix}],
                 model=model["id"], json_mode=True, max_tokens=12000, temperature=0.25,
                 reasoning_effort="low", key=api_key,
             )
-            try:
-                docs = json.loads(result["text"])
-            except json.JSONDecodeError:
-                m = re.search(r"\{.*\}", result["text"], re.S)
-                if not m:
-                    raise BespokeError("model did not return JSON on retry")
-                docs = json.loads(m.group(0))
-            problems = validate(docs)
+            rewritten = _parse_json_dict(result["text"], "model did not return JSON on retry")
+            new_resume = (rewritten.get("resume_markdown") or "").strip()
+            if new_resume:
+                docs["resume_markdown"] = rewritten["resume_markdown"]
+            elif not prev_resume.strip():
+                raise BespokeError("model returned empty resume_markdown on retry")
+            if rewritten.get("tailoring_notes"):
+                docs["tailoring_notes"] = rewritten["tailoring_notes"]
+            docs["cover_letter_markdown"] = _write_cover_letter(
+                orc,
+                model["id"],
+                listing,
+                profile,
+                docs.get("resume_markdown", ""),
+                api_key=api_key,
+                fix_problems=cover_errs,
+                previous_draft=prev_cover,
+            )
+            docs = _localize_docs(docs)
+            resume_retries += 1
+
+        problems = validate(docs, listing=listing)
         if problems:
             raise BespokeError("validation failed: " + "; ".join(problems))
 
@@ -748,34 +1338,98 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             recruiter = {"verdict": "skipped", "error": str(exc)[:300]}
 
         # Self-healing loop: on a recruiter rejection with fixable blockers,
-        # run ONE corrective writer pass with the blockers as the fix list,
-        # then re-review. Capped so a hopeless draft cannot burn money.
+        # stage ONE corrective rewrite in cand_docs, validate it cleanly,
+        # re-review, and commit docs = cand_docs only if validation succeeds.
         if recruiter.get("verdict") == "rejected" and recruiter.get("blockers"):
             fixable = [b for b in recruiter["blockers"]
                        if "score below threshold" not in b]
             if fixable:
-                fix = (
-                    "A recruiter reviewer REJECTED your resume and cover letter "
-                    "with these blockers:\n- " + "\n- ".join(fixable[:10])
-                    + "\n\nRewrite, fixing every blocker. Keep every fact, date, "
-                    "employer and metric identical to the verified profile. "
-                    "Return the same JSON object only."
-                )
                 try:
-                    result = orc.chat(
-                        [{"role": "system", "content": SYSTEM_PROMPT},
-                         {"role": "user", "content": build_prompt(listing, profile)},
-                         {"role": "assistant", "content": json.dumps(docs)},
-                         {"role": "user", "content": fix}],
-                        model=model["id"], json_mode=True, max_tokens=12000,
-                        temperature=0.25, reasoning_effort="low", key=api_key,
+                    cand_docs = dict(docs)
+                    retry_result = result
+                    resume_blockers, cover_blockers = _classify_recruiter_blockers(
+                        fixable, cand_docs, listing=listing
                     )
-                    docs = json.loads(result["text"])
-                    if validate(docs):
-                        raise BespokeError("post-rejection rewrite failed validation")
-                    verdict = ra.review_docs(listing, docs.get("resume_markdown", ""),
-                                             docs.get("cover_letter_markdown", ""),
+                    if cover_blockers and not resume_blockers:
+                        cand_docs["cover_letter_markdown"] = _write_cover_letter(
+                            orc,
+                            model["id"],
+                            listing,
+                            profile,
+                            cand_docs.get("resume_markdown", ""),
+                            api_key=api_key,
+                            fix_problems=cover_blockers[:10],
+                            previous_draft=cand_docs.get("cover_letter_markdown", ""),
+                        )
+                    else:
+                        target_blockers = resume_blockers or fixable
+                        fix = (
+                            "A recruiter reviewer REJECTED your resume with these blockers:\n- "
+                            + "\n- ".join(target_blockers[:10])
+                            + "\n\nRewrite, fixing every blocker. Keep every fact, date, "
+                            "employer and metric identical to the verified profile. "
+                            "Return the same JSON object only."
+                        )
+                        retry_result = orc.chat(
+                            [{"role": "system", "content": SYSTEM_PROMPT},
+                             {"role": "user", "content": build_prompt(listing, profile)},
+                             {"role": "assistant", "content": json.dumps(cand_docs, ensure_ascii=False)},
+                             {"role": "user", "content": fix}],
+                            model=model["id"], json_mode=True, max_tokens=12000,
+                            temperature=0.25, reasoning_effort="low", key=api_key,
+                        )
+                        rewritten = _parse_json_dict(
+                            retry_result["text"], "post-rejection rewrite did not return JSON"
+                        )
+                        new_resume = (rewritten.get("resume_markdown") or "").strip()
+                        if new_resume:
+                            cand_docs["resume_markdown"] = rewritten["resume_markdown"]
+                        elif not (cand_docs.get("resume_markdown") or "").strip():
+                            raise BespokeError("post-rejection rewrite returned empty resume")
+                        if rewritten.get("tailoring_notes"):
+                            cand_docs["tailoring_notes"] = rewritten["tailoring_notes"]
+                        if cover_blockers:
+                            cand_docs["cover_letter_markdown"] = _write_cover_letter(
+                                orc,
+                                model["id"],
+                                listing,
+                                profile,
+                                cand_docs.get("resume_markdown", ""),
+                                api_key=api_key,
+                                fix_problems=cover_blockers[:10],
+                                previous_draft=docs.get("cover_letter_markdown", ""),
+                            )
+                        else:
+                            cand_docs["cover_letter_markdown"] = docs.get("cover_letter_markdown", "")
+
+                    cand_docs = _localize_docs(cand_docs)
+                    post_classified = validate_classified(cand_docs, listing=listing)
+                    if (
+                        post_classified["cover"]
+                        and not post_classified["resume"]
+                        and not post_classified["shared"]
+                    ):
+                        cand_docs["cover_letter_markdown"] = _write_cover_letter(
+                            orc,
+                            model["id"],
+                            listing,
+                            profile,
+                            cand_docs.get("resume_markdown", ""),
+                            api_key=api_key,
+                            fix_problems=post_classified["cover"],
+                            previous_draft=cand_docs.get("cover_letter_markdown", ""),
+                        )
+                        cand_docs = _localize_docs(cand_docs)
+                    post_problems = validate(cand_docs, listing=listing)
+                    if post_problems:
+                        raise BespokeError(
+                            "post-rejection rewrite failed validation: " + "; ".join(post_problems)
+                        )
+                    verdict = ra.review_docs(listing, cand_docs.get("resume_markdown", ""),
+                                             cand_docs.get("cover_letter_markdown", ""),
                                              model_id=None, api_key=api_key)
+                    docs = cand_docs
+                    result = retry_result
                     recruiter = {"verdict": verdict["verdict"], "score": verdict["score"],
                                  "blockers": verdict["blockers"], "warnings": verdict["warnings"],
                                  "retried": True}
@@ -786,17 +1440,43 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                                                 **verdict}
                     ra.save_reviews(reviews)
                     ra._write_review_file(listing_id, verdict)
-                except Exception as exc:  # noqa: BLE001 - keep the original verdict
+                except Exception as exc:  # noqa: BLE001 - keep the original validated docs & verdict
                     recruiter["retry_error"] = str(exc)[:300]
         approved = recruiter.get("verdict") == "approved"
 
+        alignment = analyze_alignment(docs, listing)
+        word_counts = {
+            "resume": _word_count(docs.get("resume_markdown", "")),
+            "cover_letter": _word_count(docs.get("cover_letter_markdown", "")),
+        }
+        model_used = result.get("model", "")
         if dry_run:
-            state[str(listing_id)].update({"status": "validated", "model": result["model"],
-                                           "usage": result.get("usage", {})})
+            state[str(listing_id)].update({
+                "status": "validated",
+                "model": model_used,
+                "usage": result.get("usage", {}),
+                "word_counts": word_counts,
+                "alignment": {
+                    "jd_score": (alignment.get("jd_match") or {}).get("overall_score"),
+                    "quantified_pct": ((alignment.get("ats_audit") or {}).get("metrics") or {}).get("quantified_pct"),
+                    "company_in_cover": alignment.get("company_in_cover"),
+                },
+            })
             save_state(state)
-            return {"ok": True, "dry_run": True, "problems": [], "model": result["model"]}
+            return {
+                "ok": True,
+                "dry_run": True,
+                "problems": [],
+                "model": model_used,
+                "alignment": alignment,
+                "word_counts": word_counts,
+                "recruiter": recruiter,
+            }
 
         paths = render_pdfs(listing_id, docs, listing)
+        pdf_problems = verify_rendered_pdfs(paths)
+        if pdf_problems:
+            raise BespokeError("PDF verification failed: " + "; ".join(pdf_problems))
         file_ids: dict[str, str] = {}
         upload_error = ""
         if upload:
@@ -813,13 +1493,19 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             "recruiter_score": recruiter.get("score"),
             "recruiter_blockers": (recruiter.get("blockers") or [])[:10],
             "upload_error": upload_error,
-            "model": result["model"],
+            "model": model_used,
             "usage": result.get("usage", {}),
             "finished": _now(),
             "resume_pdf": str(paths["resume"].relative_to(ROOT)),
             "cover_pdf": str(paths["cover_letter"].relative_to(ROOT)),
             "drive_file_ids": file_ids,
             "tailoring_notes": docs.get("tailoring_notes", "")[:1000],
+            "alignment": {
+                "jd_score": (alignment.get("jd_match") or {}).get("overall_score"),
+                "quantified_pct": ((alignment.get("ats_audit") or {}).get("metrics") or {}).get("quantified_pct"),
+                "missing_keywords": ((alignment.get("jd_match") or {}).get("missing_keywords") or [])[:8],
+                "company_in_cover": alignment.get("company_in_cover"),
+            },
         })
         save_state(state)
         return {"ok": True, **state[str(listing_id)]}
