@@ -233,7 +233,9 @@ FACTS (never change, never embellish):
   (CPCCWHS101); ACMA Open Cabler Registration (TITAB T63375, valid through
   05/11/2029); AZ-900, AZ-104, ITIL 4 Foundation, CSM, ISO 27001.
 - Employment gap: May 2026 - Present. Label it honestly as "Career Transition
-  & Technical Consolidation". Never conceal it and never invent work in it.
+  & Technical Consolidation" inside PROFESSIONAL EXPERIENCE (e.g. as a ###
+  entry or bullet) - NEVER conceal it, never invent work in it, and NEVER
+  create a ## CAREER GAP heading.
 - NEVER mention RSA, WWCC or Working with Children. Sam does not hold them.
 - Never invent employers, dates, metrics, certifications or qualifications.
   The ONLY verified metrics are: 660,000+ users, 1,000+ site collections,
@@ -275,8 +277,11 @@ ATS AND RECRUITER REALITY (follow these, they are evidence-based):
   from the verified metrics list above. Never invent a number.
 - No tables, columns, text boxes, graphics, skill bars, icons, photos, DOB,
   marital status, street address or ID numbers.
-- Section headings must be standard: PROFESSIONAL SUMMARY, KEY SKILLS,
-  PROFESSIONAL EXPERIENCE, EDUCATION & CERTIFICATIONS.
+- Section headings (`##`) MUST ONLY use standard ATS headings:
+  `## PROFESSIONAL SUMMARY`, `## KEY SKILLS`, `## PROFESSIONAL EXPERIENCE`,
+  `## EDUCATION & CERTIFICATIONS` (and optionally `## PROJECTS`,
+  `## LICENCES & TICKETS`, `## REFEREES`). NEVER use `##` for the target job
+  title, a company name, or `## CAREER GAP`.
 - Lead with outcomes, not duties. "Responsible for" is banned.
 - Front-load the action verb and the metric in the first 3-5 words of every
   bullet; the eye rarely passes the left margin on the vertical scan.
@@ -315,17 +320,24 @@ Do NOT restate the resume. The letter argues fit; the resume proves it.
 Write about what Sam delivers for them, not what Sam wants from them.
 
 RESUME ARCHITECTURE (follow this order):
-1. Header: name, phone, email, LinkedIn, "Melbourne, VIC". No photo, DOB,
-   marital status, street address or ID numbers.
-2. Targeted title: mirror the ad's exact job title.
-3. PROFESSIONAL SUMMARY: 2-3 sentences, 4 lines max. Identity + years/scope +
-   top 3 domain matches + one quantified achievement. Lead with technical
-   authority. Banned openers: "highly motivated", "dynamic", "results-driven".
-4. KEY SKILLS: grouped under 3-5 strategic pillars (e.g. Identity & Cloud,
+1. Header: `# Sam Ludwig`, then one contact line with phone, email, LinkedIn,
+   "Melbourne, VIC", and "Australian Citizen (Full Work Rights)". No photo,
+   DOB, marital status, street address or ID numbers.
+2. Targeted title: mirror the ad's exact job title as plain or bold text
+   directly under the header (e.g. `**Senior Digital Support Engineer**`) -
+   NEVER as a `##` heading.
+3. `## PROFESSIONAL SUMMARY`: 2-3 sentences, 4 lines max. Identity +
+   years/scope + top 3 domain matches + one quantified achievement. Lead with
+   technical authority. Banned openers: "highly motivated", "dynamic",
+   "results-driven".
+4. `## KEY SKILLS`: grouped under 3-5 strategic pillars (e.g. Identity & Cloud,
    Endpoint Management, Automation, Security & Governance) - not one flat list.
-5. PROFESSIONAL EXPERIENCE: reverse-chronological. The first 6 bullets must be
-   the most relevant to this ad. At least 3 bullets must show impact, not duty.
-6. EDUCATION & CERTIFICATIONS: only verified items.
+5. `## PROFESSIONAL EXPERIENCE`: reverse-chronological (use `###` for each
+   role/employer, including the May 2026 - Present "Career Transition &
+   Technical Consolidation" entry - NEVER as a `## CAREER GAP` heading). The
+   first 6 bullets must be the most relevant to this ad. At least 3 bullets
+   must show impact, not duty.
+6. `## EDUCATION & CERTIFICATIONS`: only verified items.
 
 NEVER EXPOSE THE TAILORING PROCESS. The document must never contain the words
 "tailored", "customised for", "role match", "injected", "optimised for this
@@ -503,13 +515,16 @@ def analyze_alignment(docs: dict, listing: dict | None = None) -> dict:
 
 
 _CREDENTIAL_VALIDITY_LINE_RE = re.compile(
-    r"\b(?:validity|current\s+through\s+to|valid\s+through|expir(?:es?|y))\b",
+    r"\b(?:validity|current\s+through\s+to|valid\s+(?:through|until)|expir(?:es?|y))\b",
+    re.I,
+)
+_CREDENTIAL_ENTITY_RE = re.compile(
+    r"\b(?:acma|open\s+cabler|cabler|titab|t63375|registration)\b",
     re.I,
 )
 _CREDENTIAL_CONTEXT_RE = re.compile(
-    r"\b(?:acma|titab|t63375|cabler|cabling|registration|reg\.?|licence|license|"
-    r"credential|ticket|white\s+card|cpccwhs101|cpccohs1001a|validity|valid\s+through|"
-    r"current\s+through|expir(?:es?|y)|endorse(?:d|ments?))\b",
+    r"\b(?:acma|open\s+cabler|cabler|titab|t63375|registration|validity|"
+    r"current\s+through|valid\s+(?:through|until)|expir(?:es?|y))\b",
     re.I,
 )
 _ALLOWED_PCTS = frozenset({"99.9", "90", "95", "87", "25", "20", "15"})
@@ -539,6 +554,16 @@ def _verified_future_credential_years() -> set[int]:
     return years
 
 
+def _sentence_around(line: str, rel_pos: int) -> str:
+    """Extract the single sentence in `line` containing `rel_pos`."""
+    left = 0
+    for m in re.finditer(r"[.!?]+(?:\s+|$)|;\s+", line[:rel_pos]):
+        left = m.end()
+    right_m = re.search(r"[.!?]+(?:\s+|$)|;\s+", line[rel_pos:])
+    right = rel_pos + right_m.start() if right_m else len(line)
+    return line[left:right]
+
+
 def _is_credential_year_context(text: str, start: int, end: int, year_str: str) -> bool:
     """Return True iff `year_str` at [start:end] sits in a credential validity context (not an employment range)."""
     line_start = text.rfind("\n", 0, start) + 1
@@ -547,38 +572,66 @@ def _is_credential_year_context(text: str, start: int, end: int, year_str: str) 
         line_end = len(text)
     cur_line = text[line_start:line_end]
 
-    # Reject employment/tenure date ranges such as "2021 - 2029" or "Dec 2021 – May 2029".
-    if re.search(rf"\b(?:19|20)\d{{2}}\s*[-–—]\s*{re.escape(year_str)}\b", cur_line):
+    # Reject employment/tenure date ranges such as "2021 - 2029", "2021 to 2029",
+    # "Dec 2021 – May 2029", "2029 - Present", "2029 to Current", etc.
+    y_esc = re.escape(year_str)
+    sep = r"(?:\s*[-–—]\s*|\s+to\s+)"
+    if re.search(rf"\b(?:19|20)\d{{2}}{sep}{y_esc}\b", cur_line, re.I):
         return False
     if re.search(
-        rf"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{{4}}\s*[-–—]\s*"
-        rf"(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+)?{re.escape(year_str)}\b",
+        rf"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{{4}}{sep}"
+        rf"(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+)?{y_esc}\b",
+        cur_line,
+        re.I,
+    ):
+        return False
+    if re.search(
+        rf"\b{y_esc}{sep}(?:present|current|now|(?:19|20)\d{{2}}|"
+        rf"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{{4}})\b",
         cur_line,
         re.I,
     ):
         return False
 
-    # Inspect a bounded multi-line window (stopping at unrelated section headings).
+    cur_sentence = _sentence_around(cur_line, start - line_start)
+
+    # Inline / single-line statement must name the credential/registration in the same sentence.
+    if _CREDENTIAL_ENTITY_RE.search(cur_sentence):
+        return True
+
+    # Only inspect preceding parent context when the current sentence itself states
+    # credential validity/expiry, without crossing blank lines or #/## headings.
+    if not _CREDENTIAL_VALIDITY_LINE_RE.search(cur_sentence):
+        return False
+
     lines = text.splitlines()
     line_idx = text[:start].count("\n")
-    window_lines = [cur_line]
-    for back in range(1, 4):
-        idx = line_idx - back
-        if idx < 0:
-            break
-        ln = lines[idx]
-        if re.match(r"^\s*#{1,2}\s+", ln):
-            if _CREDENTIAL_CONTEXT_RE.search(ln):
-                window_lines.append(ln)
-            break
-        window_lines.append(ln)
-    if line_idx + 1 < len(lines):
-        nxt = lines[line_idx + 1]
-        if not re.match(r"^\s*#{1,2}\s+", nxt):
-            window_lines.append(nxt)
+    cur_indent = len(cur_line) - len(cur_line.lstrip())
+    is_indented_subbullet = cur_indent > 0 and bool(re.match(r"^\s+[-*•]\s+", cur_line))
 
-    window = "\n".join(window_lines)
-    return bool(_CREDENTIAL_CONTEXT_RE.search(window))
+    checked = 0
+    for idx in range(line_idx - 1, -1, -1):
+        ln = lines[idx]
+        if not ln.strip():
+            return False
+        if re.match(r"^\s*#{1,2}\s+", ln):
+            return False
+        if re.match(r"^\s*#{3,6}\s+", ln):
+            return bool(_CREDENTIAL_ENTITY_RE.search(ln))
+        if is_indented_subbullet:
+            p_indent = len(ln) - len(ln.lstrip())
+            if p_indent < cur_indent and re.match(r"^\s*[-*•]\s+", ln):
+                return bool(_CREDENTIAL_ENTITY_RE.search(ln))
+            if p_indent == cur_indent and re.match(r"^\s*[-*•]\s+", ln):
+                # Sibling sub-bullet (e.g., Endorsements above Validity); keep walking up to parent bullet.
+                continue
+            return False
+        if _CREDENTIAL_ENTITY_RE.search(ln):
+            return True
+        checked += 1
+        if checked >= 2:
+            return False
+    return False
 
 
 def _validate_doc_common(
@@ -1080,12 +1133,17 @@ Return the JSON object only."""
     raw_text = out["text"]
     try:
         data = json.loads(raw_text)
+        if not isinstance(data, dict):
+            raise BespokeError("cover letter model returned non-object JSON")
         return _clean_letter((data.get("cover_letter_markdown") or "").strip())
     except json.JSONDecodeError:
         m = re.search(r"\{.*\}", raw_text, re.S)
         if m:
             try:
-                return _clean_letter((json.loads(m.group(0)).get("cover_letter_markdown") or "").strip())
+                data = json.loads(m.group(0))
+                if not isinstance(data, dict):
+                    raise BespokeError("cover letter model returned non-object JSON")
+                return _clean_letter((data.get("cover_letter_markdown") or "").strip())
             except json.JSONDecodeError:
                 pass
     return _clean_letter(raw_text.strip())
@@ -1382,10 +1440,9 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                             retry_result["text"], "post-rejection rewrite did not return JSON"
                         )
                         new_resume = (rewritten.get("resume_markdown") or "").strip()
-                        if new_resume:
-                            cand_docs["resume_markdown"] = rewritten["resume_markdown"]
-                        elif not (cand_docs.get("resume_markdown") or "").strip():
-                            raise BespokeError("post-rejection rewrite returned empty resume")
+                        if not new_resume:
+                            raise BespokeError("post-rejection rewrite returned empty resume_markdown")
+                        cand_docs["resume_markdown"] = rewritten["resume_markdown"]
                         if rewritten.get("tailoring_notes"):
                             cand_docs["tailoring_notes"] = rewritten["tailoring_notes"]
                         if cover_blockers:

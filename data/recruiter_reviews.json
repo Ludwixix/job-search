@@ -30,5 +30,30 @@
     ],
     "model": "mistralai/mistral-small-24b-instruct-2501",
     "reviewed": "2026-12-03T21:59:16+11:00"
+  },
+  "L-servicestream": {
+    "listing_id": "L-servicestream",
+    "company": "Service Stream",
+    "role": "Senior Digital Support Engineer",
+    "verdict": "rejected",
+    "score": 30,
+    "blockers": [
+      "Resume lists a Diploma of Information Technology from Coder Academy (2019) which is not present in the verified candidate facts.",
+      "Resume includes education and certification details not verified (e.g., any additional qualifications beyond those listed).",
+      "score below threshold: 30 < 70"
+    ],
+    "warnings": [
+      "All other listed certifications and licences align with the verified record.",
+      "Professional experience and metrics appear consistent with verified timeline."
+    ],
+    "notes": "The candidate added a diploma that cannot be traced to the verified profile, which is a clear fabrication and grounds for immediate rejection.",
+    "deterministic_problems": [],
+    "alignment": {
+      "jd_score": 88,
+      "quantified_pct": 68.4,
+      "company_in_cover": true
+    },
+    "model": "openai/gpt-oss-120b",
+    "reviewed": "2026-12-04T02:36:06+11:00"
   }
 }
