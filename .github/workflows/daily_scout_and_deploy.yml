@@ -56,6 +56,14 @@ jobs:
           # Non-fatal: SEEK blocking must not break the daily deploy.
           python3 scripts/seek_scraper.py --pages 1 --max-ads 15 || true
 
+      - name: Multi-source scrape (LinkedIn guest + EthicalJobs) with ad cache
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          # Shared cache re-fetches each ad at most daily; entries hard-expire
+          # after 10 days. Non-fatal: source blocking must not break the deploy.
+          python3 scripts/multi_scraper.py --source all --max-ads 15 || true
+          python3 scripts/multi_scraper.py --expire || true
+
       - name: Apply freshness rule - archive active listings older than 7 days
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
@@ -128,7 +136,7 @@ jobs:
           fi
           git config user.name "job-scout-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/listings.json data/applications.jsonl data/archive.jsonl data/last_run.json data/recruiter_reviews.json app/command_center.html app/protected/index.html
+          git add data/listings.json data/ad_cache.json data/applications.jsonl data/archive.jsonl data/last_run.json data/recruiter_reviews.json app/command_center.html app/protected/index.html
           if ! git diff --cached --quiet; then
             git commit -m "chore(auto-scout): refresh live Melbourne job listings & rebuild Command Center [skip ci]"
             git push origin main
