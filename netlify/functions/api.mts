@@ -71,24 +71,49 @@ export default async (req: Request, context: Context) => {
     const today = todayMelbourne();
     const nowIso = nowMelbourneIso();
 
-    if (route === "/bespoke/generate") {
-      // Proxy bespoke generation to the home server (the only place the
-      // master resume, fact inventory and PDF renderer live).
-      const home = String(Netlify.env.get("HOME_SERVER_URL") || "").trim();
-      if (!home) return Response.json({ ok: false, error: "HOME_SERVER_URL not configured" }, { status: 503 });
-      const target = `${home.replace(/\/$/, "")}/api/bespoke`;
-      try {
-        const upstream = await fetch(target, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(30_000),
-        });
-        const payload = await upstream.json().catch(() => ({}));
-        return Response.json(payload, { status: upstream.status });
-      } catch (err: any) {
-        return Response.json({ ok: false, error: `home server unreachable: ${String(err?.message || err).slice(0, 200)}` }, { status: 502 });
+    if (route === "/bespoke" || route === "/bespoke/generate") {
+      const listingId = String(body.listing_id || "").trim();
+      if (!listingId) {
+        return Response.json({ ok: false, error: "missing listing_id" }, { status: 400 });
       }
+      const home = String(Netlify.env.get("HOME_SERVER_URL") || "").trim();
+      if (home) {
+        const target = `${home.replace(/\/$/, "")}/api/bespoke`;
+        try {
+          const upstream = await fetch(target, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(30_000),
+          });
+          const payload = await upstream.json().catch(() => ({}));
+          return Response.json(payload, { status: upstream.status });
+        } catch (err: any) {
+          return Response.json({ ok: false, error: `home server unreachable: ${String(err?.message || err).slice(0, 200)}` }, { status: 502 });
+        }
+      }
+      const bespokeMap = ((await store.get("bespoke_docs", { type: "json" })) as Record<string, any>) || {};
+      const listing = listings.find((l) => String(l.id) === listingId);
+      bespokeMap[listingId] = {
+        listing_id: listingId,
+        company: listing?.company || "",
+        role: listing?.role || "",
+        status: "generating",
+        started: nowIso
+      };
+      await store.setJSON("bespoke_docs", bespokeMap);
+      const workerUrl = `${url.origin}/.netlify/functions/bespoke-worker-background`;
+      const bgResp = await fetch(workerUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000)
+      });
+      if (!bgResp.ok && bgResp.status !== 202) {
+        const txt = await bgResp.text().catch(() => "");
+        return Response.json({ ok: false, error: `Worker trigger HTTP ${bgResp.status}: ${txt.slice(0, 160)}` }, { status: 502 });
+      }
+      return Response.json({ ok: true, status: "started", listing_id: listingId }, { status: 202 });
     }
     if (route.startsWith("/bespoke/")) {
       // Proxy bespoke file/status reads to the home server as well.

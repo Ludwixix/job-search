@@ -230,7 +230,5 @@ export default async (req: Request, context: Context) => {
   }
 };
 
-export const config: Config = {
-  background: true,
-  path: "/api/bespoke"
-};
+// Served automatically by Netlify as a background function at
+// /.netlify/functions/bespoke-worker-background (returns 202 immediately).

@@ -2883,12 +2883,12 @@ function bespokePill(l) {
   const b = bespokeState[String(l.id)];
   const st = b && b.status;
   if (st === 'generating' || st === 'started') {
-    return `<span class="job-pill warn" title="Generating bespoke docs">⏳ Bespoke docs…</span>`;
+    return `<span class="job-pill warn" title="Generating customized application docs">⏳ Generating docs…</span>`;
   }
   if (st === 'failed') {
     const why = b.error || '';
     const offline = /local server/i.test(why);
-    const label = offline ? '⚠ Needs local server' : '⚠ Bespoke failed — retry';
+    const label = offline ? '⚠ Needs local server' : '⚠ Docs failed — retry';
     return `<button type="button" class="job-pill bad" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="${esc(why.slice(0, 220))}">${label}</button>`;
   }
   if (st === 'pending_approval') {
@@ -2900,23 +2900,23 @@ function bespokePill(l) {
     const href = bespokeFileUrl(l.id, b, 'resume') || bespokeFileUrl(l.id, b, 'cover_letter');
     const badge = bespokeVerdictBadge(b);
     if (href) {
-      return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter">⬇ Bespoke Docs</a>${badge}`;
+      return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your customized application docs (resume + cover letter)">⬇ Customized Docs</a>${badge}`;
     }
-    return `<span class="job-pill ok" title="Generated locally — open via local server or sync to Drive to download">✓ Bespoke Ready (Local)</span>${badge}`;
+    return `<span class="job-pill ok" title="Generated locally — open via local server or sync to Drive to download">✓ Customized Docs Ready (Local)</span>${badge}`;
   }
-  return `<button type="button" class="job-pill" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume + cover letter for this ad">✨ Bespoke Docs</button>`;
+  return `<button type="button" class="job-pill" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)})" title="Generate customized application docs (resume + cover letter) for this ad">✨ Generate Customized Application Docs</button>`;
 }
 
 function bespokeStepHtml(l) {
   const b = bespokeState[String(l.id)];
   if (!b) {
-    return `<div class="step"><b>✨</b>Bespoke resume + cover letter <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume and cover letter for this ad">✨ Bespoke Docs</button></div>`;
+    return `<div class="step"><b>✨</b>Customized application docs <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume and cover letter for this ad">✨ Generate Customized Application Docs</button></div>`;
   }
   if (b.status === 'generating' || b.status === 'started') {
-    return `<div class="step"><b>⏳</b>Writing bespoke docs… <span class="sm mut">this takes ~30-60s</span></div>`;
+    return `<div class="step"><b>⏳</b>Generating customized application docs… <span class="sm mut">this takes ~30-60s</span></div>`;
   }
   if (b.status === 'failed') {
-    return `<div class="step"><b>!</b><span class="sm" style="color:var(--warn)">Bespoke docs failed: ${esc((b.error || 'unknown error').slice(0, 160))}</span> <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)">Retry</button></div>`;
+    return `<div class="step"><b>!</b><span class="sm" style="color:var(--warn)">Customized application docs failed: ${esc((b.error || 'unknown error').slice(0, 160))}</span> <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)">Retry</button></div>`;
   }
   if (b.status === 'pending_approval') {
     const blockers = (b.recruiter_blockers || []);
@@ -2935,9 +2935,9 @@ function bespokeStepHtml(l) {
     const view = (fid, label) => fid
       ? `<a class="btn sm" href="https://drive.google.com/file/d/${encodeURIComponent(fid)}/view" target="_blank" rel="noopener">👁 ${label}</a>`
       : '';
-    return `<div class="step d"><b>✓</b>Bespoke docs ready ${b.recruiter_score != null ? `<span class="sm mut">recruiter ${b.recruiter_score}/100</span>` : ''} ${dl(resUrl, 'Resume PDF')}${dl(covUrl, 'Cover PDF')}${view(ids.resume, 'Preview')} <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)" title="Regenerate">↻</button></div>`;
+    return `<div class="step d"><b>✓</b>Customized application docs ready ${b.recruiter_score != null ? `<span class="sm mut">recruiter ${b.recruiter_score}/100</span>` : ''} ${dl(resUrl, 'Resume PDF')}${dl(covUrl, 'Cover PDF')}${view(ids.resume, 'Preview')} <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)" title="Regenerate">↻</button></div>`;
   }
-  return `<div class="step"><b>✨</b><button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})">✨ Bespoke Docs</button></div>`;
+  return `<div class="step"><b>✨</b><button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})">✨ Generate Customized Application Docs</button></div>`;
 }
 
 // ---- Completion notifications ------------------------------------------
@@ -2992,9 +2992,9 @@ function announceTransitions(prev, next) {
     const who = [row.company, row.role].filter(Boolean).join(' — ') || ('listing ' + lid);
     if (st === 'ready') {
       const hasDrive = !!(row.drive_file_ids && (row.drive_file_ids.resume || row.drive_file_ids.cover_letter));
-      bespokeNotify('Bespoke docs ready', who + (hasDrive ? ' · saved to Drive' : ' · saved locally'), 'ok');
+      bespokeNotify('Customized application docs ready', who + (hasDrive ? ' · saved to Drive' : ' · saved online'), 'ok');
     } else if (st === 'failed') {
-      bespokeNotify('Bespoke docs failed', who + ' · ' + String(row.error || 'unknown error').slice(0, 120), 'bad');
+      bespokeNotify('Customized application docs failed', who + ' · ' + String(row.error || 'unknown error').slice(0, 120), 'bad');
     }
   }
 }
@@ -3034,9 +3034,9 @@ async function makeBespoke(id, force) {
   if (!srv.connected || (srv.mode !== 'local' && srv.mode !== 'netlify')) {
     bespokeState[String(id)] = {
       status: 'failed',
-      error: 'Bespoke Docs generation needs the local server (python3 app/server.py). Existing bespoke PDFs uploaded to Drive remain downloadable online.',
+      error: 'Customized application docs generation needs the local server (python3 app/server.py) or Netlify backend.',
     };
-    bespokeToast('Bespoke Docs requires local server (python3 app/server.py)', 'bad');
+    bespokeToast('Customized application docs require local server or Netlify backend', 'bad');
     if (typeof render === 'function') render();
     return;
   }
