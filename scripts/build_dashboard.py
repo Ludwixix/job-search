@@ -456,11 +456,15 @@ def _load_profile_text() -> str:
 
 def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -> dict:
     closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
-    first_seen_str = str(l.get("posted") or l["first_seen"])[:10]
+    first_seen_str = str(l.get("posted") or l.get("first_seen") or "")[:10]
     try:
         ref_posted = date.fromisoformat(first_seen_str)
     except ValueError:
-        ref_posted = date.fromisoformat(l["first_seen"])
+        # Tolerant fallback: first_seen may be a full ISO timestamp.
+        try:
+            ref_posted = date.fromisoformat(str(l.get("first_seen") or "")[:10])
+        except ValueError:
+            ref_posted = today_date
     freshness_days = max(0, (today_date - ref_posted).days)
     l["freshness_days"] = freshness_days
     if freshness_days <= 3:
@@ -472,7 +476,7 @@ def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -
     else:
         l["freshness_tier"] = "stale_ghost"
 
-    l["is_new"] = (today_date - date.fromisoformat(l["first_seen"])).days <= 1
+    l["is_new"] = (today_date - date.fromisoformat(str(l["first_seen"])[:10])).days <= 1
     l["closes_in"] = (closes - today_date).days if closes else None
     l["cover_text"] = (
         (ROOT / l["cover_md"]).read_text(encoding="utf-8")
@@ -583,7 +587,7 @@ def main() -> None:
     listings = []
     for l in json.loads((DATA / "listings.json").read_text(encoding="utf-8")):
         closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
-        lv = date.fromisoformat(l["last_verified"])
+        lv = date.fromisoformat(str(l["last_verified"])[:10])
         if (closes and closes < t) or (t - lv).days > 14:
             continue  # expired / stale listing -> hidden
         listings.append(enrich_listing(l, t, profile_text=profile_text))

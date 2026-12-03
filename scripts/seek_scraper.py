@@ -225,12 +225,33 @@ def load_listings() -> list[dict]:
 
 def merge_listings(existing: list[dict], candidates: list[dict],
                    ads: dict[str, dict]) -> tuple[list[dict], int, int]:
-    """Merge candidates into existing listings. Returns (list, added, updated)."""
+    """Merge candidates into existing listings. Returns (list, added, updated).
+
+    Guardrail: ads whose stated casual hourly rate is below the Fair Work
+    floor are dropped at ingest (hard filter in user_preferences.json) -
+    they must never reach the dashboard or bespoke generation.
+    """
+    prefs = {}
+    prefs_path = ROOT / "memory" / "user_preferences.json"
+    if prefs_path.exists():
+        try:
+            prefs = json.loads(prefs_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            pass
+    floor = float(((prefs.get("deal_breakers") or {}).get("min_casual_hourly"))
+                  or 33.05)
+
     by_hint = {str(l.get("id_hint")): l for l in existing}
-    added = updated = 0
+    added = updated = dropped = 0
     for c in candidates:
         hint = c["id_hint"]
         ad = ads.get(c["seek_id"], {})
+        # Pay-floor guardrail (new listings only; existing rows are untouched).
+        if hint not in by_hint and c.get("pay"):
+            m = re.search(r"\$(\d+(?:\.\d+)?)", str(c["pay"]))
+            if m and float(m.group(1)) < floor:
+                dropped += 1
+                continue
         if hint in by_hint:
             row = by_hint[hint]
             if ad.get("ad_text") and not row.get("description"):
@@ -244,12 +265,18 @@ def merge_listings(existing: list[dict], candidates: list[dict],
             row = {k: v for k, v in c.items() if k not in ("seek_id",)}
             if ad.get("ad_text"):
                 row["description"] = ad["ad_text"]
+            # Full pipeline schema: build_dashboard.py requires id,
+            # last_verified and closes; without them the listing is dropped.
+            row["id"] = hint
             row.setdefault("status", "new")
             row["added"] = datetime.now().astimezone().isoformat(timespec="seconds")
+            row["last_verified"] = datetime.now().strftime("%Y-%m-%d")
+            row.setdefault("closes", None)
+            row.setdefault("score", 0)
             existing.append(row)
             by_hint[hint] = row
             added += 1
-    return existing, added, updated
+    return existing, added, updated, dropped
 
 
 # --- Main ---------------------------------------------------------------------
@@ -315,11 +342,11 @@ def main() -> int:
         return 0
 
     existing = load_listings()
-    merged, added, updated = merge_listings(existing, candidates, ads)
+    merged, added, updated, dropped = merge_listings(existing, candidates, ads)
     tmp = LISTINGS_FILE.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(LISTINGS_FILE)
-    print(f"merged: +{added} new, {updated} updated with ad text "
+    print(f"merged: +{added} new, {updated} updated, {dropped} dropped (below pay floor) "
           f"({len(merged)} total)")
     return 0
 
