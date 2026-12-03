@@ -20,12 +20,30 @@ const BANNED_RE = /\b(RSA|WWCC|Working with Children|MS-102|MD-102|SC-300|CompTI
 const SLOP_RE = /\b(leverage|synerg(?:y|ies|istic)|spearhead(?:ed|ing)?|dynamic self-starter|results-driven professional|proven track record of excellence|hit the ground running|passionate about|highly motivated|tailored for this role|ATS[- ]friendly|bespoke)\b/i;
 
 function readMasterProfile(): string {
-  for (const rel of ["profile/master_profile.md", "profile/fact_inventory.json"]) {
+  // Prefer the Sam-designated full master resume (single source of truth,
+  // includes CSM/ISO-27001 training + timeline rules). Fall back to the thin
+  // profile, then the fact inventory.
+  for (const rel of [
+    "resumes/Sam_Ludwig_Master_Resume_LLM_Source_2026-12.md",
+    "profile/master_profile.md",
+    "profile/fact_inventory.json",
+  ]) {
     const full = path.join(process.cwd(), rel);
     if (fs.existsSync(full)) return fs.readFileSync(full, "utf-8");
   }
   return "";
 }
+
+// Authoritative certifications (from profile/fact_inventory.json). Appended
+// to the recruiter prompt verbatim so the reviewer never flags these as
+// fabrications - they ARE verified.
+const AUTHORITATIVE_CERTS = [
+  "Microsoft Certified: Azure Fundamentals (AZ-900)",
+  "Microsoft Certified: Azure Administrator Associate (AZ-104)",
+  "ITIL 4 Foundation",
+  "Certified ScrumMaster (CSM)",
+  "ISO 27001 Compliance Training",
+];
 
 function cleanMarkdownInline(raw: string): string {
   return raw
@@ -273,7 +291,8 @@ export default async (req: Request, context: Context) => {
     const baseUserPrompt =
       `TODAY'S DATE: ${nowMelbourneIso().slice(0, 10)}\n` +
       `TARGET ROLE:\nCompany: ${listing.company}\nRole: ${listing.role}\nLocation: ${listing.location || "Melbourne VIC"}\nPay: ${listing.pay || ""}\nNotes: ${listing.notes || ""}\n\n` +
-      `SAM LUDWIG VERIFIED PROFILE:\n${profileText.slice(0, 12000)}`;
+      `SAM LUDWIG VERIFIED PROFILE (single source of truth):\n${profileText.slice(0, 30000)}\n\n` +
+      `AUTHORITATIVE CERTIFICATIONS HELD (verified, may be claimed): ${AUTHORITATIVE_CERTS.join(", ")}`;
 
     let resumeMd = "";
     let coverMd = "";
@@ -334,7 +353,8 @@ export default async (req: Request, context: Context) => {
         `TODAY'S DATE: ${nowMelbourneIso().slice(0, 10)}\n` +
         `TARGET JOB:\nCompany: ${listing.company}\nRole: ${listing.role}\nNotes: ${listing.notes || ""}\n\n` +
         `CANDIDATE RESUME:\n${resumeMd}\n\nCANDIDATE COVER LETTER:\n${coverMd}\n\n` +
-        `VERIFIED MASTER PROFILE:\n${profileText.slice(0, 12000)}`;
+        `VERIFIED MASTER PROFILE (ground truth):\n${profileText.slice(0, 12000)}\n\n` +
+        `AUTHORITATIVE CERTIFICATIONS HELD (these ARE genuine - NEVER flag them as fabrications): ${AUTHORITATIVE_CERTS.join(", ")}`;
 
       const revOut = await callOpenRouter(apiKey, REVIEWER_MODEL, RECRUITER_SYSTEM, reviewPrompt);
       const rp = revOut.parsed || {};
