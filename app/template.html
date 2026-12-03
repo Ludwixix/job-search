@@ -303,12 +303,21 @@ a.job-pill:hover{background:rgba(88,166,255,.16);text-decoration:underline}
 .top3-why{font-size:12px;color:var(--tx);background:rgba(255,255,255,.035);border-left:2px solid var(--ok);padding:6px 8px;border-radius:0 6px 6px 0;line-height:1.4}
 .top3-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
 @media(max-width:960px){.top3-grid{grid-template-columns:1fr}}
-.cat-bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.cat-bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}
+.refine-panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;box-shadow:0 4px 16px rgba(0,0,0,.16)}
+.refine-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.06)}
+.refine-controls select{min-height:32px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:12px}
+.refine-meta{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mut)}
+.q-card-tools{display:flex;gap:5px;align-items:center;flex-wrap:wrap;flex-shrink:0}
+.cat-sel{min-height:30px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:3px 7px;font-size:11.5px;max-width:190px;cursor:pointer}
+.cat-sel:hover{border-color:rgba(88,166,255,.55)}
+.card.q.compact{padding:10px 14px}
+.card.q.compact h3{margin:4px 0 2px;font-size:15px}
 details.cat-group{margin-bottom:14px}
-details.cat-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-weight:700;font-size:13.5px;margin-bottom:8px;user-select:none}
+details.cat-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(88,166,255,.08),rgba(255,255,255,.02));border:1px solid var(--line);font-weight:700;font-size:13.5px;margin-bottom:8px;user-select:none}
 details.cat-group>summary::-webkit-details-marker{display:none}
-details.cat-group>summary:hover{border-color:rgba(88,166,255,.45);background:rgba(88,166,255,.07)}
-@media(max-width:768px){a.job-pill{min-height:40px;padding:6px 10px}}
+details.cat-group>summary:hover{border-color:rgba(88,166,255,.5);background:rgba(88,166,255,.12)}
+@media(max-width:768px){a.job-pill{min-height:40px;padding:6px 10px}.refine-meta{margin-left:0;width:100%;justify-content:space-between}}
 .contact-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 .ilink{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px;border-radius:8px;background:rgba(91,157,255,.09);border:1px solid rgba(91,157,255,.28);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .ilink:hover{background:rgba(91,157,255,.16);border-color:var(--acc)}
@@ -805,6 +814,7 @@ const hit = a => !q() || (
 ).toLowerCase().includes(q());
 
 const CAT_ORDER = [
+  ['Shortlisted / Priority', '⭐'],
   ['Cloud, Azure & M365', '☁️'],
   ['Systems & Infrastructure', '🖥️'],
   ['IT Support & Service Desk', '🛠️'],
@@ -818,9 +828,14 @@ const CAT_ORDER = [
   ['Immediate Income (Other)', '💵']
 ];
 const CAT_ICONS = Object.fromEntries(CAT_ORDER);
-let qCat = 'all', qGroup = true;
+let qCat = 'all', qGroup = true, qCompact = false, qType = 'all', qMinFit = 0, qOnlyNew = false, qOnlyClosing = false, qShowHidden = false, qAllOpen = true;
+
+function isListingHidden(l) {
+  return Boolean(l && ov['L:' + l.id] && ov['L:' + l.id].hidden);
+}
 
 function inferCategory(l) {
+  if (l && ov['L:' + l.id] && ov['L:' + l.id].category) return ov['L:' + l.id].category;
   if (l && l.category) return l.category;
   const blob = `${l.company || ''} ${l.role || ''} ${l.notes || ''}`.toLowerCase();
   if (l.track === 'B') {
@@ -838,14 +853,78 @@ function inferCategory(l) {
   return 'Tech & IT (Other)';
 }
 
+function setListingCategory(id, cat) {
+  if (!id || !cat) return;
+  o('L:' + id).category = cat;
+  o('L:' + id).updated_at = new Date().toISOString();
+  save();
+  setVerifyIndicator('local', `Categorised → ${cat}`);
+  toast(`Moved to ${CAT_ICONS[cat] || '📂'} ${cat}`);
+  render();
+}
+
+function toggleShortlistListing(id) {
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l) return;
+  const cur = inferCategory(l);
+  if (cur === 'Shortlisted / Priority') {
+    delete o('L:' + id).category;
+    save();
+    setVerifyIndicator('local', 'Removed from Shortlist');
+    toast('Restored auto-category');
+  } else {
+    setListingCategory(id, 'Shortlisted / Priority');
+    return;
+  }
+  render();
+}
+
+function toggleHideListing(id, hide) {
+  if (!id) return;
+  if (hide) {
+    o('L:' + id).hidden = true;
+    o('L:' + id).updated_at = new Date().toISOString();
+    save();
+    setVerifyIndicator('local', 'Hidden from queue');
+    toast('Job hidden from Apply Queue', { label: 'Undo', fn: () => toggleHideListing(id, false) });
+  } else {
+    if (ov['L:' + id]) delete ov['L:' + id].hidden;
+    save();
+    setVerifyIndicator('local', 'Restored to queue');
+    toast('Job restored to Apply Queue');
+  }
+  render();
+}
+
+function resetQueueFilters() {
+  qf = 'all'; qCat = 'all'; qType = 'all'; qMinFit = 0; qOnlyNew = false; qOnlyClosing = false; qShowHidden = false;
+  sel = 0;
+  render();
+}
+
+function matchesWorkType(l, wt) {
+  if (wt === 'all') return true;
+  const t = `${l.type || ''} ${l.pay || ''}`.toLowerCase();
+  if (wt === 'ft') return /\b(ft|full[\s-]?time|ongoing|permanent)\b/.test(t);
+  if (wt === 'casual') return /\b(casual|pt|part[\s-]?time|0\.5)\b/.test(t);
+  if (wt === 'contract') return /\b(contract|temp|fixed[\s-]?term)\b/.test(t);
+  return true;
+}
+
+const qBaseFiltered = () => queue().filter(hit).filter(l => {
+  if (!qShowHidden && isListingHidden(l)) return false;
+  if (qf === 'direct' && !isDirectCh(l)) return false;
+  else if (qf === 'near' && !l.near) return false;
+  else if ((qf === 'A' || qf === 'B') && l.track !== qf) return false;
+  if (!matchesWorkType(l, qType)) return false;
+  if (qMinFit > 0 && (Number(l.fit) || 0) < qMinFit) return false;
+  if (qOnlyNew && !l.is_new) return false;
+  if (qOnlyClosing && !(l.closes_in != null && l.closes_in <= 7)) return false;
+  return true;
+});
+
 const qList = () => {
-  const arr = queue().filter(hit).filter(l => {
-    if (qf === 'direct' && !isDirectCh(l)) return false;
-    else if (qf === 'near' && !l.near) return false;
-    else if ((qf === 'A' || qf === 'B') && l.track !== qf) return false;
-    if (qCat !== 'all' && inferCategory(l) !== qCat) return false;
-    return true;
-  });
+  const arr = qBaseFiltered().filter(l => qCat === 'all' || inferCategory(l) === qCat);
   if (qSort === 'closes') {
     arr.sort((a, b) => ((a.closes_in == null ? 9999 : a.closes_in) - (b.closes_in == null ? 9999 : b.closes_in)) || (queueScore(b) - queueScore(a)));
   } else if (qSort === 'fit') {
@@ -2541,38 +2620,61 @@ function viewQueue() {
     ['A', `Track A (${allq.filter(l => l.track === 'A').length})`],
     ['B', `Track B (${allq.filter(l => l.track === 'B').length})`]
   ];
-  const baseFiltered = allq.filter(l => {
-    if (qf === 'direct') return isDirectCh(l);
-    if (qf === 'near') return !!l.near;
-    if (qf === 'A' || qf === 'B') return l.track === qf;
-    return true;
-  });
+  const allqVisible = allq.filter(l => qShowHidden || !isListingHidden(l));
+  const hiddenCount = allq.filter(isListingHidden).length;
+  const baseFiltered = qBaseFiltered();
   const catCounts = new Map();
   for (const l of baseFiltered) {
     const c = inferCategory(l);
     catCounts.set(c, (catCounts.get(c) || 0) + 1);
   }
+  const hasActiveFilters = qf !== 'all' || qCat !== 'all' || qType !== 'all' || qMinFit > 0 || qOnlyNew || qOnlyClosing || qShowHidden;
   const catPills = CAT_ORDER.filter(([c]) => catCounts.has(c)).map(([c, ico]) =>
     `<button type="button" class="btn sm ${qCat === c ? 'pri' : ''}" data-qcat="${esc(c)}" onclick="qCat=${jsArg(c)};sel=0;render()">${ico} ${esc(c)} (${catCounts.get(c)})</button>`
   ).join('');
-  const fbar = `<div class="q-toolbar">
-    <div class="q-filters">${pills.map(([k, lbl]) =>
-      `<button type="button" class="btn sm ${qf === k ? 'pri' : ''}" data-qf="${esc(k)}" onclick="qf=${jsArg(k)};qCat='all';sel=0;render()">${esc(lbl)}</button>`
-    ).join('')}</div>
-    <div class="q-sort-wrap">
-      <button type="button" class="btn sm ${qGroup ? 'pri' : ''}" id="q-group-btn" onclick="qGroup=!qGroup;render()" title="Toggle grouped category view">${qGroup ? '📂 Grouped' : '☰ Flat List'}</button>
-      <label class="sm mut" for="q-sort">Sort:</label>
-      <select id="q-sort" aria-label="Sort apply queue" onchange="qSort=this.value;sel=0;render()">
-        <option value="priority"${qSort === 'priority' ? ' selected' : ''}>Priority (Recommended)</option>
-        <option value="closes"${qSort === 'closes' ? ' selected' : ''}>Closing Soonest</option>
-        <option value="fit"${qSort === 'fit' ? ' selected' : ''}>Highest Fit</option>
-        <option value="near"${qSort === 'near' ? ' selected' : ''}>Closest First</option>
-      </select>
+  const fbar = `<div class="refine-panel" aria-label="Job refinement and categorisation controls">
+    <div class="q-toolbar" style="margin-bottom:0">
+      <div class="q-filters">${pills.map(([k, lbl]) =>
+        `<button type="button" class="btn sm ${qf === k ? 'pri' : ''}" data-qf="${esc(k)}" onclick="qf=${jsArg(k)};qCat='all';sel=0;render()">${esc(lbl)}</button>`
+      ).join('')}</div>
+      <div class="q-sort-wrap">
+        <button type="button" class="btn sm ${qGroup ? 'pri' : ''}" id="q-group-btn" onclick="qGroup=!qGroup;render()" title="Toggle grouped category view">${qGroup ? '📂 Grouped' : '☰ Flat'}</button>
+        <button type="button" class="btn sm ${qCompact ? 'pri' : ''}" id="q-compact-btn" onclick="qCompact=!qCompact;render()" title="Toggle compact or detailed cards">${qCompact ? '🧾 Compact' : '📋 Detailed'}</button>
+        ${qGroup && qCat === 'all' ? `<button type="button" class="btn sm" onclick="qAllOpen=!qAllOpen;render()" title="Expand or collapse all category sections">${qAllOpen ? '⊟ Collapse' : '⊞ Expand'}</button>` : ''}
+        <label class="sm mut" for="q-sort">Sort:</label>
+        <select id="q-sort" aria-label="Sort apply queue" onchange="qSort=this.value;sel=0;render()">
+          <option value="priority"${qSort === 'priority' ? ' selected' : ''}>Priority (Recommended)</option>
+          <option value="closes"${qSort === 'closes' ? ' selected' : ''}>Closing Soonest</option>
+          <option value="fit"${qSort === 'fit' ? ' selected' : ''}>Highest Fit</option>
+          <option value="near"${qSort === 'near' ? ' selected' : ''}>Closest First</option>
+        </select>
+      </div>
     </div>
-  </div>
-  <div class="cat-bar" aria-label="Job categories">
-    <button type="button" class="btn sm ${qCat === 'all' ? 'pri' : ''}" data-qcat="all" onclick="qCat='all';sel=0;render()">All Categories (${baseFiltered.length})</button>
-    ${catPills}
+    <div class="refine-controls">
+      <span class="sm mut" style="font-weight:600">Refine:</span>
+      <select aria-label="Filter by work type" onchange="qType=this.value;sel=0;render()">
+        <option value="all"${qType === 'all' ? ' selected' : ''}>All Work Types</option>
+        <option value="ft"${qType === 'ft' ? ' selected' : ''}>💼 Full-Time / Ongoing</option>
+        <option value="casual"${qType === 'casual' ? ' selected' : ''}>⏱ Casual / Part-Time</option>
+        <option value="contract"${qType === 'contract' ? ' selected' : ''}>📑 Contract</option>
+      </select>
+      <select aria-label="Filter by minimum fit" onchange="qMinFit=Number(this.value)||0;sel=0;render()">
+        <option value="0"${qMinFit === 0 ? ' selected' : ''}>Any Fit Score</option>
+        <option value="4"${qMinFit === 4 ? ' selected' : ''}>★★★★+ High Fit</option>
+        <option value="5"${qMinFit === 5 ? ' selected' : ''}>★★★★★ Top Fit Only</option>
+      </select>
+      <button type="button" class="btn sm ${qOnlyNew ? 'pri' : ''}" onclick="qOnlyNew=!qOnlyNew;sel=0;render()">✨ New</button>
+      <button type="button" class="btn sm ${qOnlyClosing ? 'pri' : ''}" onclick="qOnlyClosing=!qOnlyClosing;sel=0;render()">⏳ Closing ≤7d</button>
+      ${hiddenCount ? `<button type="button" class="btn sm ${qShowHidden ? 'pri' : ''}" onclick="qShowHidden=!qShowHidden;sel=0;render()">🙈 Hidden (${hiddenCount})</button>` : ''}
+      <div class="refine-meta">
+        <span>Showing <b>${qq.length}</b> of ${allqVisible.length} jobs</span>
+        ${hasActiveFilters ? `<button type="button" class="btn sm" onclick="resetQueueFilters()">✕ Reset</button>` : ''}
+      </div>
+    </div>
+    <div class="cat-bar" aria-label="Job categories">
+      <button type="button" class="btn sm ${qCat === 'all' ? 'pri' : ''}" data-qcat="all" onclick="qCat='all';sel=0;render()">All Categories (${baseFiltered.length})</button>
+      ${catPills}
+    </div>
   </div>`;
 
   const card = (l, i) => {
@@ -2583,12 +2685,52 @@ function viewQueue() {
     const totalSteps = hasStep3 ? 4 : 3;
     const doneSteps = (st.open ? 1 : 0) + (st.resume ? 1 : 0) + (hasStep3 && st.cover ? 1 : 0) + (st.outreach ? 1 : 0);
     const pct = Math.round((doneSteps / totalSteps) * 100);
+    const curCat = inferCategory(l);
+    const isShort = curCat === 'Shortlisted / Priority';
+    const isHid = isListingHidden(l);
+    const catSelectHtml = `<div class="q-card-tools" onclick="event.stopPropagation()">
+      <select class="cat-sel" aria-label="Categorise job" onchange="setListingCategory(${jsArg(l.id)}, this.value)">
+        ${CAT_ORDER.map(([c, ico]) => `<option value="${esc(c)}"${curCat === c ? ' selected' : ''}>${ico} ${esc(c)}</option>`).join('')}
+      </select>
+      <button type="button" class="btn sm ${isShort ? 'ok' : ''}" onclick="toggleShortlistListing(${jsArg(l.id)})" title="${isShort ? 'Remove from Shortlist' : 'Pin to Shortlisted / Priority'}">⭐</button>
+      <button type="button" class="btn sm" onclick="toggleHideListing(${jsArg(l.id)}, ${!isHid})" title="${isHid ? 'Restore to queue' : 'Hide from queue'}">${isHid ? '👁' : '🙈'}</button>
+    </div>`;
+    if (qCompact) {
+      return `<div class="card q compact ${esc(l.track)} ${tierCls} ${i === sel ? 'sel' : ''}" id="q${i}" data-listing-id="${esc(l.id)}" onclick="selectQueueCard(${i}, event)">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start">
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+              ${channelBadge(l)}
+              <span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span>
+              ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
+              ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
+            </div>
+            <h3>${esc(l.company)} – ${esc(l.role)}</h3>
+            <div class="job-meta-grid">
+              ${l.apply_url ? `<a class="job-pill" href="${esc(l.apply_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation();markStep(${jsArg(l.id)},'open')">🔗 Ad (${esc(urlHost(l.apply_url) || 'link')}) ↗</a>` : ''}
+              ${l.pay ? `<span class="job-pill ok">💰 ${esc(l.pay)}</span>` : ''}
+              ${l.location ? `<span class="job-pill">📍 ${esc(l.location)}</span>` : ''}
+              <span class="job-pill">⭐ ${'★'.repeat(l.fit || 0)}</span>
+              ${bespokePill(l)}
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+            ${catSelectHtml}
+            <div style="display:flex;gap:5px;flex-wrap:wrap" onclick="event.stopPropagation()">
+              <button type="button" class="btn pri sm" onclick="openJob(${jsArg(l.id)})">Open ↗</button>
+              <button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})">👁 PDF</button>
+              <button type="button" class="btn ok sm" onclick="submitted(${jsArg(l.id)})">✓ Applied</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
     return `<div class="card q ${esc(l.track)} ${tierCls} ${i === sel ? 'sel' : ''}" id="q${i}" data-listing-id="${esc(l.id)}" onclick="selectQueueCard(${i}, event)">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start">
         <div style="min-width:0;flex:1">
           ${channelBadge(l)}
           <span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span>
-          <span class="badge">${CAT_ICONS[inferCategory(l)] || '📂'} ${esc(inferCategory(l))}</span>
+          <span class="badge">${CAT_ICONS[curCat] || '📂'} ${esc(curCat)}</span>
           ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
           ${l.near ? '<span class="badge ok">📍 Close to home</span>' : ''}
           ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
@@ -2607,6 +2749,7 @@ function viewQueue() {
             ${bespokePill(l)}
           </div>
         </div>
+        ${catSelectHtml}
       </div>
       <div class="sm" style="margin-top:6px">${esc(l.notes)}</div>
       <div class="sm mut">Gap: ${esc(l.gaps)}</div>
@@ -2641,7 +2784,7 @@ function viewQueue() {
     const orderedCats = CAT_ORDER.map(([c]) => c).filter(c => groups.has(c));
     listHtml = orderedCats.map(c => {
       const items = groups.get(c);
-      return `<details class="cat-group" open data-cat-group="${esc(c)}">
+      return `<details class="cat-group" ${qAllOpen ? 'open' : ''} data-cat-group="${esc(c)}">
         <summary>
           <span>${CAT_ICONS[c] || '📂'} ${esc(c)} <span class="badge">${items.length}</span></span>
           <span class="sm mut">Click to collapse / expand</span>
@@ -2713,8 +2856,21 @@ async function loadBespokeState() {
     if (!r.ok) return;
     const d = await r.json();
     bespokeState = d.docs || {};
-    if (typeof render === 'function') render();
+    // Repaint only the active view: a full render() rebuilds #nav and would
+    // yank the user back to the default tab mid-session.
+    if (typeof repaintCurrentView === 'function') repaintCurrentView();
   } catch (e) { /* offline: leave as-is */ }
+}
+
+function repaintCurrentView() {
+  const active = document.querySelector('#nav button.active');
+  const label = active ? active.textContent.trim() : '';
+  if (/Apply queue/i.test(label) && typeof viewQueue === 'function') {
+    const main = document.querySelector('#main') || document.querySelector('main');
+    if (main) main.innerHTML = viewQueue();
+    return;
+  }
+  if (typeof render === 'function') render();
 }
 
 async function makeBespoke(id, force) {
@@ -3044,8 +3200,9 @@ window.addEventListener('storage', e => {
 function init() {
   if (!S) return;
   render();
-  probeServer();
-  loadBespokeState();
+  // probeServer() is async and sets srv.connected; bespoke state needs the
+  // server, so wait for the probe before loading it.
+  Promise.resolve(probeServer()).then(() => loadBespokeState());
 }
 init();
 </script>
