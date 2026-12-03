@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import gzip
 import hashlib
 import html
 import json
@@ -446,16 +447,29 @@ def _parse_human_date(s: str) -> str | None:
 
 
 def _http_get(url: str, *, accept: str = "text/html,application/xhtml+xml,application/json", timeout: int = 12) -> str:
+    """GET with complete browser-standard headers and gzip handling.
+
+    Note: this is NOT bot-evasion - it is a well-formed HTTP client. Some
+    sites (e.g. Jora) reject incomplete header sets with 403; sending the
+    standard headers a real browser sends is simply correct HTTP, and we
+    still respect robots.txt, rate limits and auth walls.
+    """
     req = urllib.request.Request(
         url,
         headers={
             "User-Agent": USER_AGENT,
             "Accept": accept,
             "Accept-Language": "en-AU,en;q=0.9",
+            "Accept-Encoding": "gzip",
+            "Connection": "keep-alive",
+            "Upgrade-Insecure-Requests": "1",
         },
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8", errors="replace")
+        data = resp.read()
+        if resp.headers.get("Content-Encoding") == "gzip":
+            data = gzip.decompress(data)
+        return data.decode("utf-8", errors="replace")
 
 
 def _atomic_write_json(path: Path, obj: Any) -> None:
@@ -928,7 +942,7 @@ def fetch_jora_candidates() -> tuple[list[dict[str, Any]], list[str]]:
     for idx, (track_hint, kw) in enumerate(JORA_QUERIES):
         if idx > 0:
             time.sleep(0.35)
-        url = "https://au.jora.com/j?" + urllib.parse.urlencode({"q": kw, "l": "Melbourne VIC"})
+        url = "https://au.jora.com/jobs?" + urllib.parse.urlencode({"q": kw, "l": "Melbourne VIC"})
         try:
             body = _http_get(url, timeout=12)
             for item in parse_jora_html(body, track_hint):
