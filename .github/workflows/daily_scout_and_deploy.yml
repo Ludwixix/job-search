@@ -48,6 +48,19 @@ jobs:
           python3 scripts/job_scout.py || true
           python3 scripts/refresh.py --no-gmail --no-drive --no-build
 
+      - name: Recruiter-reviewer pass on pending bespoke docs
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          # Review every bespoke doc awaiting approval. Non-fatal: a missing
+          # key or a rate-limited provider must not break the daily deploy.
+          if [ -n "${OPENROUTER_API_KEY:-}" ]; then
+            python3 scripts/recruiter_agent.py --all-pending || true
+          else
+            echo "OPENROUTER_API_KEY not set; skipping recruiter review pass."
+          fi
+
       - name: Rebuild Command Center & encrypt bundle
         env:
           JCC_PASSPHRASE: ${{ secrets.JCC_PASSPHRASE }}

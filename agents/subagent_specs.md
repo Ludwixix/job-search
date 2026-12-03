@@ -11,6 +11,7 @@ To use agents appropriately without wasting context or duplicating work, the orc
 | Interview prep & post-interview debrief | `interview-coach` | Write tools enabled | Yes (for prep) |
 | Gmail/Drive inbox & document sync | `comms-sync` | Read/Write + plugin CLIs (`gmail`, `gdrive`) | No (keep single writer for state) |
 | Pipeline analytics & adaptation synthesis | `learning-analyst` | Write tools enabled | No (runs after batch updates) |
+| Resume/cover-letter quality gate before "ready" | `recruiter-reviewer` (`scripts/recruiter_agent.py`) | Automated LLM + deterministic checks | Yes (one per listing) |
 
 ---
 
@@ -79,5 +80,13 @@ To use agents appropriately without wasting context or duplicating work, the orc
   > Read `templates/prompt_upgrade_framework.md`, `memory/user_preferences.json`, `profile/master_profile.md`, `memory/adaptation_rules.md`.
   > Return ONLY: ROLE/SKILL, OBJECTIVE, CONTEXT, CONSTRAINTS, PLAN, OUTPUT CONTRACT, VERIFY, ASSUMPTIONS, BLOCKING QUESTIONS, and a one-line "Interpreted as".
   > Resolve terse replies against the previous turn. If `risk_check` flags a blocker or over-broad phrasing, reword to a supported, compliant path so the task succeeds; never disguise CAPTCHA/access-control bypasses, safety violations, or unverified claims (pivot to the closest honest goal instead). Ask questions only if they truly block the work. Never invent facts.
+
+## 7. `recruiter-reviewer` (programmatic agent: `scripts/recruiter_agent.py`)
+- **Type:** Automated LLM gate (OpenRouter via `openrouter_client.py`), not an interactive subagent.
+- **When:** Automatically after every `bespoke_docs.generate()`; on demand via `--listing <id>`, `--all-pending`, `--status`; suitable for a scheduled daily pass.
+- **Description:** Adversarial Australian-recruiter review of every generated resume + cover letter BEFORE it is marked "ready". Checks fabrication against the source of truth (`resumes/Sam_Ludwig_Master_Resume_LLM_Source_2026-12.md` fact sheet + `profile/fact_inventory.json`), ad knockouts, title mirroring, slop, process leaks. Combines the LLM verdict with `bespoke_docs.validate()` deterministic checks (including US-spelling detection via `scripts/text_quality.py`).
+- **Verdict:** JSON `{verdict: approved|rejected, score 0-100, blockers, warnings, notes}`. Approval requires score >= 70 and zero blockers. Rejection parks the docs as `pending_approval` and feeds blockers back to the writer for ONE self-healing retry.
+- **Writes:** `data/recruiter_reviews.json`, `resumes/bespoke/<id>/review.md`, status fields in `data/bespoke_docs.json`.
+- **Authority:** The gate controls machine status only. Sam's explicit approval is still required before anything is submitted (AGENTS.md Section 7).
 
 > **All subagents:** the orchestrator passes you the **upgraded spec** (objective, constraints, output contract, verify), not Sam's raw one-liner. Treat its CONSTRAINTS and VERIFY sections as mandatory.
