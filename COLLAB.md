@@ -45,6 +45,30 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-04 06:55 — Cline (environment setup; no pipeline changes)
+- Set up Cline on this machine without touching the pipeline: `~/.cline/rules/sam-global.md`
+  (global Step 0 + non-job-search override + node PATH + collaboration rules), 10 global
+  skills in `~/.cline/skills/` (`prompt-upgrader`, `commit-message`, `debug-playbook`,
+  `write-tests`, `code-reviewer`, `debugger`, `explorer`, `test-writer`,
+  `browser-automation`, `game-development`) and 5 job-search skills in `.cline/skills/`
+  (`job-search-orchestrator`, `job-refresh`, `job-pipeline-sync`,
+  `job-application-engine`, `interview-prep-and-debrief`).
+- Sources: `~/.gemini/config/rules/sam-global.md` + `~/.gemini/skills/*` (richer
+  `prompt-upgrader` body), `~/.codegpt/skills/*` (job skills + the two `.mjs`
+  QA/game runners), `.perplexicode/(skills|agents)`. Originals left untouched; the
+  Antigravity `gmail`/`gdrive`/`figma`/`mobbin`/`netlify` plugins were **not** copied
+  (their OAuth tokens belong to Antigravity, and credentials must not be duplicated).
+- Added `.cline/workflows/daily-refresh.md` (one-command refresh + verify) and
+  `docs/cline_setup.md` (location map, sources, maintenance, known gaps).
+- Verified: every `SKILL.md` `name:` matches its directory; no generated file edited
+  (`app/command_center.html`, `app/protected/index.html`, `data/*.jsonl` untouched);
+  no pipeline data written; no commits or pushes made by this session.
+- **Open item for Sam (not fixed):** `AGENTS.md` §3 says 6+ yrs and **AZ-104 not held**,
+  while `memory/user_preferences.json` says 8+ yrs and lists **AZ-104 as held** — and
+  `scripts/upgrade_prompt.py` injects the JSON values into every prompt. Needs
+  reconciling in `user_preferences.json` (approval required). Until then the safe,
+  non-fabricating reading is AZ-104 **not** held. Also `references/` is missing locally.
+
 ### 2026-12-03 17:30 — CodeGPT (Bespoke Docs is now async with notifications)
 - **Async + notify.** Generation already ran in a background thread; the UI
   now detects the `generating -> ready|failed` transition, fires a toast, and
