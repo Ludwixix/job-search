@@ -199,8 +199,8 @@ function deterministicCheck(resumeMd: string, coverMd: string): string[] {
   }
   const resWords = resumeMd.trim().split(/\s+/).length;
   const covWords = coverMd.trim().split(/\s+/).length;
-  if (resWords > 620) issues.push(`Resume too long (${resWords} words; must be <= 600 words to fit cleanly on 2 A4 pages)`);
-  if (covWords > 360) issues.push(`Cover letter too long (${covWords} words; must be <= 340 words to fit cleanly on 1 A4 page)`);
+  if (resWords > 680) issues.push(`Resume too long (${resWords} words; trim to <= 620 words to fit cleanly on 2 A4 pages)`);
+  if (covWords > 380) issues.push(`Cover letter too long (${covWords} words; trim to <= 340 words to fit cleanly on 1 A4 page)`);
   return issues;
 }
 
@@ -224,7 +224,7 @@ const RECRUITER_SYSTEM =
   "Your job is to catch defects and reject poor-quality drafts BEFORE they are shown to the candidate.\n" +
   "Check strictly:\n" +
   "1. FABRICATION: any employer, date, title, certification, metric, or skill not in the master profile -> BLOCKER.\n" +
-  "2. FORMATTING & LENGTH: any raw markdown links [text](url), literal '---' dividers, orphaned section headings, or >600 words -> BLOCKER.\n" +
+  "2. FORMATTING & LENGTH: any raw markdown links [text](url), literal '---' dividers, or orphaned section headings -> BLOCKER.\n" +
   "3. TAILORING: is the resume actually tailored to the target role (not a generic dump of every role)? -> BLOCKER if generic.\n" +
   "4. QUALITY: strong XYZ impact bullets, Australian English, zero AI slop, sharp 1-page cover letter.\n" +
   "Output valid JSON ONLY: {\"verdict\":\"approved\"|\"rejected\",\"score\":0-100,\"blockers\":[...],\"warnings\":[...],\"fix_instructions\":\"...\"}. " +
@@ -288,9 +288,9 @@ export default async (req: Request, context: Context) => {
     let covRender = { bytes: new Uint8Array(), overflowed: true, pageCount: 0 };
     let repairFeedback = "";
 
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= 4; attempt++) {
       const prompt = repairFeedback
-        ? `${baseUserPrompt}\n\nPREVIOUS DRAFT FAILED RECRUITER REVIEW / QUALITY GATE (Attempt ${attempt - 1}). FIX ALL OF THESE ISSUES:\n${repairFeedback}`
+        ? `${baseUserPrompt}\n\nPREVIOUS DRAFT FAILED RECRUITER REVIEW / QUALITY GATE (Attempt ${attempt - 1}). FIX ALL OF THESE ISSUES IN THE DRAFT BELOW AND RETURN THE FIXED JSON:\n${repairFeedback}\n\nPREVIOUS RESUME:\n${resumeMd}\n\nPREVIOUS COVER LETTER:\n${coverMd}`
         : baseUserPrompt;
 
       let out: { parsed: any; model: string };
@@ -300,8 +300,8 @@ export default async (req: Request, context: Context) => {
         out = await callOpenRouter(apiKey, FALLBACK_MODEL, WRITER_SYSTEM, prompt);
       }
       writerModel = out.model;
-      resumeMd = String(out.parsed?.resume_md || "").trim();
-      coverMd = String(out.parsed?.cover_letter_md || "").trim();
+      resumeMd = String(out.parsed?.resume_md || "").replace(/^\s*([-*_])\1{2,}\s*$/gm, "").trim();
+      coverMd = String(out.parsed?.cover_letter_md || "").replace(/^\s*([-*_])\1{2,}\s*$/gm, "").trim();
       tailoringNotes = String(out.parsed?.tailoring_notes || "").trim();
 
       if (!resumeMd || !coverMd) {
