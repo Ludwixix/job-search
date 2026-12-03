@@ -469,12 +469,17 @@ def _localize_docs(docs: dict) -> dict:
 
 
 def _company_name_present(company: str, text: str) -> bool:
-    """Return True if the target company name (or core name) appears in text."""
+    """Return True if the target company name (or a core part of it) appears in text."""
     raw = (company or "").strip()
     if not raw or raw.lower() in {"confidential", "unknown", "n/a", "tba"}:
         return True
-    if re.search(rf"\b{re.escape(raw)}\b", text, re.I):
+    # Exact name (word-boundary tolerant of leading/trailing punctuation such as parens).
+    if re.search(rf"(?<![\w]){re.escape(raw)}(?![\w])", text, re.I):
         return True
+    # Try each parenthetical / segment separately, e.g. "VSBA (Dept of Education VIC)".
+    segments = [s.strip(" \t,.-") for s in re.split(r"[()]|\s[-–—]\s", raw)]
+    segments += [raw]
+    # Also try the name with corporate suffixes stripped.
     stripped = re.sub(
         r"\b(?:pty\.?\s*ltd\.?|limited|ltd\.?|inc\.?|llc|australia|group|"
         r"services|solutions|technologies|technology|corp(?:oration)?)\b",
@@ -482,9 +487,17 @@ def _company_name_present(company: str, text: str) -> bool:
         raw,
         flags=re.I,
     )
-    core = re.sub(r"\s{2,}", " ", stripped).strip(" ,.-")
-    if len(core) >= 3 and re.search(rf"\b{re.escape(core)}\b", text, re.I):
-        return True
+    segments.append(re.sub(r"\s{2,}", " ", stripped).strip(" ,.-"))
+    for seg in segments:
+        if len(seg) >= 3 and re.search(rf"(?<![\w]){re.escape(seg)}(?![\w])", text, re.I):
+            return True
+    # Last resort: the most distinctive single token (longest alphanumeric word).
+    tokens = [t for t in re.findall(r"[A-Za-z][A-Za-z0-9]{2,}", raw)
+              if t.lower() not in {"dept", "department", "education", "vic", "the"}]
+    if tokens:
+        token = max(tokens, key=len)
+        if re.search(rf"\b{re.escape(token)}\b", text, re.I):
+            return True
     return False
 
 
@@ -503,8 +516,11 @@ def analyze_alignment(docs: dict, listing: dict | None = None) -> dict:
     if listing:
         company = (listing.get("company") or "").strip()
         report["company_in_cover"] = _company_name_present(company, cover)
-        jd = _listing_jd_text(listing)
-        if len(jd) >= 80:
+        # Only gate on JD alignment when a real job description exists. The metadata
+        # fallback (role/notes/gaps) is a couple of lines; scoring it against a full
+        # resume produces meaningless cosine scores and bogus "missing keywords".
+        jd = (listing.get("description") or listing.get("summary") or "").strip()
+        if len(jd) >= 400:
             try:
                 import semantic_matcher as sm
                 match = sm.strategic_gap_analysis(
@@ -705,10 +721,14 @@ def _validate_doc_common(
                 problems_out.append(
                     f"unsupported year in output: {year} (unverified future year)"
                 )
-    # Australian English check.
+    # Australian English check. Ambiguous words (license/program/practice)
+    # are NOT failures - they are context-dependent in both dialects
+    # ("general practice", "training program", "driver's licence" vs
+    # "licensed"). Flagging them caused false rejections; the recruiter
+    # reviewer catches genuinely wrong usage instead.
     try:
-        from text_quality import find_us_spellings
-        us = find_us_spellings(text)
+        from text_quality import find_us_spellings, AMBIGUOUS_US
+        us = [w for w in find_us_spellings(text) if w not in AMBIGUOUS_US]
         if us:
             problems_out.append(
                 "US spellings in output (must be Australian English): " + ", ".join(sorted(set(us)))
