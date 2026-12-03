@@ -134,6 +134,22 @@ def build_live_state(base_dir: Path, lock: threading.RLock | None = None) -> dic
             if not exclude_re.search(f"{r.get('company', '')} {r.get('role', '')}")
         ]
 
+        gas_cfg_path = data_dir / "gas_config.json"
+        gas_url = ""
+        sheet_url = ""
+        doc_url = ""
+        if gas_cfg_path.exists():
+            try:
+                cfg_obj = json.loads(gas_cfg_path.read_text(encoding="utf-8"))
+                if isinstance(cfg_obj, dict):
+                    gas_url = str(cfg_obj.get("gas_url") or "").strip()
+                    sheet_url = str(cfg_obj.get("sheet_url") or "").strip()
+                    doc_url = str(cfg_obj.get("doc_url") or "").strip()
+            except Exception:
+                gas_url = ""
+                sheet_url = ""
+                doc_url = ""
+
         return {
             "today": t.isoformat(),
             "generated": now_mel.strftime("%d %b %Y %H:%M"),
@@ -146,6 +162,9 @@ def build_live_state(base_dir: Path, lock: threading.RLock | None = None) -> dic
             "answer_bank": build_dashboard.ANSWER_BANK,
             "pdfs_meta": pdfs_meta,
             "workflow_cmds": build_dashboard.WORKFLOW_CMDS,
+            "gas_url": gas_url,
+            "sheet_url": sheet_url,
+            "doc_url": doc_url,
         }
 
 

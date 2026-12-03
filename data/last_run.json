@@ -1,40 +1,47 @@
 {
- "date": "2026-11-29",
+ "date": "2026-12-03",
  "active": 14,
  "archived_now": 0,
- "archive_total": 300,
+ "archive_total": 301,
  "gmail": {
   "new": [
-   "Whitehorse City Council – Modern Workplace Analyst",
-   "Verra Mobility",
-   "CGL – Retail Services",
-   "Indeed – Casual Retail Merchandiser",
-   "Indeed – Telecommunications HFC Network Technician",
-   "Australia Post Careers",
-   "Trojan Recruit",
-   "Omni Recruit"
+   "Ben Moffatt – (see email)"
+  ],
+  "updated": [],
+  "closed": [
+   "Emerging IT",
+   "Amazon Web Services (AWS) / Talent International"
   ],
   "rejected": [
-   "WGA",
-   "Reece Group",
-   "Bank Australia"
-  ],
-  "closed": [
-   "Emerging IT (lead kept)",
-   "Talent/AWS (lead kept)",
-   "Woods & Co",
-   "Crew Services Group",
-   "Ethos Building",
-   "Fortis Security",
-   "Oztech",
-   "CellTec",
-   "Ai Group"
-  ],
-  "updated": []
+   "Australia Post Careers"
+  ]
+ },
+ "gmail_status": {
+  "ok": true,
+  "skipped": true,
+  "reason": "--no-gmail"
  },
  "by_status": {
   "applied": 11,
   "screen": 2,
   "technical": 1
+ },
+ "drive": {
+  "ok": true,
+  "skipped": true,
+  "reason": "--no-drive",
+  "file_id": "1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7"
+ },
+ "backend": {
+  "ok": true,
+  "skipped": true,
+  "reason": "--no-drive",
+  "merged": {
+   "created": 0,
+   "updated": 0,
+   "archived": 0,
+   "restored": 0,
+   "skipped_stale": 0
+  }
  }
 }

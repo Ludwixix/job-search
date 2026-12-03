@@ -472,6 +472,22 @@ def main() -> None:
         if not HOSPITALITY_RE.search(f"{r.get('company', '')} {r.get('role', '')}")
     ]
 
+    gas_cfg = DATA / "gas_config.json"
+    gas_url = ""
+    sheet_url = ""
+    doc_url = ""
+    if gas_cfg.exists():
+        try:
+            cfg_obj = json.loads(gas_cfg.read_text(encoding="utf-8"))
+            if isinstance(cfg_obj, dict):
+                gas_url = str(cfg_obj.get("gas_url") or "").strip()
+                sheet_url = str(cfg_obj.get("sheet_url") or "").strip()
+                doc_url = str(cfg_obj.get("doc_url") or "").strip()
+        except Exception:
+            gas_url = ""
+            sheet_url = ""
+            doc_url = ""
+
     state = {
         "today": t.isoformat(),
         "generated": datetime.now(ZoneInfo("Australia/Melbourne")).strftime("%d %b %Y %H:%M"),
@@ -484,6 +500,9 @@ def main() -> None:
         "answer_bank": ANSWER_BANK,
         "pdfs_meta": pdfs_meta,
         "workflow_cmds": WORKFLOW_CMDS,
+        "gas_url": gas_url,
+        "sheet_url": sheet_url,
+        "doc_url": doc_url,
     }
 
     tmpl_path = ROOT / "app" / "template.html"

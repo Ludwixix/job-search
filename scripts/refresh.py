@@ -187,9 +187,42 @@ def run_refresh(
     last_run_path = data_dir / "last_run.json"
 
     t = today()
-    apps, archive = read(apps_path), read(arch_path)
     if apps_path.exists() and not dry_run:
         shutil.copy(apps_path, data_dir / "applications.backup.jsonl")
+
+    backend_mod = sys.modules.get("scripts.backend_sync") or sys.modules.get("backend_sync")
+    if backend_mod is None:
+        try:
+            if __package__:
+                from . import backend_sync as backend_mod  # type: ignore[no-redef]
+            else:
+                import backend_sync as backend_mod  # type: ignore[no-redef]
+        except ImportError:
+            backend_mod = None
+
+    has_gdrive = bool(shutil.which("gdrive"))
+    prev_sheet_url = ""
+    prev_doc_url = ""
+    pull_merged: dict[str, int] = {"created": 0, "updated": 0, "archived": 0, "restored": 0, "skipped_stale": 0}
+    pull_error = ""
+
+    if not no_drive and not dry_run and has_gdrive and backend_mod is not None:
+        cfg_before = backend_mod.load_gas_config(active_root)
+        prev_sheet_url = str(cfg_before.get("sheet_url") or "")
+        prev_doc_url = str(cfg_before.get("doc_url") or "")
+        if cfg_before.get("sheet_id") or cfg_before.get("gas_url"):
+            pull_res = backend_mod.sync_backend(
+                active_root,
+                pull_remote=True,
+                push_drive=False,
+                push_html=False,
+                dry_run=False,
+            )
+            pull_merged = dict(pull_res.get("merged") or pull_merged)
+            if not pull_res.get("ok"):
+                pull_error = str(pull_res.get("error") or "")
+
+    apps, archive = read(apps_path), read(arch_path)
 
     # junk from the v1 gmail sync (HTML snippets) is dropped; v2 re-derives clean rows
     apps = [
@@ -244,13 +277,21 @@ def run_refresh(
         "reason": "dry-run" if dry_run else ("--no-drive" if no_drive else "pending"),
         "file_id": DRIVE_FILE_ID,
     }
+    backend_status: dict[str, Any] = {
+        "ok": True,
+        "skipped": True,
+        "reason": "dry-run" if dry_run else ("--no-drive" if no_drive else "pending"),
+        "merged": pull_merged,
+    }
 
     if dry_run:
         summary["drive"] = drive_status
+        summary["backend"] = backend_status
         return summary
 
     write(apps_path, keep)
     write(arch_path, archive)
+    atomic_write_text(last_run_path, json.dumps(summary, indent=1, ensure_ascii=False))
 
     if rebuild and build_script.exists():
         subprocess.run([sys.executable, str(build_script)], cwd=str(active_root), check=True)
@@ -263,6 +304,59 @@ def run_refresh(
                 "skipped": True,
                 "reason": "gdrive CLI not found",
                 "file_id": DRIVE_FILE_ID,
+            }
+            backend_status = {
+                "ok": False,
+                "skipped": True,
+                "reason": "gdrive CLI not found",
+                "merged": pull_merged,
+            }
+        elif backend_mod is not None:
+            backend_res = backend_mod.sync_backend(
+                active_root,
+                pull_remote=False,
+                push_drive=True,
+                push_html=True,
+                dry_run=False,
+            )
+            newly_linked = (
+                (not prev_sheet_url and bool(backend_res.get("sheet_url")))
+                or (not prev_doc_url and bool(backend_res.get("doc_url")))
+            )
+            drive_html_id = str(backend_res.get("drive_html_id") or DRIVE_FILE_ID)
+            second_push_err = ""
+            if backend_res.get("ok") and newly_linked and rebuild and build_script.exists():
+                subprocess.run([sys.executable, str(build_script)], cwd=str(active_root), check=True)
+                if cc_file.exists():
+                    try:
+                        subprocess.run(
+                            ["gdrive", "mutate", "update", drive_html_id, str(cc_file), "--mime-type", "text/html"],
+                            check=True,
+                            capture_output=True,
+                            text=True,
+                            timeout=120,
+                        )
+                    except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
+                        second_push_err = str(exc)
+
+            ok_final = bool(backend_res.get("ok")) and not second_push_err
+            err_final = second_push_err or str(backend_res.get("error") or "")
+            drive_status = {
+                "ok": ok_final,
+                "skipped": False,
+                "reason": err_final,
+                "file_id": drive_html_id,
+            }
+            backend_status = {
+                "ok": ok_final,
+                "skipped": False,
+                "sheet_id": str(backend_res.get("sheet_id") or ""),
+                "sheet_url": str(backend_res.get("sheet_url") or ""),
+                "doc_id": str(backend_res.get("doc_id") or ""),
+                "doc_url": str(backend_res.get("doc_url") or ""),
+                "permissions_ok": bool(backend_res.get("permissions_ok")),
+                "merged": pull_merged,
+                "error": err_final or pull_error,
             }
         else:
             try:
@@ -288,6 +382,7 @@ def run_refresh(
                 }
 
     summary["drive"] = drive_status
+    summary["backend"] = backend_status
     atomic_write_text(last_run_path, json.dumps(summary, indent=1, ensure_ascii=False))
     return summary
 

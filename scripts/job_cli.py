@@ -356,6 +356,29 @@ def _find_matching_record(
     return None
 
 
+def _find_manual_record(
+    records: list[dict[str, Any]],
+    *,
+    key: str,
+    server_id: str | None = None,
+    company: str = "",
+    role: str = "",
+) -> dict[str, Any] | None:
+    if server_id:
+        for r in records:
+            if r.get("id") == server_id:
+                return r
+    for r in records:
+        if r.get("id") == key:
+            return r
+    target_cr = (_norm_text(company), _norm_text(role))
+    if target_cr[0] and target_cr[1]:
+        for r in records:
+            if (_norm_text(r.get("company")), _norm_text(r.get("role"))) == target_cr:
+                return r
+    return None
+
+
 def _merge_notes_and_followup(
     rec: dict[str, Any],
     entry: dict[str, Any],
@@ -534,20 +557,102 @@ def sync_ui_overrides(
                 created += 1
                 continue
         else:
-            rec = next((r for r in apps if r.get("id") == key), None)
+            entry_status = entry.get("status")
+            entry_company = str(entry.get("company") or "").strip()
+            entry_role = str(entry.get("role") or "").strip()
+            entry_server_id = str(entry.get("server_id") or "").strip() or None
+            is_manual_key = isinstance(key, str) and key.startswith("M:")
+            has_manual_fields = bool(entry_company and entry_role) and (
+                is_manual_key
+                or bool(entry.get("applied_at"))
+                or (isinstance(entry_status, str) and entry_status in VALID_STATUSES and entry_status != "saved")
+            )
+
+            if is_manual_key or has_manual_fields:
+                rec = _find_manual_record(
+                    apps,
+                    key=str(key),
+                    server_id=entry_server_id,
+                    company=entry_company,
+                    role=entry_role,
+                )
+            else:
+                rec = next((r for r in apps if r.get("id") == key), None)
+
             if rec is None:
-                arch_rec = next((r for r in archive if r.get("id") == key), None)
+                if is_manual_key or has_manual_fields:
+                    arch_rec = _find_manual_record(
+                        archive,
+                        key=str(key),
+                        server_id=entry_server_id,
+                        company=entry_company,
+                        role=entry_role,
+                    )
+                else:
+                    arch_rec = next((r for r in archive if r.get("id") == key), None)
                 if arch_rec is not None:
                     if _merge_notes_and_followup(arch_rec, entry, ts, today_s):
                         arch_rec["updated_at"] = ts
                         arch_dirty = True
                         updated_rec_ids.add(id(arch_rec))
+                    continue
+
+                if not has_manual_fields:
+                    continue
+
+                status = entry_status if (isinstance(entry_status, str) and entry_status in VALID_STATUSES) else "applied"
+                created_at = str(entry.get("applied_at") or entry.get("created_at") or ts)
+                channel = _map_channel(entry.get("channel") if isinstance(entry.get("channel"), str) else None)
+                note_val = str(entry.get("note") or entry.get("notes") or "").strip()
+                new_rec = {
+                    "id": str(key),
+                    "company": entry_company,
+                    "role": entry_role,
+                    "status": status,
+                    "highest_stage": status if status in STAGE_ORDER else "applied",
+                    "channel": channel,
+                    "resume_variant": str(entry.get("resume_variant") or "tailored-pdf"),
+                    "fit_score": entry.get("fit_score"),
+                    "url": str(entry.get("url") or "").strip(),
+                    "notes": note_val,
+                    "created_at": created_at,
+                    "updated_at": ts,
+                    "age_days": _compute_age_days(created_at),
+                    "history": [{"status": status, "at": ts, "note": note_val or "Synced from Command Center UI"}],
+                }
+                followed_val = entry.get("followed_at") or entry.get("followed")
+                if followed_val:
+                    new_rec["followed_at"] = (
+                        entry["followed_at"]
+                        if isinstance(entry.get("followed_at"), str) and entry.get("followed_at")
+                        else today_s
+                    )
+
+                if bool(entry.get("archived")) or entry_status == "archive":
+                    new_rec["archived_on"] = today_s
+                    new_rec["archive_reason"] = str(
+                        entry.get("archive_reason")
+                        or ("rejected" if status == "rejected" else "archived in UI")
+                    )
+                    archive = [a for a in archive if a.get("id") != new_rec["id"]]
+                    archive.append(new_rec)
+                    arch_dirty = True
+                    archived_count += 1
+                else:
+                    apps.append(new_rec)
+                    apps_dirty = True
+
+                created += 1
                 continue
 
         # Existing active record: non-destructive update only when fields change
         changed = False
         entry_status = entry.get("status")
-        is_linked_queue_stub = isinstance(key, str) and key.startswith("L:") and rec.get("id") != key
+        is_linked_queue_stub = (
+            isinstance(key, str)
+            and (key.startswith("L:") or key.startswith("M:"))
+            and rec.get("id") != key
+        )
         rec_status = rec.get("status")
         is_backward_stage = (
             entry_status != "rejected"

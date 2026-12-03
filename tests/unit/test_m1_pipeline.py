@@ -193,11 +193,18 @@ class TestM1Pipeline(unittest.TestCase):
 
     def test_archive_filtering_and_followups(self) -> None:
         archive_lines = [l for l in (ROOT / "data" / "archive.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
-        self.assertEqual(len(archive_lines), 300)
-        self.assertEqual(self.state["archived"], 300)
+        archive_rows = [json.loads(l) for l in archive_lines]
+        # Archive count is data-driven (live refresh adds rows); never hardcode it.
+        self.assertGreaterEqual(len(archive_lines), 300)
+        self.assertEqual(self.state["archived"], len(archive_lines))
         sample_companies = [r.get("company", "") for r in self.state["archive_sample"]]
         self.assertFalse(any("Entrec" in c or "Hospitality" in c for c in sample_companies))
-        self.assertEqual(len(self.state["archive_sample"]), 299)
+        # Sample = newest 400 archive rows minus excluded hospitality roles.
+        expected_sample = [
+            r for r in archive_rows[-400:]
+            if not re.search(r"hospitality|entrec|\bbar\b|\bcafe\b|restaurant|kitchen|barista|wait(er|ress)", f"{r.get('company', '')} {r.get('role', '')}", re.I)
+        ]
+        self.assertEqual(len(self.state["archive_sample"]), len(expected_sample))
 
         for app in self.state["active"]:
             if app.get("age_days", 0) >= 7 or app.get("status") in ("screen", "technical", "final", "offer"):

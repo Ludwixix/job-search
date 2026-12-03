@@ -16,7 +16,9 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import base64
 import json
+import os
 import re
 import sys
 import zlib
@@ -46,6 +48,35 @@ HOURLY_RATE_RE = re.compile(
     re.I,
 )
 CASUAL_FLOOR = 33.05
+
+LOCALHOST_URL_RE = re.compile(
+    r"(?:https?://(?:localhost|127\.0\.0\.1)|\blocalhost:\d+|\b127\.0\.0\.1:\d+)",
+    re.I,
+)
+
+GMAIL_MUTATION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("gmail mutate", re.compile(r"\bgmail\s+mutate\b|['\"]gmail['\"]\s*,\s*['\"]mutate['\"]", re.I)),
+    ("sendEmail", re.compile(r"\bsendEmail\s*\(")),
+    ("createDraft", re.compile(r"\bcreateDraft\s*\(")),
+    ("moveToTrash", re.compile(r"\bmove(?:Thread|Message)?s?ToTrash\s*\(")),
+    ("deleteMessage", re.compile(r"\bdeleteMessage\s*\(")),
+    ("trashMessage", re.compile(r"\btrashMessage\s*\(")),
+    ("label mutation", re.compile(r"\b(?:add|remove|create|delete)Label\w*\s*\(")),
+    ("gmail archive", re.compile(r"\b(?:GmailApp|Gmail\.Users(?:\.\w+)*)\.move(?:Threads|Messages)?ToArchive\s*\(")),
+]
+
+_SECRET_CFG_KEYS = {
+    "passphrase",
+    "password",
+    "secret",
+    "token",
+    "oauth",
+    "refresh_token",
+    "access_token",
+    "private_key",
+    "api_key",
+    "jcc_passphrase",
+}
 
 
 def _decode_utf16_hex(hex_str: str) -> str:
@@ -352,6 +383,79 @@ def _scan_hospitality(text: str, source: str, violations: list[str]) -> None:
         violations.append(f"{source}: hospitality keyword matched ({m.group(0)!r})")
 
 
+def _scan_localhost_urls(text: str, source: str, violations: list[str]) -> None:
+    m = LOCALHOST_URL_RE.search(text)
+    if m:
+        violations.append(f"{source}: localhost URL matched ({m.group(0)!r})")
+
+
+def _strip_comments_for_static_scan(text: str, *, is_js: bool) -> str:
+    cleaned = re.sub(r"/\*.*?\*/", "", text, flags=re.S) if is_js else text
+    comment_prefix = "//" if is_js else "#"
+    lines = [
+        ln for ln in cleaned.splitlines()
+        if not ln.lstrip().startswith(comment_prefix)
+    ]
+    return "\n".join(lines)
+
+
+def _scan_gmail_readonly(script_path: Path, rel_label: str, violations: list[str]) -> None:
+    raw = script_path.read_text(encoding="utf-8")
+    code = _strip_comments_for_static_scan(raw, is_js=script_path.suffix == ".gs")
+    for label, pattern in GMAIL_MUTATION_PATTERNS:
+        m = pattern.search(code)
+        if m:
+            violations.append(f"{rel_label}: disallowed Gmail mutation {label!r} ({m.group(0)!r})")
+
+
+def _get_passphrase(root_path: Path) -> str:
+    pw = os.environ.get("JCC_PASSPHRASE", "").strip()
+    if pw:
+        return pw
+    pw_file = root_path / "data" / ".jcc_passphrase"
+    if pw_file.exists():
+        return pw_file.read_text(encoding="utf-8").strip()
+    return ""
+
+
+def _decrypt_protected_html(prot_path: Path, passphrase: str) -> str:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+    prot_html = prot_path.read_text(encoding="utf-8")
+    m = re.search(r'const D=\{s:"([^"]+)",i:"([^"]+)",c:"([^"]+)",n:(\d+)\};', prot_html)
+    if not m:
+        raise ValueError("Encrypted payload D not found")
+    salt = base64.b64decode(m.group(1))
+    iv = base64.b64decode(m.group(2))
+    ct = base64.b64decode(m.group(3))
+    iters = int(m.group(4))
+    key = PBKDF2HMAC(hashes.SHA256(), 32, salt, iters).derive(passphrase.encode("utf-8"))
+    return AESGCM(key).decrypt(iv, ct, None).decode("utf-8")
+
+
+def _validate_gas_config(cfg_path: Path, root_path: Path, violations: list[str]) -> None:
+    raw = cfg_path.read_text(encoding="utf-8")
+    try:
+        cfg = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        violations.append(f"data/gas_config.json: invalid JSON ({exc})")
+        return
+    if not isinstance(cfg, dict):
+        violations.append("data/gas_config.json: must be a JSON object")
+        return
+    for k in cfg:
+        kl = str(k).strip().lower()
+        if kl in _SECRET_CFG_KEYS or any(tok in kl for tok in ("secret", "passphrase", "password", "token")):
+            violations.append(f"data/gas_config.json: disallowed secret key {k!r}")
+    pw = _get_passphrase(root_path)
+    if len(pw) >= 6 and pw in raw:
+        violations.append("data/gas_config.json: passphrase leaked in config")
+    _scan_forbidden(raw, "data/gas_config.json", violations)
+    _scan_localhost_urls(raw, "data/gas_config.json", violations)
+
+
 def _scan_casual_pay(record: dict[str, Any], source: str, violations: list[str]) -> None:
     context_text = " ".join(
         str(record.get(k, "") or "") for k in ("type", "pay", "role", "notes")
@@ -423,6 +527,7 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
     if tmpl_path.exists():
         tmpl_text = tmpl_path.read_text(encoding="utf-8")
         _scan_forbidden(tmpl_text, "app/template.html", violations)
+        _scan_localhost_urls(tmpl_text, "app/template.html", violations)
     else:
         violations.append("app/template.html: missing file")
 
@@ -440,6 +545,7 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
 
         stripped_html = _strip_pdfs_base64(built_html)
         _scan_forbidden(stripped_html, "app/command_center.html", violations)
+        _scan_localhost_urls(stripped_html, "app/command_center.html", violations)
 
         sm = re.search(r"/\*__STATE_START__\*/(.*?)/\*__STATE_END__\*/", built_html, re.S)
         if not sm:
@@ -538,6 +644,34 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
             _scan_hospitality(extracted, f"resumes/ready_pdfs/{pdf_path.name}", violations)
     else:
         violations.append("resumes/ready_pdfs: missing directory")
+
+    # 6. Decrypted app/protected/index.html (when built on disk & passphrase available)
+    prot_path = root_path / "app" / "protected" / "index.html"
+    pw_str = _get_passphrase(root_path)
+    if html_text is None and prot_path.exists() and len(pw_str.encode("utf-8")) >= 6:
+        try:
+            decrypted = _decrypt_protected_html(prot_path, pw_str)
+            stripped_prot = _strip_pdfs_base64(decrypted)
+            _scan_forbidden(stripped_prot, "app/protected/index.html", violations)
+            _scan_localhost_urls(stripped_prot, "app/protected/index.html", violations)
+        except Exception as exc:
+            violations.append(f"app/protected/index.html: decryption check failed ({exc})")
+
+    # 7. Strictly read-only Gmail static check across pipeline & GAS scripts (conditional on file existence)
+    for rel_script in (
+        "scripts/gmail_scan.py",
+        "scripts/refresh.py",
+        "scripts/backend_sync.py",
+        "scripts/daily_refresh_gas.gs",
+    ):
+        sp = root_path / rel_script
+        if sp.exists():
+            _scan_gmail_readonly(sp, rel_script, violations)
+
+    # 8. data/gas_config.json schema & secret hygiene (conditional on existence)
+    gas_cfg_path = root_path / "data" / "gas_config.json"
+    if gas_cfg_path.exists():
+        _validate_gas_config(gas_cfg_path, root_path, violations)
 
     return violations
 

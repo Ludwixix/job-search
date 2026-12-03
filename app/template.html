@@ -85,19 +85,21 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
 .ab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px}
 .ab-sec{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
 .ab-sec h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
-#pdfmodal,#outreachmodal{position:fixed;inset:0;background:rgba(7,10,18,.82);z-index:25;display:none;align-items:center;justify-content:center;padding:16px}
-#pdfmodal.on,#outreachmodal.on{display:flex}
+#pdfmodal,#outreachmodal,#addappmodal{position:fixed;inset:0;background:rgba(7,10,18,.82);z-index:25;display:none;align-items:center;justify-content:center;padding:16px}
+#pdfmodal.on,#outreachmodal.on,#addappmodal.on{display:flex}
 #pdfbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(940px,100%);height:min(88vh,860px);display:flex;flex-direction:column;overflow:hidden}
 #pdfbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
 #pdfbar select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px;max-width:100%;min-width:0;flex:1 1 220px}
 #pdf-fallback{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #pdfframe{flex:1;width:100%;border:0;background:#fff}
 #om-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
-#om-bar,#om-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
-#om-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
-#om-form{padding:14px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
-#om-form input,#om-form textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-#om-form input{min-height:40px}
+#aa-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(560px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+#om-bar,#om-foot,#aa-bar,#aa-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+#om-foot,#aa-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
+#om-form,#aa-form{padding:14px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+#om-form input,#om-form textarea,#aa-form input,#aa-form select,#aa-form textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#om-form input,#aa-form input,#aa-form select{min-height:40px}
+#gas-url-inp{min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:min(240px,100%)}
 .om-label-row{display:flex;justify-content:space-between;align-items:center}
 @media(max-width:768px){
   header{padding:10px 12px;gap:8px}
@@ -109,8 +111,9 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   .steps{flex-direction:column;align-items:stretch}
   .step{justify-content:space-between}
   .kan:not(.list-view){grid-template-columns:repeat(4,240px)}
-  #pdfmodal,#outreachmodal{padding:8px}
+  #pdfmodal,#outreachmodal,#addappmodal{padding:8px}
   #pdfbox,#om-box{height:92vh;max-height:92vh}
+  #aa-box{max-height:92vh}
 }
 </style>
 </head>
@@ -184,10 +187,66 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   </div>
 </div>
 
+<div id="addappmodal" role="dialog" aria-modal="true" aria-labelledby="aa-title" aria-hidden="true" onclick="if(event.target===this)closeAddApp()">
+  <form id="aa-box" onsubmit="submitAddApp(event)">
+    <div id="aa-bar">
+      <div style="margin-right:auto;min-width:0">
+        <div class="sm mut" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Pipeline Tracker</div>
+        <b id="aa-title" style="font-size:15px">+ Add Application</b>
+      </div>
+      <button class="btn sm" id="aa-close" type="button" onclick="closeAddApp()" aria-label="Close add application dialog">✕ Close</button>
+    </div>
+    <div id="aa-form">
+      <label class="sm mut" for="aa-company">Company *</label>
+      <input id="aa-company" type="text" required placeholder="e.g. Acme Cloud Pty Ltd">
+      <label class="sm mut" for="aa-role">Role *</label>
+      <input id="aa-role" type="text" required placeholder="e.g. Systems Engineer">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px">
+        <div>
+          <label class="sm mut" for="aa-status">Status</label>
+          <select id="aa-status">
+            <option value="applied" selected>Applied</option>
+            <option value="screen">Screening</option>
+            <option value="technical">Interview</option>
+            <option value="final">Final Interview</option>
+            <option value="offer">Offer</option>
+          </select>
+        </div>
+        <div>
+          <label class="sm mut" for="aa-channel">Channel</label>
+          <select id="aa-channel">
+            <option value="direct" selected>direct</option>
+            <option value="warm">warm</option>
+            <option value="recruiter">recruiter</option>
+            <option value="seek_direct">seek_direct</option>
+            <option value="seek_search">seek_search</option>
+            <option value="linkedin">linkedin</option>
+            <option value="other">other</option>
+          </select>
+        </div>
+      </div>
+      <label class="sm mut" for="aa-url">URL</label>
+      <input id="aa-url" type="url" placeholder="https://...">
+      <label class="sm mut" for="aa-notes">Notes</label>
+      <textarea id="aa-notes" rows="3" placeholder="Contact name, next action, salary, etc."></textarea>
+    </div>
+    <div id="aa-foot">
+      <button class="btn sm" type="button" onclick="closeAddApp()">Cancel</button>
+      <button class="btn ok sm" id="aa-save" type="submit">✓ Save Application</button>
+    </div>
+  </form>
+</div>
+
 <script>
 const S = /*__STATE_START__*/null/*__STATE_END__*/;
 const PDFS = /*__PDFS__*/{};
 const KEY = 'jcc.v2';
+const GAS_KEY = 'jcc.gas_url';
+const isLocalHost = () => ['127.0.0.1', 'localhost'].includes(location.hostname);
+const getSavedGasUrl = () => {
+  try { return (localStorage.getItem(GAS_KEY) || '').trim(); } catch (e) { return ''; }
+};
+const getGasUrl = () => getSavedGasUrl() || ((S && S.gas_url) || '').trim();
 function sanitizeOv(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const clean = {};
@@ -221,7 +280,7 @@ const noteTimers = new Map();
 const appSyncChains = new Map();
 const appSyncSeq = new Map();
 let storageSyncTid = null;
-const srv = { connected: false, checked: false, built_at: null, busy: false, lastMsg: '' };
+const srv = { connected: false, mode: 'static', checked: false, built_at: null, sheet_url: '', doc_url: '', busy: false, lastMsg: '' };
 
 /* ---------- clipboard & contacts ---------- */
 async function copyText(text, okMsg = 'Copied to clipboard') {
@@ -326,7 +385,41 @@ const appliedFromQueue = () => {
     }));
 };
 
-const allActive = () => [...(S.active || []), ...appliedFromQueue()].filter(a => {
+const manualFromOv = () => {
+  const act = S.active || [];
+  const serverIds = new Set(act.map(a => a.id));
+  const serverPairs = new Set(act.map(a => normKey(a.company, a.role)));
+  const out = [];
+  for (const [k, entry] of Object.entries(ov)) {
+    if (!k.startsWith('M:') || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    if (entry.archived || entry.status === 'rejected' || entry.status === 'archive') continue;
+    if (entry.server_id) {
+      if (serverIds.has(entry.server_id)) continue;
+      const srvOv = ov[entry.server_id];
+      if (srvOv && (srvOv.archived || srvOv.status === 'rejected' || srvOv.status === 'archive')) continue;
+      if (srv.connected && !entry.dirty) continue;
+    }
+    if (entry.company && entry.role && serverPairs.has(normKey(entry.company, entry.role))) continue;
+    const noteTxt = entry.note !== undefined ? entry.note : (entry.notes || '');
+    out.push({
+      id: k,
+      company: entry.company || '',
+      role: entry.role || '',
+      status: (entry.server_id && ov[entry.server_id] && ov[entry.server_id].status) || entry.status || 'applied',
+      created_at: entry.applied_at || S.today,
+      notes: noteTxt,
+      url: entry.url || '',
+      contacts: extractContacts(noteTxt),
+      age_days: daysAgo(entry.applied_at || S.today),
+      channel: entry.channel || 'direct',
+      followup_text: null,
+      local: true
+    });
+  }
+  return out;
+};
+
+const allActive = () => [...(S.active || []), ...appliedFromQueue(), ...manualFromOv()].filter(a => {
   if (ov[a.id] && ov[a.id].archived) return false;
   const st = stat(a);
   return st !== 'rejected' && st !== 'archive';
@@ -355,11 +448,36 @@ const shouldProbeApi = () =>
   !isFramed();
 
 function resolveServerId(id) {
-  if (String(id).startsWith('L:') && ov[id] && ov[id].server_id) return ov[id].server_id;
+  if ((String(id).startsWith('L:') || String(id).startsWith('M:')) && ov[id] && ov[id].server_id) return ov[id].server_id;
   return id;
 }
 
 async function apiPost(path, body) {
+  if (srv.mode === 'gas') {
+    const gasUrl = getGasUrl();
+    if (!gasUrl) throw new Error('Google Apps Script URL not set');
+    const actionMap = {
+      '/api/applications/update': 'update',
+      '/api/applications': 'apply',
+      '/api/refresh': 'refresh',
+      '/api/sync-ui': 'sync_ui'
+    };
+    const payload = Object.assign({ action: actionMap[path] || 'update' }, body || {});
+    const r = await fetch(gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const text = await r.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) {}
+    if (!r.ok || !data || data.ok !== true) {
+      throw new Error((data && data.error) || ('Invalid GAS response (HTTP ' + r.status + ')'));
+    }
+    if (data.sheet_url) srv.sheet_url = data.sheet_url;
+    if (data.doc_url) srv.doc_url = data.doc_url;
+    return data;
+  }
   const r = await fetch(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -368,6 +486,8 @@ async function apiPost(path, body) {
   const ct = (r.headers.get('content-type') || '').toLowerCase();
   const data = ct.includes('application/json') ? await r.json() : {};
   if (!r.ok || data.ok === false) throw new Error(data.error || ('HTTP ' + r.status));
+  if (data.sheet_url) srv.sheet_url = data.sheet_url;
+  if (data.doc_url) srv.doc_url = data.doc_url;
   return data;
 }
 
@@ -378,11 +498,17 @@ function normalizeActiveRow(a) {
 }
 
 async function refreshFromServerData() {
-  const r = await fetch('/api/data', { cache: 'no-store' });
+  const gasUrl = getGasUrl();
+  const url = srv.mode === 'gas'
+    ? (gasUrl + (gasUrl.includes('?') ? '&' : '?') + 'action=data')
+    : '/api/data';
+  const r = await fetch(url, { cache: 'no-store' });
   const ct = (r.headers.get('content-type') || '').toLowerCase();
   if (!r.ok || !ct.includes('application/json')) return false;
   const d = await r.json();
   if (!d || !Array.isArray(d.active)) return false;
+  if (d.sheet_url) srv.sheet_url = d.sheet_url;
+  if (d.doc_url) srv.doc_url = d.doc_url;
   Object.assign(S, d);
   for (const a of S.active) {
     normalizeActiveRow(a);
@@ -393,10 +519,10 @@ async function refreshFromServerData() {
     }
     const actPair = normKey(a.company, a.role);
     for (const k of Object.keys(ov)) {
-      if (!k.startsWith('L:') || !ov[k] || typeof ov[k] !== 'object') continue;
-      const lid = k.slice(2);
+      if ((!k.startsWith('L:') && !k.startsWith('M:')) || !ov[k] || typeof ov[k] !== 'object') continue;
+      const lid = k.startsWith('L:') ? k.slice(2) : '';
       const matchesRow = ov[k].server_id === a.id
-        || (a.listing_id && a.listing_id === lid)
+        || (lid && a.listing_id && a.listing_id === lid)
         || (!ov[k].server_id && ov[k].company && ov[k].role && normKey(ov[k].company, ov[k].role) === actPair);
       if (!matchesRow) continue;
       if (!ov[k].server_id) ov[k].server_id = a.id;
@@ -413,10 +539,66 @@ async function refreshFromServerData() {
   return true;
 }
 
+async function probeGasBackend() {
+  const savedGasUrl = getSavedGasUrl();
+  if (isLocalHost() && !savedGasUrl) return false;
+  const gasUrl = getGasUrl();
+  if (!gasUrl) return false;
+  try {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 5000);
+    const r = await fetch(gasUrl + (gasUrl.includes('?') ? '&' : '?') + 'action=health', { cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(tid);
+    const text = await r.text();
+    let h = {};
+    try { h = JSON.parse(text); } catch (e) {}
+    if (!r.ok || !h || h.ok !== true || h.mode !== 'gas') return false;
+    srv.connected = true;
+    srv.mode = 'gas';
+    srv.checked = true;
+    srv.sheet_url = h.sheet_url || (S && S.sheet_url) || '';
+    srv.doc_url = h.doc_url || (S && S.doc_url) || '';
+    await refreshFromServerData();
+    render();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function saveGasUrl(val) {
+  const clean = String(val || '').trim();
+  try {
+    if (clean) localStorage.setItem(GAS_KEY, clean);
+    else localStorage.removeItem(GAS_KEY);
+  } catch (e) {}
+  srv.connected = false;
+  srv.mode = 'static';
+  srv.sheet_url = '';
+  srv.doc_url = '';
+  if (!clean) {
+    updateServerBadge();
+    render();
+    toast('Cloud Sync URL cleared');
+    return;
+  }
+  toast('Connecting to Google Sheet backend…');
+  const ok = await probeGasBackend();
+  if (!ok) {
+    updateServerBadge();
+    render();
+    toast('Could not reach Apps Script Web App URL');
+  } else {
+    toast('Connected to Google Sheet backend');
+  }
+}
+
 async function probeServer(force = false) {
   if (!force && !shouldProbeApi()) {
+    if (await probeGasBackend()) return true;
     srv.checked = true;
     srv.connected = false;
+    srv.mode = 'static';
     updateServerBadge();
     return false;
   }
@@ -427,21 +609,26 @@ async function probeServer(force = false) {
     clearTimeout(tid);
     const ct = (r.headers.get('content-type') || '').toLowerCase();
     if (!r.ok || !ct.includes('application/json')) {
-      srv.checked = true; srv.connected = false; updateServerBadge(); return false;
+      if (await probeGasBackend()) return true;
+      srv.checked = true; srv.connected = false; srv.mode = 'static'; updateServerBadge(); return false;
     }
     const h = await r.json();
     if (!h || h.ok !== true || h.mode !== 'local') {
-      srv.checked = true; srv.connected = false; updateServerBadge(); return false;
+      if (await probeGasBackend()) return true;
+      srv.checked = true; srv.connected = false; srv.mode = 'static'; updateServerBadge(); return false;
     }
     srv.connected = true;
+    srv.mode = 'local';
     srv.checked = true;
     srv.built_at = h.built_at || null;
     await refreshFromServerData();
     render();
     return true;
   } catch (e) {
+    if (await probeGasBackend()) return true;
     srv.checked = true;
     srv.connected = false;
+    srv.mode = 'static';
     updateServerBadge();
     return false;
   }
@@ -451,7 +638,7 @@ function markLinkedQueueArchived(id, targetId, actItem, statusVal, dirtyFlag) {
   const pair = actItem ? normKey(actItem.company, actItem.role) : '';
   const nowIso = new Date().toISOString();
   for (const k of Object.keys(ov)) {
-    if (!k.startsWith('L:')) continue;
+    if (!k.startsWith('L:') && !k.startsWith('M:')) continue;
     const entry = ov[k];
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     let matches = (k === id || k === targetId || (entry.server_id && (entry.server_id === id || entry.server_id === targetId)));
@@ -597,7 +784,10 @@ async function rebuildServer() {
 function updateServerBadge() {
   const b = $('#srv-badge');
   if (!b) return;
-  if (srv.connected) {
+  if (srv.connected && srv.mode === 'gas') {
+    b.className = 'badge ok';
+    b.textContent = '☁️ Google Sheet';
+  } else if (srv.connected) {
     b.className = 'badge ok';
     b.textContent = '🟢 Local Server';
   } else {
@@ -1109,7 +1299,7 @@ function clearNoteTimersFor(id, targetId, actItem) {
   const keys = new Set([id, targetId]);
   if (actItem && actItem.listing_id) keys.add('L:' + actItem.listing_id);
   for (const k of Object.keys(ov)) {
-    if (k.startsWith('L:') && resolveServerId(k) === targetId) keys.add(k);
+    if ((k.startsWith('L:') || k.startsWith('M:')) && resolveServerId(k) === targetId) keys.add(k);
   }
   for (const k of Array.from(noteTimers.keys())) {
     if (keys.has(k) || resolveServerId(k) === targetId) keys.add(k);
@@ -1186,10 +1376,10 @@ function setStatus(id, v) {
     if (actItem) actItem.status = v;
     const actPair = actItem ? normKey(actItem.company, actItem.role) : '';
     for (const k of Object.keys(ov)) {
-      if (k.startsWith('L:') && k !== id && ov[k] && typeof ov[k] === 'object') {
-        const lid = k.slice(2);
+      if ((k.startsWith('L:') || k.startsWith('M:')) && k !== id && ov[k] && typeof ov[k] === 'object') {
+        const lid = k.startsWith('L:') ? k.slice(2) : '';
         const matches = ov[k].server_id === targetId
-          || (actItem && actItem.listing_id && lid === actItem.listing_id)
+          || (lid && actItem && actItem.listing_id && lid === actItem.listing_id)
           || (!ov[k].server_id && actPair && ov[k].company && ov[k].role && normKey(ov[k].company, ov[k].role) === actPair);
         if (matches) {
           if (!ov[k].server_id) ov[k].server_id = targetId;
@@ -1227,7 +1417,9 @@ function markFollowed(id) {
 }
 
 function onNoteInput(id, v) {
-  Object.assign(o(id), { note: v, dirty: true, updated_at: new Date().toISOString() });
+  const upd = { note: v, dirty: true, updated_at: new Date().toISOString() };
+  if (String(id).startsWith('M:')) upd.notes = v;
+  Object.assign(o(id), upd);
   const a = (S.active || []).find(x => x.id === id);
   if (a) a.notes = v;
   save();
@@ -1247,13 +1439,100 @@ function flushNote(id, v) {
   noteTimers.delete(id);
   const targetId = resolveServerId(id);
   if ((ov[id] && ov[id].archived) || (ov[targetId] && ov[targetId].archived)) return;
-  Object.assign(o(id), { note: v, dirty: true, updated_at: new Date().toISOString() });
+  const upd = { note: v, dirty: true, updated_at: new Date().toISOString() };
+  if (String(id).startsWith('M:')) upd.notes = v;
+  Object.assign(o(id), upd);
   const a = (S.active || []).find(x => x.id === id || x.id === targetId);
   if (a) a.notes = v;
   save();
   const np = byId('np-' + id);
   if (np) np.textContent = v ? '📝 ' + v.slice(0, 140) : '';
   if (srv.connected) syncAppUpdate(id, { notes: v });
+}
+
+function openAddApp() {
+  lastFocus = document.activeElement;
+  if (byId('aa-company')) byId('aa-company').value = '';
+  if (byId('aa-role')) byId('aa-role').value = '';
+  if (byId('aa-status')) byId('aa-status').value = 'applied';
+  if (byId('aa-channel')) byId('aa-channel').value = 'direct';
+  if (byId('aa-url')) byId('aa-url').value = '';
+  if (byId('aa-notes')) byId('aa-notes').value = '';
+  const modal = $('#addappmodal');
+  if (!modal) return;
+  modal.classList.add('on');
+  modal.setAttribute('aria-hidden', 'false');
+  setTimeout(() => byId('aa-company')?.focus(), 0);
+}
+
+function closeAddApp() {
+  const modal = $('#addappmodal');
+  if (!modal) return;
+  modal.classList.remove('on');
+  modal.setAttribute('aria-hidden', 'true');
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+  lastFocus = null;
+}
+
+async function submitAddApp(ev) {
+  if (ev) ev.preventDefault();
+  const company = (byId('aa-company')?.value || '').trim();
+  const role = (byId('aa-role')?.value || '').trim();
+  const status = (byId('aa-status')?.value || 'applied').trim();
+  const channel = (byId('aa-channel')?.value || 'direct').trim();
+  const url = (byId('aa-url')?.value || '').trim();
+  const notes = (byId('aa-notes')?.value || '').trim();
+  if (!company || !role) {
+    toast('Company and Role are required');
+    return;
+  }
+  const saveStaticEntry = () => {
+    const mid = 'M:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    ov[mid] = {
+      applied_at: S.today,
+      company,
+      role,
+      status,
+      channel,
+      url,
+      note: notes,
+      notes,
+      dirty: true,
+      updated_at: new Date().toISOString()
+    };
+    save();
+    closeAddApp();
+    render();
+  };
+  if (srv.connected) {
+    try {
+      const resp = await apiPost('/api/applications', {
+        company,
+        role,
+        status,
+        channel,
+        url,
+        notes
+      });
+      if (resp && resp.application) {
+        const appRow = normalizeActiveRow(Object.assign({}, resp.application));
+        if (!(S.active || []).some(a => a.id === appRow.id)) {
+          S.active.push(appRow);
+        }
+        save();
+        closeAddApp();
+        render();
+        toast('Application added to pipeline');
+        return;
+      }
+    } catch (e) {
+      saveStaticEntry();
+      toast('Saved locally (server sync failed)');
+      return;
+    }
+  }
+  saveStaticEntry();
+  toast('Application added to pipeline');
 }
 
 function tgl(id) {
@@ -1460,7 +1739,8 @@ function viewPipeline() {
   }).join('');
   return `<div class="pipe-bar">
       <div class="sm mut">Only recent &amp; live applications (applied ≤30 d, interviews ≤45 d). Everything else auto-archives on refresh.</div>
-      <div style="display:flex;gap:6px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn ok sm" id="pipe-add-btn" onclick="openAddApp()">+ Add Application</button>
         <button type="button" class="btn sm ${pipeMode === 'list' ? 'pri' : ''}" id="pipe-list-btn" onclick="pipeMode='list';render()">☰ Stacked List</button>
         <button type="button" class="btn sm ${pipeMode === 'kanban' ? 'pri' : ''}" id="pipe-kan-btn" onclick="pipeMode='kanban';render()">▦ Kanban</button>
       </div>
@@ -1479,7 +1759,24 @@ function viewInsights() {
   }, S.workflow_cmds || {});
   const dirtyCount = Object.values(ov).filter(v => v && v.dirty).length;
 
-  const workflowCard = srv.connected
+  const gasVal = getGasUrl();
+  const sheetUrl = srv.sheet_url || (S && S.sheet_url) || '';
+  const docUrl = srv.doc_url || (S && S.doc_url) || '';
+  const cloudSyncHtml = `
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+      <div class="sm"><b>Cloud Backend (Google Sheet + Synced Google Doc)</b></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center">
+        <input id="gas-url-inp" type="url" value="${esc(gasVal)}" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1">
+        <button type="button" class="btn sm pri" onclick="saveGasUrl(byId('gas-url-inp').value)">Save &amp; Connect</button>
+        ${sheetUrl ? `<a class="btn sm" href="${esc(sheetUrl)}" target="_blank" rel="noopener">📊 Open Google Sheet</a>` : ''}
+        ${docUrl ? `<a class="btn sm" href="${esc(docUrl)}" target="_blank" rel="noopener">📄 Open Synced Google Doc</a>` : ''}
+        ${srv.mode === 'gas' ? `<button type="button" class="btn sm" id="gas-sync-btn" ${srv.busy ? 'disabled' : ''} onclick="syncUiToServer()">🔄 Sync Local Changes</button>` : ''}
+        ${srv.mode === 'gas' ? `<button type="button" class="btn sm" id="gas-refresh-btn" ${srv.busy ? 'disabled' : ''} onclick="refreshPipelineServer()">🔄 Sync Gmail &amp; Sheet</button>` : ''}
+      </div>
+      <div class="sm mut" style="margin-top:4px">Paste your deployed <code>scripts/daily_refresh_gas.gs</code> Web App URL once to auto-save Kanban moves &amp; notes to Google Sheets &amp; Doc from any device.</div>
+    </div>`;
+
+  const workflowCard = srv.connected && srv.mode === 'local'
     ? `<div class="card" id="workflow-panel">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
           <span class="badge ok">🟢 Local Server Connected</span>
@@ -1496,13 +1793,16 @@ function viewInsights() {
         <div class="sm" style="margin-top:10px"><b>Git Commit &amp; Push (<code>origin main</code>)</b> <span class="mut">(<code>data/.jcc_passphrase</code> stays gitignored)</span></div>
         <div class="cli-code" id="wf-cmd-git">${esc(wf.git_push)}</div>
         <button type="button" class="btn sm" onclick="copyText(${jsArg(wf.git_push)}, 'Git Commit & Push CLI copied')">📋 Copy Git Push CLI</button>
+        ${cloudSyncHtml}
       </div>`
     : `<div class="card" id="workflow-panel">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-          <span class="badge">📦 Static / Offline Mode</span>
-          <span class="sm mut">Persisting clicks in <code>localStorage</code> + embedded snapshot</span>
+          <span class="badge ${srv.mode === 'gas' ? 'ok' : ''}">${srv.mode === 'gas' ? '☁️ Connected to Google Sheet' : '📦 Static / Offline Mode'}</span>
+          ${srv.mode === 'gas' && dirtyCount ? `<span class="badge warn">${dirtyCount} unsynced local edit(s)</span>` : ''}
+          <span class="sm mut">${srv.mode === 'gas' ? (srv.lastMsg ? esc(srv.lastMsg) : 'Auto-syncing Kanban moves &amp; notes to Google Sheet &amp; Doc') : 'Persisting clicks in <code>localStorage</code> + embedded snapshot'}</span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        ${cloudSyncHtml}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;margin-bottom:10px">
           <button type="button" class="btn pri sm" onclick="exportData()">⬇ Export Progress JSON</button>
           <label class="btn sm">⬆ Import Progress JSON<input type="file" accept=".json,application/json" hidden onchange="importData(this.files[0])"></label>
         </div>
@@ -1578,17 +1878,19 @@ function render() {
 $('#search').addEventListener('input', () => { sel = 0; render(); });
 
 document.addEventListener('keydown', e => {
+  const addOpen = $('#addappmodal')?.classList.contains('on');
   const outOpen = $('#outreachmodal')?.classList.contains('on');
   const pdfOpen = $('#pdfmodal')?.classList.contains('on');
   const abDrawerOpen = abOpen || $('#ab-drawer')?.classList.contains('on');
   if (e.key === 'Escape') {
+    if (addOpen) { e.preventDefault(); closeAddApp(); return; }
     if (outOpen) { e.preventDefault(); closeOutreach(); return; }
     if (pdfOpen) { e.preventDefault(); closePdf(); return; }
     if (abDrawerOpen) { e.preventDefault(); toggleAb(false); return; }
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) e.target.blur();
     return;
   }
-  if (outOpen || pdfOpen || abDrawerOpen) return;
+  if (addOpen || outOpen || pdfOpen || abDrawerOpen) return;
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); $('#search').focus(); return; }
