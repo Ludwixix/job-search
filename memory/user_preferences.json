@@ -12,11 +12,12 @@
     "B": "Immediate income: warehouse, delivery/driving, labouring (White Card), retail, cleaning, facilities"
   },
   "verified_facts": {
-    "experience": "6+ years",
-    "date_style": "year-only (Capgemini/DoE VIC 2021 - Present; St John of God 2025 - Present; Australia Post 2026; Knosys 2020 - 2021)",
-    "certs_held": ["AZ-900", "ITIL 4 Foundation", "CSM", "ISO 27001 Compliance Training"],
+    "experience": "8+ years",
+    "date_style": "year-only (Empired/Capgemini DoE VIC 2021 - 2026; St John of God 2025 - 2026; Australia Post 2026; Knosys 2020 - 2021; Engage Squared 2018 - 2020; NBN HFC 2016 - 2017; PolaAir HVAC 2016 - 2018)",
+    "certs_held": ["AZ-900", "AZ-104", "ITIL 4 Foundation", "CSM", "ISO 27001 Compliance Training"],
     "licences_held": ["Full VIC Driver's Licence (Manual & Auto) + own vehicle", "White Card CPCCWHS101", "ACMA Open Cabler Registration"],
-    "not_held": ["AZ-104", "RSA", "WWCC"]
+    "not_held": ["RSA", "WWCC", "MS-102", "MD-102", "SC-300", "CompTIA", "Cisco CCNA"],
+    "links": {"linkedin": "linkedin.com/in/sam-ludwig", "github": "github.com/Ludwixix"}
   },
   "output_preferences": [
     "Concise answers; act rather than ask unless a choice is genuinely blocking",

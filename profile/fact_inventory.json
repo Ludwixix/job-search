@@ -1,11 +1,12 @@
 {
-  "_comment": "Single source of truth for generated documents. The generator validates every output against this file. Update here, never in the prompt.",
+  "_comment": "Single source of truth for generated documents. Mirrors the Google Doc master resume (profile/master_resume_source_2026-12.md), updated 2026-12-03. The generator validates every output against this file. Update here, never in the prompt.",
   "candidate": {
     "name": "Sam Ludwig",
     "location": "Melbourne, VIC",
     "phone": "0405 993 245",
     "email": "sam.ludwig@gmail.com",
-    "linkedin": "linkedin.com/in/sam-ludwig"
+    "linkedin": "linkedin.com/in/sam-ludwig",
+    "github": "github.com/Ludwixix"
   },
   "work_rights": {
     "citizenship": "Australian Citizen (Full Work Rights)",
@@ -16,21 +17,30 @@
   "experience": {
     "it_years": 8,
     "field_years": 2,
-    "earliest_verified_year": 2020,
+    "earliest_verified_year": 2016,
     "gap": {
       "from": "May 2026",
       "label_track_a": "Career Transition & Technical Consolidation",
       "label_track_b": "Availability & Transition Period"
-    }
+    },
+    "roles": [
+      {"company": "Australia Post (via Capgemini)", "title": "Technical Systems & Support Specialist (MyITHub)", "start": "Feb 2026", "end": "May 2026"},
+      {"company": "St John of God Health Care (Contract via Capgemini)", "title": "Endpoint Migration Engineer", "start": "Oct 2025", "end": "Jan 2026"},
+      {"company": "Empired / Capgemini Australia", "title": "Senior Managed Services Engineer / IT Administrator (Dept. of Education Victoria)", "start": "Dec 2021", "end": "May 2026"},
+      {"company": "Knosys", "title": "Application Support Engineer", "start": "Dec 2020", "end": "Dec 2021"},
+      {"company": "Engage Squared", "title": "SharePoint Developer", "start": "Mar 2018", "end": "Dec 2020"},
+      {"company": "National Broadband Network (NBN HFC Project)", "title": "Telecommunications Technician", "start": "Oct 2016", "end": "Nov 2017"},
+      {"company": "PolaAir / Commercial HVAC", "title": "Apprentice & Onsite HVAC Service Technician", "start": "2016", "end": "2018"}
+    ]
   },
   "certifications_held": [
     "Microsoft Certified: Azure Fundamentals (AZ-900)",
+    "Microsoft Certified: Azure Administrator Associate (AZ-104)",
     "ITIL 4 Foundation",
     "Certified ScrumMaster (CSM)",
     "ISO 27001 Compliance Training"
   ],
   "certifications_never_claim": [
-    "AZ-104",
     "RSA",
     "WWCC",
     "Working with Children",
@@ -39,6 +49,30 @@
     "SC-300",
     "CompTIA",
     "Cisco CCNA"
+  ],
+  "verified_metrics": [
+    "660,000+ active users",
+    "1,000+ SharePoint site collections",
+    "99.9% platform uptime",
+    "95% SLA resolution rate (Knosys)",
+    ">90% SLA compliance (40+ concurrent escalations)",
+    "87% reduction in cloud data compilation time (2+ hours to 15 minutes)",
+    "25% reduction in deployment cycles (Azure DevOps CI/CD)",
+    "20% reduction in manual patching effort",
+    "15% reduction in recurring incidents (RCA)",
+    "100+ clinical endpoints migrated with zero downtime",
+    "5+ bespoke enterprise intranets",
+    "20% uplift in M365 feature adoption",
+    "200+ high-risk SharePoint site collections audited",
+    "30+ operational runbooks authored",
+    "100+ hours/month saved via ServiceNow automation",
+    "20% walk-up queue deflection (self-help kiosk)"
+  ],
+  "projects": [
+    {"name": "YellowSnow", "repo": "github.com/Ludwixix/YellowSnow", "stack": "JavaScript, Tampermonkey API, ServiceNow REST API, Microsoft Graph API"},
+    {"name": "PySPO Diagnostic Tool", "repo": "github.com/Ludwixix/pyspo-tool", "stack": "Python 3, Tkinter, Exchange Online PowerShell, Microsoft Teams Module"},
+    {"name": "Automated Enterprise MFA Compliance Engine", "repo": "", "stack": "PowerShell 7, PnP PowerShell, Microsoft Graph API, Azure Automation Runbooks"},
+    {"name": "JobGobblin & Job Dashboard Ecosystem", "repo": "github.com/Ludwixix/JobGobblin", "stack": "Python, TypeScript, React, Google Cloud Run, Multi-LLM API Routing"}
   ],
   "education": [
     "Diploma of Information Technology / Web Development - Coder Academy, Melbourne"

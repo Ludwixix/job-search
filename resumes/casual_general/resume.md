@@ -7,7 +7,7 @@
 
 ---
 
-## Licences, Tickets & Readiness
+## Licences & Tickets
 
 - **Driver's Licence:** Full Victorian Driver's Licence (Manual & Automatic) + Own Reliable Vehicle
 - **Safety & Site Induction:** Victorian Construction Induction Card (**White Card — CPCCWHS101**)
@@ -16,13 +16,13 @@
 
 ---
 
-## Career Summary
+## Professional Summary
 
-Reliable, safety-focused, and physically capable operations and technical deployment specialist available for immediate casual start across **warehousing/storeperson, logistics, events, and IT hardware rollout** roles in inner-south Melbourne and the CBD. Brings a strong track record of high-volume asset and inventory tracking at **Australia Post**, structured hardware rollouts and SOE compliance at **St John of God Health Care**, and SLA-driven hub support. Holds a full manual/auto Victorian driver's licence with own vehicle, White Card, and ACMA Open Cabler registration—ready to step straight into fast-paced, hands-on environments with minimal supervision.
+Reliable, safety-focused, physically capable operations and technical deployment specialist available for immediate casual start across **warehousing/storeperson, logistics, events and IT hardware rollout** roles in inner-south Melbourne and the CBD. Brings a strong track record of high-volume asset and inventory tracking at **Australia Post**, structured hardware rollouts and SOE compliance at **St John of God Health Care**, NBN HFC cabling and commercial HVAC field work, and a 95% SLA resolution record at Knosys. Holds a full manual/auto Victorian driver's licence with own vehicle, White Card and ACMA Open Cabler registration — ready to step straight into fast-paced, hands-on environments with minimal supervision.
 
 ---
 
-## Core Operational & Technical Skills
+## Core Skills
 
 - **Warehouse, Logistics & Inventory:** Asset & stock tracking, inventory watermarks, staging & dispatch preparation, hardware auditing, cycle/status logging
 - **Safety & Site Operations:** WHS compliance, safe manual handling, White Card (CPCCWHS101) site readiness, SOP/SOE adherence, clean & hazard-free work areas
@@ -32,34 +32,64 @@ Reliable, safety-focused, and physically capable operations and technical deploy
 
 ---
 
-## Relevant Experience
+## Experience
 
 ### Australia Post (via Capgemini) — Technical Systems & Support Specialist (MyITHub)
-*2026*  
-*Melbourne, VIC*
+
+_2026_  
+_Melbourne, VIC_
+
 - Delivered hands-on systems and operational support across **corporate, retail, and logistics hubs** under strict turnaround SLAs.
-- Managed **end-to-end asset tracking, inventory watermarks, and governance compliance**, ensuring accurate stock visibility and accountability across sites.
+- Managed **end-to-end asset tracking, inventory watermarks, and governance compliance**, ensuring accurate stock visibility and accountability across multiple sites.
 - Streamlined incident tracking and operational reporting in enterprise terminal environments, reducing manual follow-up and keeping hub workflows moving.
 
-### St John of God Health Care (via Capgemini) — Windows 11 Deployment Engineer
-*2025 – Present*  
-*Melbourne, VIC*
-- Executed **high-volume, structured Windows 11 hardware rollout procedures** across live clinical environments while adhering to strict Standard Operating Environments (SOEs).
-- Maintained **meticulous hardware inventory tracking, deployment status logs, and compliance documentation** for every device staged and deployed.
-- Coordinated smoothly around active site staff to complete physical hardware swaps and setups safely and on schedule.
+### St John of God Health Care (Contract via Capgemini) — Endpoint Migration Engineer
 
-### Capgemini Australia — Senior Managed Services & Systems Engineer (Dept. of Education VIC)
-*2021 – Present*  
-*Melbourne, VIC*
-- Supported one of Australia's largest enterprise environments (660,000+ users, 99.9% availability), maintaining high reliability and strict SLA compliance (>90%) on urgent escalations.
+_2025 – 2026_  
+_Melbourne, VIC_
+
+- Migrated **100+ clinical endpoints to Windows 11 with zero downtime** across live clinical environments while adhering to strict Standard Operating Environments (SOEs).
+- Maintained **meticulous hardware inventory tracking, deployment status logs, and compliance documentation** for every device staged and deployed.
+- Coordinated smoothly around active site staff to complete physical hardware swaps and setups safely and on schedule, with zero disruption to clinical operations.
+
+### Empired / Capgemini Australia — Senior Managed Services Engineer / IT Administrator (Dept. of Education VIC)
+
+_2021 – 2026_  
+_Melbourne, VIC_
+
+- Supported one of Australia's largest enterprise environments (660,000+ users, 99.9% uptime), maintaining high reliability and strict SLA compliance (>90%) on urgent escalations.
 - Managed endpoint provisioning and device deployment workflows (Intune / Windows Autopilot), reducing workstation setup times by 35%.
 - Authored clear operational checklists, audit reports, and standard operating procedures to keep multi-site operations compliant and consistent.
 
-### Knosys — Systems & Application Support Specialist
-*2020 – 2021*  
-*Melbourne, VIC*
-- Provided reliable, responsive operational support for enterprise clients across Australia, maintaining a **99%+ customer satisfaction (CSAT)** rating.
+### Knosys — Application Support Engineer
+
+_2020 – 2021_  
+_Melbourne, VIC_
+
+- Provided reliable, responsive operational support for enterprise clients across Australia, maintaining a **95% SLA resolution rate**.
 - Documented step-by-step runbooks and troubleshooting guides to support consistent team execution.
+
+### National Broadband Network (NBN HFC Project) — Telecommunications Technician
+
+_2016 – 2017_  
+_Melbourne, VIC_
+
+- Installed, terminated and tested HFC network cabling and customer premises equipment to NBN standards across customer sites.
+- Diagnosed and resolved connectivity faults while maintaining safe work areas and accurate job records.
+
+### PolaAir / Commercial HVAC — Apprentice & Onsite HVAC Service Technician
+
+_2016 – 2018_  
+_Melbourne, VIC_
+
+- Serviced and installed commercial HVAC systems on customer sites under WHS and trade standards.
+- Worked across multi-site commercial premises, maintaining safe work areas and accurate job records.
+
+### Career Transition & Technical Consolidation
+
+_May 2026 – Present_
+
+- Available immediately for full-time or casual work while consolidating technical and trade skills.
 
 ---
 
@@ -68,7 +98,7 @@ Reliable, safety-focused, and physically capable operations and technical deploy
 - **Victorian Construction Induction (White Card — CPCCWHS101)**
 - **ACMA Open Cabler Registration**
 - **ITIL 4 Foundation** | **Certified ScrumMaster® (CSM)** | **ISO 27001 Compliance Training**
-- **Microsoft Certified: Azure Fundamentals (AZ-900)**
+- **Microsoft Certified: Azure Fundamentals (AZ-900)** | **Azure Administrator Associate (AZ-104)**
 - **Diploma of Information Technology / Web Development** — Coder Academy, Melbourne
 
 ---
@@ -76,12 +106,3 @@ Reliable, safety-focused, and physically capable operations and technical deploy
 ## References
 
 Available immediately upon request.
-
----
-
-## What Changed & Why
-
-- **Reframed for Casual, Fast-Start Roles (1–2 Pages):** Stripped out heavy enterprise cloud/architecture jargon (e.g., PowerShell 7, Graph API, Purview DLP, Essential 8 maturity levels) and replaced it with operational language tailored to **warehouse/storeperson, logistics, events, and casual IT rollout** managers.
-- **Front-Loaded Practical Readiness:** Placed **Immediate Availability (all days/hours)**, **Target Suburbs (Balaclava, South Melbourne, Port Melbourne, CBD)**, **Full Manual/Auto Licence + Own Vehicle**, **White Card (CPCCWHS101)**, and **ACMA Open Cabler Registration** at the very top so labour-hire recruiters and site managers can verify eligibility in seconds.
-- **Highlighted Grounded Operational Proof:** Elevated **Australia Post** (logistics hubs, asset tracking, inventory watermarks) and **St John of God Health Care** (high-volume Windows 11 hardware rollouts, SOE compliance, inventory logs) above the Capgemini cloud role to match physical, hands-on, and deployment-focused casual work.
-- **Australian Conventions & Accuracy:** Excluded photo and DOB, explicitly stated **Australian Citizen (Full Work Rights)**, kept to a tight ~1.5-page layout, omitted unverified AZ-104, and flagged ambiguous role end dates from `master_profile.md` with.

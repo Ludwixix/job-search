@@ -12,7 +12,7 @@ Technology Advisor and Systems Support Specialist with **6+ years** of experienc
 
 ---
 
-## Core Capabilities & Technical Skills
+## Core Skills
 
 * **Service Desk & Systems Support:** Level 1 & Level 2 Service Desk Support, Incident & Service Request Triage, Escalation Management, Root Cause Analysis (RCA), SLA/OLA Delivery, ITIL 4 Practices, High-CSAT Stakeholder Support
 * **Enterprise Business Systems:** SharePoint Online, Microsoft 365 (E3/E5 — Exchange Online, Teams), ServiceNow (Ticketing, Queue Routing & REST API Integration), Microsoft Entra ID, Rapid Onboarding to Enterprise Platforms
@@ -25,7 +25,7 @@ Technology Advisor and Systems Support Specialist with **6+ years** of experienc
 ## Professional Experience
 
 ### Capgemini Australia — Senior Consultant / Managed Services Engineer
-**Client: Department of Education Victoria** | Melbourne, VIC | *2021 - Present*
+**Client: Department of Education Victoria** | Melbourne, VIC | *2021 – Present*
 * Supported enterprise business systems and Microsoft 365 services (SharePoint Online, Exchange Online, Teams, Entra ID) for the Department of Education Victoria tenancy (660,000+ active users), maintaining **99.9% platform availability**.
 * Led incident and service request triage and resolved **40+ concurrent high-priority escalations at >90% SLA compliance**, bridging Level 1/Level 2 service desk teams and senior engineering stakeholders.
 * Strengthened **SharePoint Online** governance and security compliance by building automated PnP PowerShell and Microsoft Graph API MFA auditing across **200+ sensitive SharePoint site collections**, directly closing Victorian state audit findings.
@@ -40,19 +40,19 @@ Melbourne, VIC | *2026*
 * Managed end-to-end hardware asset tracking, inventory accuracy, and corporate governance compliance in close collaboration with site and service desk stakeholders.
 
 ### St John of God Health Care (via Capgemini) — Windows 11 Deployment Engineer
-Melbourne, VIC | *2025 - Present*
+Melbourne, VIC | *2025 – Present*
 * Executed structured Windows 11 Standard Operating Environment (SOE) deployments across clinical healthcare settings, collaborating closely with frontline staff to ensure seamless transitions with zero operational disruption.
 * Maintained accurate hardware inventory records, deployment tracking, and compliance documentation under formal change management controls.
 
 ### Knosys — Systems & Application Support Specialist
-Melbourne, VIC | *2020 - 2021*
+Melbourne, VIC | *2020 – 2021*
 * Provided end-to-end Level 1 and Level 2 systems and application support for enterprise clients across Australia, maintaining **99%+ customer satisfaction (CSAT)**.
 * Authored standardised **knowledge base (KB) documentation** and Level 1/Level 2 troubleshooting runbooks, enabling faster first-contact resolution and consistent incident triage.
 * Partnered with clients and internal product teams to diagnose recurring issues, conduct root-cause analysis, and guide users through enterprise knowledge management workflows.
 
 ---
 
-## Certifications & Education
+## Education & Certifications
 
 * **ITIL 4 Foundation** — IT Service Management
 * **Microsoft Certified: Azure Fundamentals (AZ-900)**

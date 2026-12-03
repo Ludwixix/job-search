@@ -1,16 +1,3 @@
-# What Changed & Why (Tailoring Notes)
-
-* **Target Role:** System Engineer — Triple Zero Victoria (Careers Vic Ref 3034), Melbourne CBD & Inner Metro (\$121,993 – \$121,994 + super).
-* **Positioning & Track:** Positioned Sam on the **Infrastructure & Systems Engineering** track (`it-support-l2-l3` / `cloud-m365` hybrid), leading with Victorian Government custody (Dept. of Education VIC), 99.9% availability, PowerShell automation, SOE/patching governance, ACSC Essential 8 security risk remediation, and ITIL 4 Incident/Problem/Change management.
-* **Keyword Alignment:** Mirrored JD terminology where genuinely supported by `master_profile.md`: *PowerShell automation, SOE, Patch Governance, Security Risk Remediation (ACSC Essential 8), ITIL 4 Incident/Problem/Change, RCA, Azure IaaS, Hybrid Infrastructure, 99.9% availability*.
-* **Items Marked (Do Not Submit Until Verified):**
-  1. **Physical/Virtual Servers, Storage, Backup & Multi-DC:** `master_profile.md` documents Azure IaaS, hybrid identity, SOE rollouts, and ACMA cabling, but does not list hands-on Windows Server, VMware/Hyper-V, SAN/NAS storage, Veeam/backup, or multi-Data Centre operations. Add verified specifics if you have them from Capgemini, Knosys, or earlier roles.
-  2. **24x7 / On-Call Experience:** Marked to verify whether you have 24x7 on-call or after-hours roster experience to cite alongside your 99.9% availability SLA delivery.
-  3. **Employment Dates:** `master_profile.md` lists overlapping `Present` dates for Capgemini (`2021 – Present`), St John of God (`2025 – Present`), and Australia Post (`2026`). Clarified as Capgemini engagements; confirm exact start/end months.
-  4. **Experience Duration & Certifications:** Kept `6+ years` per `master_profile.md` (note: listed roles span Dec 2020–2026; confirm if pre-2020 roles should be added or adjusted to `6+ years`). Listed **AZ-900** (confirm if **AZ-104** or **MCSA/VMware** equivalent is held).
-
----
-
 # Samuel Ludwig
 
 **Melbourne, Victoria, Australia**  
@@ -25,7 +12,7 @@ Systems & Infrastructure Engineer with 6+ years of progressive experience delive
 
 ---
 
-## Core Technical Competencies
+## Core Skills
 
 * **Infrastructure & Hybrid Systems:** Azure IaaS/PaaS, Hybrid Identity (Microsoft Entra ID, Azure AD Connect), Microsoft 365 (E3/E5), Windows Server / Virtualisation / Storage & Backup, Multi-Data Centre Operations
 * **Automation & Scripting:** PowerShell 5.1/7, PnP PowerShell, Az PowerShell, Microsoft Graph API, Python 3, REST APIs, KQL, Azure DevOps CI/CD, Git

@@ -39,6 +39,9 @@ DATA = ROOT / "data"
 STATE_FILE = DATA / "bespoke_docs.json"
 OUT_DIR = ROOT / "resumes" / "bespoke"
 PROFILE = ROOT / "profile" / "master_profile.md"
+# Sam-designated single source of truth (full master resume / knowledge base).
+# Preferred over master_profile.md when present; falls back if missing.
+MASTER_RESUME = ROOT / "resumes" / "Sam_Ludwig_Master_Resume_LLM_Source_2026-12.md"
 
 # --- Guardrails: these are hard facts, never negotiable by the model. --------
 FACT_FILE = ROOT / "profile" / "fact_inventory.json"
@@ -97,7 +100,7 @@ _COMMON_WORDS = {
     "customer", "clients", "business", "project", "projects", "role",
 }
 PLACEHOLDER_TOKENS = ("[CONFIRM]", "[TODO]", "TBD", "XXX", "Lorem ipsum")
-ALLOWED_CERTS = ("AZ-900", "ITIL 4 Foundation", "CSM", "ISO 27001")
+ALLOWED_CERTS = ("AZ-900", "AZ-104", "ITIL 4 Foundation", "CSM", "ISO 27001")
 RESUME_MAX_WORDS = 950
 # A generation normally takes ~2 minutes; anything older than this is dead.
 STALE_JOB_SECONDS = 900
@@ -138,6 +141,8 @@ def find_listing(listing_id: str) -> dict:
 
 
 def _profile_text() -> str:
+    if MASTER_RESUME.exists():
+        return MASTER_RESUME.read_text(encoding="utf-8")
     if not PROFILE.exists():
         raise BespokeError("profile/master_profile.md is missing")
     return PROFILE.read_text(encoding="utf-8")
@@ -150,16 +155,34 @@ You write for Sam Ludwig. You must obey these rules absolutely:
 FACTS (never change, never embellish):
 - 8+ years of IT infrastructure and software experience, plus 2 years of
   commercial HVAC and telecommunications field work.
-- Year-only dates: Capgemini / Department of Education VIC 2021 - Present;
-  St John of God Health Care 2025 - Present; Australia Post 2026;
-  Knosys 2020 - 2021.
-- Qualifications held: Diploma of Information Technology; ACMA Open Cabling
-  Registration; AZ-900, ITIL 4 Foundation, CSM, ISO 27001.
+- Year-only dates: Empired / Capgemini Australia (Dept. of Education VIC)
+  2021 - 2026; St John of God Health Care 2025 - 2026; Australia Post 2026;
+  Knosys 2020 - 2021; Engage Squared 2018 - 2020; NBN HFC 2016 - 2017;
+  PolaAir HVAC 2016 - 2018.
+- Qualifications held: Diploma of Information Technology; Full Victorian
+  Driver's Licence (Manual & Automatic) + own reliable vehicle; White Card
+  (CPCCWHS101); ACMA Open Cabler Registration; AZ-900, AZ-104, ITIL 4
+  Foundation, CSM, ISO 27001.
 - Employment gap: May 2026 - Present. Label it honestly as "Career Transition
   & Technical Consolidation". Never conceal it and never invent work in it.
-- NEVER mention AZ-104, RSA, WWCC or Working with Children. Sam does not hold them.
+- NEVER mention RSA, WWCC or Working with Children. Sam does not hold them.
 - Never invent employers, dates, metrics, certifications or qualifications.
-  If you need a number you do not have, describe the outcome qualitatively.
+  The ONLY verified metrics are: 660,000+ users, 1,000+ site collections,
+  99.9% uptime, 95% SLA resolution (Knosys), >90% SLA compliance (40+
+  escalations), 87% faster cloud data compilation, 25% faster deployment
+  cycles, 20% less manual patching, 15% fewer recurring incidents, 100+
+  clinical endpoints migrated, 5+ intranets, 20% M365 adoption uplift, 200+
+  high-risk site collections audited, 30+ runbooks, 100+ hours/month saved,
+  20% walk-up queue deflection, 35% faster deployments. Do NOT invent other
+  percentages, device counts, site counts or dollar figures. If you need a number you do not have,
+  describe the outcome qualitatively instead.
+
+MANDATORY HEADER (top of the resume, in the body - never a header/footer):
+- Name, then one contact line with phone, email, LinkedIn and "Melbourne, VIC".
+- A work-rights line that literally contains "Australian Citizen (Full Work
+  Rights)". This must appear in the top quarter of page one.
+- State any licence or ticket the ad requires (driver's licence, White Card,
+  ACMA) in that same top block when relevant.
 
 STYLE:
 - Australian English. No US spellings.
@@ -178,15 +201,22 @@ ATS AND RECRUITER REALITY (follow these, they are evidence-based):
 - Mirror the ad's own nouns and verbs for the systems it names. If the ad says
   "ServiceNow" and Sam used Jira, write "Jira Service Management (transferable
   to ServiceNow)" - never claim the tool directly.
-- Every bullet must carry a scale, volume, SLA or compliance outcome. If a
-  number is not in the profile, quantify what IS known (users, sites, tickets,
-  endpoints, cable runs) or state the outcome qualitatively. Never invent.
+- Every bullet must carry a scale, volume, SLA or compliance outcome drawn
+  from the verified metrics list above. Never invent a number.
 - No tables, columns, text boxes, graphics, skill bars, icons, photos, DOB,
   marital status, street address or ID numbers.
 - Section headings must be standard: PROFESSIONAL SUMMARY, KEY SKILLS,
   PROFESSIONAL EXPERIENCE, EDUCATION & CERTIFICATIONS.
-- Dates are year-only or MMM YYYY, consistent throughout. Never invent a month.
 - Lead with outcomes, not duties. "Responsible for" is banned.
+- Front-load the action verb and the metric in the first 3-5 words of every
+  bullet; the eye rarely passes the left margin on the vertical scan.
+- Use the Combination (hybrid) shape for career pivots (Track B): a strong
+  Summary + Skills snapshot that leads with transferable skills, then a concise
+  reverse-chronological history. Never use a purely functional format.
+- Quantify in four currencies: money, time, scale/volume, percentage - but only
+  with verified numbers. If unknown, quantify what IS known or stay qualitative.
+- Acronym + full-term parity once (e.g. "Microsoft 365 (M365)"). Australian
+  English throughout (organise, optimise, standardise, licences, centre).
 
 COVER LETTER (280-340 words. Count them. Under 250 is an automatic fail.)
 Four paragraphs, roughly 70-90 words each:
@@ -249,8 +279,8 @@ APPLY URL: {listing.get('url') or ''}
 JOB ADVERTISEMENT:
 {jd[:12000]}
 
-SAM'S VERIFIED PROFILE:
-{profile[:12000]}
+SAM'S VERIFIED PROFILE (SINGLE SOURCE OF TRUTH - full master resume):
+{profile[:60000]}
 
 Before writing, silently extract from the ad:
 1. The exact job title (use it verbatim in the headline).
@@ -286,6 +316,21 @@ def validate(docs: dict) -> list[str]:
             problems.append(f"placeholder left in output: {tok}")
     if "```" in blob:
         problems.append("markdown code fence in output")
+    # Structural labels the model sometimes leaks into the cover letter.
+    if re.search(r"(?im)^\s*(?:\*\*)?(?:paragraph|para|hook|proof(?: point)?|close)\s*\d*\s*[:.\-–—]", cover):
+        problems.append("structural label leaked into cover letter (e.g. 'Paragraph 1')")
+    # Top-quarter triage: contact email + explicit AU work rights must be present.
+    top_q = resume[: max(300, len(resume) // 4)]
+    if "@" not in top_q:
+        problems.append("resume top quarter missing email contact")
+    if not re.search(r"\b(?:australian\s+citizen|work\s+rights)\b", top_q, re.I):
+        problems.append("resume top quarter missing explicit Australian work rights statement")
+    # Anti-fabrication: only these metrics are verified. Any other percentage is
+    # almost certainly invented, so reject it rather than ship a false claim.
+    allowed_pcts = {"99.9", "90", "95", "87", "35", "25", "20", "15"}
+    for pct in re.findall(r"(\d+(?:\.\d+)?)\s*%", blob):
+        if pct not in allowed_pcts:
+            problems.append(f"unverified percentage in output: {pct}% (not in verified metrics)")
     rw = _word_count(resume)
     if rw > RESUME_MAX_WORDS:
         problems.append(f"resume too long: {rw} words (max {RESUME_MAX_WORDS})")
@@ -438,8 +483,11 @@ BANNED: "I am writing to", "I am excited", "I am confident in my ability",
 "I would welcome the opportunity", "as advertised", "highly motivated",
 "passionate", "dynamic", "leverage", "synergy", "responsible for", "tailored".
 Never reveal that this letter was generated or tailored for this ad.
+Never emit structural labels ("Paragraph 1", "Hook:", "Proof 2") - prose only.
 Do not restate the resume bullet-for-bullet. Argue fit; the resume proves it.
-Never invent a fact, date, employer, metric or certification."""
+Never invent a fact, date, employer, metric or certification. Use only the
+verified metrics: 660,000+ users, 99.9% availability, 40+ escalations, >90%
+SLA, 200+ site collections, 15+ hours/week, 35% faster, 99%+ CSAT."""
 
 
 def _clean_letter(text: str) -> str:
@@ -458,9 +506,11 @@ def _clean_letter(text: str) -> str:
         # Drop markdown headings and bare structural labels.
         if stripped.startswith("#"):
             continue
+        # Strip bold/italic wrappers around a structural label (e.g. **Paragraph 1**).
+        label_only = re.sub(r"^\*\*(.+?)\*\*$", r"\1", stripped).strip()
         if re.match(r"^(paragraph|para|hook|proof(?: point)?|close|opening|"
                     r"body|intro(?:duction)?)\s*\d*\s*[:.\-–—]?\s*$",
-                    stripped, re.I):
+                    label_only, re.I):
             continue
         if re.match(r"^(paragraph|para|hook|proof(?: point)?|close)\s*\d+\s*[:.\-–—]",
                     stripped, re.I):
@@ -484,8 +534,8 @@ LOCATION: {listing.get('location') or ''}
 JOB ADVERTISEMENT:
 {jd}
 
-SAM'S VERIFIED PROFILE:
-{profile[:9000]}
+SAM'S VERIFIED PROFILE (SINGLE SOURCE OF TRUTH - full master resume):
+{profile[:60000]}
 
 THE RESUME ALREADY SENT (do not repeat it - complement it):
 {resume_md[:3000]}

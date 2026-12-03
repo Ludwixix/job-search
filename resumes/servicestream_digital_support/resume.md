@@ -12,7 +12,7 @@ Senior Digital Support & Infrastructure Engineer with 6+ years of experience lea
 
 ---
 
-## Core Technical & Support Capabilities
+## Core Skills
 
 - **L2/L3 Support & Service Governance:** Tier 2/3 Escalation Leadership, Incident & Problem Management (ITIL 4), Root Cause Analysis (RCA), SLA/OLA Governance, ServiceNow, Knowledge Base & Runbook Authoring, Team Mentoring & Enablement
 - **Modern Workplace & Endpoint Engineering:** Microsoft Intune (MDM/MAM), Windows 11 Deployment & SOE Management, Windows Autopilot (Zero-Touch Provisioning), Patch Governance, Hardware & Asset Lifecycle Management
@@ -55,12 +55,3 @@ Senior Digital Support & Infrastructure Engineer with 6+ years of experience lea
 
 - **Certifications:** Microsoft Certified: Azure Fundamentals (AZ-900) | ITIL 4 Foundation | Certified ScrumMaster® (CSM) | ISO 27001 Compliance Training
 - **Education:** Diploma of Information Technology / Web Development — Coder Academy, Melbourne
-
----
-
-## What Changed & Why
-
-- **Track Alignment (`it-support-l2-l3`):** Positioned Sam as a **Senior Digital Support & Infrastructure Engineer** rather than a pure Azure Cloud Architect, foregrounding L2/L3 escalation leadership, M365, Intune, Windows 11, and automated fix engineering.
-- **Onsite & Eligibility Signals:** Placed Australian Citizenship, full Victorian Driver's Licence (manual & automatic + reliable vehicle), and 5-day Melbourne onsite readiness in the header and summary to clear Service Stream's mandatory screening criteria immediately.
-- **Role-Specific Keywords & Evidence:** Highlighted Windows 11 rollouts (St John of God Health Care), Intune/Autopilot 35% faster provisioning, PowerShell/Graph API fix automation (15+ hrs/week saved, "YellowSnow" ServiceNow auto-triage, MyITHub utility), and SLA-driven L2/L3 support.
-- **Verification Flags ():** Flagged overlapping/current Capgemini engagement dates (`master_profile.md` lists `/ Present` alongside specific end months), immediate availability, and explicit team mentoring scope (beyond runbook authoring and escalation authority) for Sam to confirm before submission. Omitted `AZ-104` per adaptation rules until confirmed.

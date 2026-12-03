@@ -11,7 +11,7 @@ Senior Cloud & Infrastructure Systems Engineer with 6+ years of progressive expe
 
 ---
 
-## Core Technical & Governance Competencies
+## Core Skills
 
 * **Cloud & Infrastructure Platforms:** Microsoft Azure (IaaS/PaaS), Microsoft Entra ID, Azure AD Connect (Hybrid Identity), Microsoft 365 (E3/E5), Exchange Online, SharePoint Online, Microsoft Teams
 * **Security, Governance & Compliance:** ACSC / ASD Essential 8 (Maturity Levels 1–3), Conditional Access, Privileged Identity Management (PIM), RBAC, Microsoft Purview DLP, Defender for Endpoint, ISO 27001, Patch & SOE Governance
@@ -59,15 +59,3 @@ Senior Cloud & Infrastructure Systems Engineer with 6+ years of progressive expe
 * **Microsoft Certified:** Azure Fundamentals (AZ-900)
 * **Governance & Delivery:** ITIL 4 Foundation | Certified ScrumMaster® (CSM) | ISO 27001 Compliance Training
 * **Education:** Diploma of Information Technology / Web Development — Coder Academy, Melbourne
-
----
-
-## What Changed & Why
-
-* **Targeted Positioning for AHPRA:** Reframed the summary and competencies around *Cloud Infrastructure, Azure/Entra ID, Governance/Compliance (ACSC Essential 8, ISO 27001, Purview DLP), and National Scale* to mirror AHPRA's requirements for secure, modern, reliable solutions across a complex national environment.
-* **Domain & Track Alignment:** Followed the `cloud-m365` track—omitted trade/field licences (White Card, ACMA Open Cabler, manual licence) that are irrelevant to a corporate/government cloud infrastructure role, while elevating **St John of God Health Care** (healthcare SOE/compliance familiarity) and **Australia Post** (national enterprise scale).
-* **Quantified Impact First:** Highlighted 660,000+ users, 99.9% availability, 200+ audited site collections, 15+ hrs/week saved via PowerShell/Graph API, and 35% faster Autopilot deployments.
-* **Items Marked for Verification:**
-  1. **6+ years experience:** Listed roles in `master_profile.md` start at Dec 2020 (Knosys); confirm if earlier IT roles should be added or if wording should be adjusted to ~6 years.
-  2. **Overlapping/ambiguous engagement dates:** `master_profile.md` lists `2021 – Present` (Capgemini DoE), `2025 – Present` (St John of God), and `2026` (Australia Post). Confirm exact start/end months before submission.
-  3. **AZ-104 status:** Included alongside verified AZ-900 with—remove if exam is not yet completed/current.

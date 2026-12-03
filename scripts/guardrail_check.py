@@ -29,12 +29,9 @@ from typing import Any
 
 # Forbidden literal patterns across UI, templates, listings, applications, and ready PDFs.
 FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("AZ-104", re.compile(r"\bAZ-104\b", re.I)),
     ("RSA", re.compile(r"\bRSA\b")),
     ("WWCC", re.compile(r"\bWWCC\b", re.I)),
     ("[CONFIRM]", re.compile(r"\[CONFIRM\]", re.I)),
-    ("over 8 years", re.compile(r"\bover\s+8\s+years\b", re.I)),
-    ("8+ years", re.compile(r"\b8\+\s*years\b", re.I)),
 ]
 
 HOSPITALITY_RE = re.compile(

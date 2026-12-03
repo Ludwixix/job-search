@@ -1,6 +1,6 @@
 # Resume & Cover Letter Best Practices Playbook (Australia, 2026)
 
-> Synthesized from ATS parser testing, Australian recruiter research (SEEK, ApplyVita, The Resume Writers AU, ATS Verification), and Google's XYZ impact framework. **Every custom resume and cover letter generated in this workspace must follow these rules.**
+> Synthesized from ATS parser testing, Australian recruiter research (SEEK, ApplyVita, The Resume Writers AU, ATS Verification), and Google's XYZ impact framework. **Every custom resume and cover letter generated in this workspace must follow these rules. For the evidence base and the distilled, non-negotiable rules extracted from the four reference guides in `data/`, see `templates/resume_craft_knowledge.md` — it is the authoritative companion to this playbook.**
 
 ---
 
@@ -102,10 +102,11 @@ Rules for every bullet:
 ---
 
 ## 6. Sam-Specific Verified Guardrails (Always Enforce)
-- **Experience duration:** State `6+ years` (listed history spans `2020 – Present`; never write `8+ years` unless earlier roles are confirmed).
-- **Dates:** Year-only (`Capgemini / DoE VIC: 2021 – Present`, `St John of God: 2025 – Present`, `Australia Post: 2026`, `Knosys: 2020 – 2021`).
-- **Verified Tickets & Certs:** Full VIC Driver's Licence (Manual & Auto) + Own Vehicle, White Card (`CPCCWHS101`), ACMA Open Cabler Registration, `AZ-900`, `ITIL 4 Foundation`, `CSM`, `ISO 27001 Training`.
-- **Do NOT include:** `AZ-104`, `RSA`, `WWCC` (user confirmed not held).
+- **Experience duration:** State `8+ years` (IT) + 2 years field.
+- **Dates:** Year-only (`Empired/Capgemini DoE VIC: 2021 – 2026`, `St John of God: 2025 – 2026`, `Australia Post: 2026`, `Knosys: 2020 – 2021`, `Engage Squared: 2018 – 2020`, `NBN HFC: 2016 – 2017`, `PolaAir HVAC: 2016 – 2018`).
+- **Verified Tickets & Certs:** Full VIC Driver's Licence (Manual & Auto) + Own Vehicle, White Card (`CPCCWHS101`), ACMA Open Cabler Registration, `AZ-900`, `AZ-104`, `ITIL 4 Foundation`, `CSM`, `ISO 27001 Training`.
+- **Do NOT include:** `RSA`, `WWCC`, `MS-102`, `MD-102`, `SC-300`, `CompTIA`, `CCNA` (not held).
+- **Links:** LinkedIn `linkedin.com/in/sam-ludwig`, GitHub `github.com/Ludwixix`.
 - **Clean output:** Zero `[CONFIRM]` tags and zero `What Changed` meta text inside submission files or PDFs.
 
 ## Application Craft Playbook (from `resumeCV.md`)

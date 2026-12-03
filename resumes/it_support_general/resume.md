@@ -1,57 +1,90 @@
 # Samuel (Sam) Ludwig
 
-**Melbourne, VIC** | 0405 993 245 | sam.ludwig@gmail.com | [linkedin.com/in/sam-ludwig](https://linkedin.com/in/sam-ludwig)  
-**Work Rights & Availability:** Australian Citizen (Full Work Rights) | Immediate Start | Onsite, Hybrid, or Remote (Melbourne VIC)  
-**Driver's Licence:** Full Victorian Driver's Licence (Manual & Automatic, Own Reliable Vehicle)
-
----
+**Melbourne, VIC** | 0405 993 245 | sam.ludwig@gmail.com | [linkedin.com/in/sam-ludwig](https://linkedin.com/in/sam-ludwig) | [github.com/Ludwixix](https://github.com/Ludwixix)
+**Australian Citizen (Full Work Rights)** | Full Victorian Driver's Licence (Manual & Automatic) + Own Vehicle | ACMA Open Cabler Registration | White Card (CPCCWHS101)
 
 ## Professional Summary
 
-IT Support & Service Desk Engineer with 6+ years of progressive experience across enterprise managed services, internal IT support, and large-scale Windows 11 rollouts. Proven track record resolving L1/L2/L3 escalations across Microsoft 365, Entra ID, hybrid Active Directory, Microsoft Intune, and ServiceNow while maintaining >90% SLA compliance and 99%+ CSAT. Skilled at automating repetitive fixes and user lifecycle tasks with PowerShell 7 and Microsoft Graph API, hardening endpoints against ACSC Essential 8 baselines, and authoring structured runbooks to uplift frontline support teams.
+Senior Cloud & Infrastructure Engineer with 8+ years across enterprise managed services, Microsoft 365, Azure and hybrid identity. Lead infrastructure custodian for a 660,000+ user educational tenancy at 99.9% uptime and 1,000+ SharePoint site collections, with deep expertise in ACSC Essential 8 hardening, ISO 27001 governance, and PowerShell 7 / Microsoft Graph API automation. Microsoft Certified: Azure Administrator Associate (AZ-104) and ITIL 4 Foundation practitioner delivering secure, resilient modern workplace platforms.
 
----
+## Core Skills
 
-## Core Technical & Support Skills
-
-- **Service Desk & Support Operations:** L1/L2/L3 Escalation Resolution, ServiceNow (Incident, Problem & Asset Management), ITIL 4 Service Operations, Root Cause Analysis (RCA), SLA/OLA Delivery, Runbook & Knowledge Base Authoring, Hardware & SOE Rollouts
-- **Microsoft 365 & Identity:** M365 (E3/E5), Microsoft Entra ID, Active Directory & Azure AD Connect (Hybrid Identity), Exchange Online, SharePoint Online, Microsoft Teams, RBAC, PIM, Conditional Access
-- **Endpoint & Modern Workplace:** Microsoft Intune (MDM/MAM), Windows 11 Deployment & SOE Administration, Windows 10/11 Troubleshooting, Windows Autopilot (Zero-Touch Provisioning), Patch Governance, Asset Lifecycle Tracking
-- **Automation & Security:** PowerShell 5.1/7, PnP PowerShell, Microsoft Graph API, REST APIs, KQL, ACSC Essential 8 (Maturity Levels 1–3), Microsoft Defender for Endpoint, Purview DLP
-
----
+- **Cloud & Modern Workplace:** Microsoft 365 (E3/E5), Azure IaaS/PaaS, Microsoft Entra ID, Azure AD Connect (hybrid identity), Intune MDM/MAM, Windows Autopilot, Exchange Online, SharePoint Online, Teams, Windows 11 SOE
+- **Automation & Engineering:** PowerShell 5.1/7, PnP PowerShell, Microsoft Graph API, Az PowerShell, Python 3, REST APIs, KQL, Azure DevOps CI/CD, Git
+- **Security, Governance & Compliance:** ACSC / ASD Essential 8 (Maturity Levels 1–3), Conditional Access, PIM, RBAC, Purview DLP, Defender for Endpoint, Patch Governance, ISO 27001
+- **Service & Operations:** ITIL 4 (Incident, Problem, Change), Tier 2/3 Escalations, Root Cause Analysis (RCA), ServiceNow, asset and compliance tracking
 
 ## Professional Experience
 
+### Empired / Capgemini Australia — Senior Managed Services Engineer / IT Administrator (Dept. of Education Victoria)
+
+_Melbourne, VIC | 2021 – 2026_
+_Managed services for the Southern Hemisphere's largest educational Microsoft 365 tenancy — 660,000+ active users._
+
+- Served as lead infrastructure custodian for the 660,000+ user tenancy, maintaining 99.9% uptime across 1,000+ SharePoint site collections, Microsoft 365, Entra ID and hybrid identity.
+- Resolved 40+ concurrent high-priority escalations across SharePoint Online, Exchange Online, Teams and Entra ID at >90% SLA compliance as primary technical escalation authority.
+- Architected an automated MFA compliance engine (PowerShell 7, PnP PowerShell, Graph API, Azure Automation) across 200+ high-risk SharePoint site collections, closing critical state audit findings.
+- Engineered PowerShell 7 and Graph API tenant lifecycle and dynamic RBAC automation, reclaiming 15+ hours of engineering time per week.
+- Deployed Intune MDM/MAM baselines and Windows Autopilot zero-touch provisioning, cutting workstation deployment times by 35%.
+- Reduced cloud data compilation time by 87% (2+ hours to 15 minutes) and deployment cycles by 25% through Azure DevOps CI/CD pipelines.
+- Reduced manual patching effort by 20% and recurring incidents by 15% through root cause analysis and patch governance.
+- Built "YellowSnow", integrating user presence telemetry with the ServiceNow REST API to balance incident assignments and save 100+ hours per month.
+
+### St John of God Health Care (Contract via Capgemini) — Endpoint Migration Engineer
+
+_Melbourne, VIC | 2025 – 2026_
+_Windows 11 clinical endpoint migration under strict Standard Operating Environments._
+
+- Migrated 100+ clinical endpoints to Windows 11 with zero downtime, adhering to strict SOEs and clinical uptime requirements.
+- Maintained hardware inventory tracking, deployment status records and compliance documentation across migration waves.
+
 ### Australia Post (via Capgemini) — Technical Systems & Support Specialist (MyITHub)
-**Melbourne, VIC** | *2026*
-- Delivered hands-on L2/L3 desktop, systems, and digital workplace support across corporate, retail, and logistics hubs under strict enterprise SLAs.
-- Engineered a custom workflow automation utility in enterprise terminal environments to streamline repetitive troubleshooting, incident tracking, and operational reporting.
-- Managed end-to-end hardware asset tracking, inventory watermarks, and corporate governance compliance across distributed operational sites.
 
-### St John of God Health Care (via Capgemini) — Windows 11 Deployment Engineer
-**Melbourne, VIC** | *2025 - Present*
-- Executed high-volume, structured Windows 11 rollout procedures across clinical and enterprise environments, ensuring zero operational disruption and strict adherence to Standard Operating Environments (SOE).
-- Maintained accurate hardware asset inventory tracking, deployment status reporting, and compliance documentation across endpoint refresh waves.
+_Melbourne, VIC | 2026_
+_Dedicated technical support across corporate, retail and logistics hubs._
 
-### Capgemini Australia — Senior Consultant / Managed Services Engineer (Dept. of Education VIC)
-**Melbourne, VIC** | *2021 - Present*
-- Served as primary L2/L3 technical escalation authority and infrastructure custodian for the Southern Hemisphere's largest Microsoft 365 tenancy (660,000+ active users, 99.9% platform availability).
-- Resolved 40+ concurrent high-priority escalations across Microsoft 365, Entra ID, hybrid identity (Azure AD Connect), Exchange Online, SharePoint Online, and Teams at >90% SLA compliance.
-- Deployed Microsoft Intune MDM/MAM baselines and Windows Autopilot zero-touch provisioning profiles, cutting workstation deployment times by 35%.
-- Engineered PowerShell 7 and Microsoft Graph API scripts to automate tenant lifecycle management, dynamic RBAC provisioning, and recurring operational fixes, reclaiming 15+ engineering hours per week.
-- Built "YellowSnow", integrating user presence telemetry with the ServiceNow REST API to dynamically balance and route incident assignments across support queues.
-- Hardened environments against ACSC Essential 8 baselines (Conditional Access, PIM, Purview DLP) and architected PnP PowerShell + Graph API MFA auditing across 200+ sensitive SharePoint site collections to close state audit findings.
+- Delivered technical systems support across corporate, retail and logistics hubs under strict SLAs.
+- Engineered a workflow automation utility in enterprise terminal environments to streamline incident tracking and operational reporting.
+- Managed end-to-end asset tracking, inventory watermarks and corporate governance compliance.
 
-### Knosys — Systems & Application Support Specialist
-**Melbourne, VIC** | *2020 - 2021*
-- Delivered end-to-end L1/L2/L3 systems and application support for enterprise clients across Australia, maintaining a 99%+ customer satisfaction (CSAT) score.
-- Investigated integration and software anomalies, authored standardised Tier 1/2 troubleshooting runbooks, and coached frontline staff on escalation triage and root-cause diagnostics.
+### Knosys — Application Support Engineer
 
----
+_Melbourne, VIC | 2020 – 2021_
+_Application and systems support for enterprise clients across Australia._
 
-## Certifications, Education & Licences
+- Delivered end-to-end application and systems support for enterprise clients, maintaining a 95% SLA resolution rate.
+- Authored 30+ operational runbooks and built a self-help kiosk that deflected 20% of walk-up queue volume.
 
-- **Certifications:** Microsoft Certified: Azure Fundamentals (AZ-900) | ITIL 4 Foundation | Certified ScrumMaster® (CSM) | ISO 27001 Compliance Training
+### Engage Squared — SharePoint Developer
+
+_Melbourne, VIC | 2018 – 2020_
+_Microsoft 365 consultancy delivering enterprise intranets._
+
+- Delivered 5+ bespoke enterprise intranets and uplifted Microsoft 365 feature adoption by 20%.
+
+### National Broadband Network (NBN HFC Project) — Telecommunications Technician
+
+_Melbourne, VIC | 2016 – 2017_
+_HFC network rollout._
+
+- Installed, terminated and tested HFC network cabling and customer premises equipment to NBN standards.
+
+### PolaAir / Commercial HVAC — Apprentice & Onsite HVAC Service Technician
+
+_Melbourne, VIC | 2016 – 2018_
+_Commercial HVAC service and installation._
+
+- Serviced and installed commercial HVAC systems on customer sites under WHS and trade standards.
+
+### Career Transition & Technical Consolidation
+
+_May 2026 – Present_
+
+- Available immediately for full-time work while consolidating technical skills and certifications.
+
+## Education & Certifications
+
+- **Microsoft Certified:** Azure Fundamentals (AZ-900) | Azure Administrator Associate (AZ-104)
+- **ITIL 4 Foundation** | **Certified ScrumMaster® (CSM)** | **ISO 27001 Compliance Training**
+- **Licences:** Full Victorian Driver's Licence (Manual & Automatic) + Own Vehicle | ACMA Open Cabler Registration | White Card (CPCCWHS101)
 - **Education:** Diploma of Information Technology / Web Development — Coder Academy, Melbourne
-- **Licences & Registrations:** Full Victorian Driver's Licence (Manual & Automatic, Own Reliable Vehicle) | ACMA Open Cabler Registration | Victorian Construction Induction (White Card — CPCCWHS101)
