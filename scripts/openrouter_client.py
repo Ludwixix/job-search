@@ -114,12 +114,26 @@ def _params_b(model: dict) -> float:
     return 0.0
 
 
+_MODELS_CACHE: dict[str, tuple[float, list[dict]]] = {}
+_MODELS_TTL = 300.0  # seconds
+
+
 def list_models(key: str = "") -> list[dict]:
+    """Model catalogue with a 5-minute cache. pick_model() is called on every
+    LLM pass and again on each 429 rotation; without the cache that is one
+    HTTP round-trip per pass for data that barely changes."""
+    import time as _time
+    now = _time.monotonic()
+    hit = _MODELS_CACHE.get(key)
+    if hit and now - hit[0] < _MODELS_TTL:
+        return hit[1]
     try:
         data = _get(f"{API_BASE}/models", key)
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise OpenRouterError(f"could not fetch model catalogue: {exc}") from exc
-    return data.get("data") or []
+    models = data.get("data") or []
+    _MODELS_CACHE[key] = (now, models)
+    return models
 
 
 def pick_model(key: str = "", *, min_context: int = MIN_CONTEXT,

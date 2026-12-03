@@ -103,6 +103,8 @@ Return ONLY a JSON object:
 def _review_prompt(listing: dict, profile: str, resume_md: str,
                    cover_md: str) -> str:
     jd = (listing.get("description") or listing.get("summary") or "")[:9000]
+    certs = list(bd._FACTS.get("certifications_held") or [])
+    cert_line = ", ".join(certs) if certs else "(see profile)"
     return f"""JOB TITLE: {listing.get('role') or listing.get('title') or ''}
 COMPANY: {listing.get('company') or ''}
 LOCATION: {listing.get('location') or ''}
@@ -110,8 +112,11 @@ LOCATION: {listing.get('location') or ''}
 JOB ADVERTISEMENT:
 {jd}
 
-CANDIDATE'S VERIFIED MASTER PROFILE (ground truth):
-{profile[:30000]}
+CANDIDATE'S VERIFIED FACT SHEET (ground truth - the ONLY allowed facts):
+{profile[:12000]}
+
+AUTHORITATIVE CERTIFICATIONS HELD (these ARE genuine - never flag them as
+fabrications): {cert_line}
 
 CANDIDATE'S TAILORED RESUME UNDER REVIEW:
 {resume_md[:12000]}
@@ -127,7 +132,7 @@ def review_docs(listing: dict, resume_md: str, cover_md: str,
     """Run the recruiter LLM pass + deterministic checks. Returns verdict dict."""
     import openrouter_client as orc
 
-    profile = bd._profile_text()
+    profile = bd.fact_sheet()
 
     # Deterministic layer first - it is free and catches hard failures.
     det_problems = bd.validate({

@@ -148,6 +148,60 @@ def _profile_text() -> str:
     return PROFILE.read_text(encoding="utf-8")
 
 
+# Sections of the master resume that carry hard verifiable facts. The
+# recruiter-reviewer only needs these (fabrication checking), and the writer's
+# distilled fact sheet is built from them. Derived automatically so an edit
+# to the master doc is always reflected - never hand-maintained.
+_FACT_SECTION_TITLES = (
+    "CANDIDATE IDENTITY", "CREDENTIALS", "CERTIFICATIONS", "REGISTRATIONS",
+    "FORMAL EDUCATION", "PROFESSIONAL EXPERIENCE", "METRICS BANK",
+    "Timeline Consistency", "Expired Licences", "Current Vocational Study",
+)
+
+
+def fact_sheet() -> str:
+    """Distilled fact-only extraction of the master resume (~8KB, not 31KB).
+
+    Cached in memory per process; invalidated by source mtime so an edit to
+    the master doc is picked up on the next generation.
+    """
+    global _FACT_SHEET_CACHE
+    src = _profile_text()
+    try:
+        mtime = MASTER_RESUME.stat().st_mtime if MASTER_RESUME.exists() else 0.0
+    except OSError:
+        mtime = 0.0
+    cached = _FACT_SHEET_CACHE
+    if cached and cached[0] == mtime and cached[1] == len(src):
+        return cached[2]
+
+    lines = src.splitlines()
+    keep: list[str] = []
+    capturing = False
+    for line in lines:
+        stripped = line.strip()
+        is_h1 = stripped.startswith("# ")
+        is_h2 = stripped.startswith("## ")
+        if is_h1 or is_h2:
+            capturing = any(t.lower() in stripped.lower() for t in _FACT_SECTION_TITLES)
+        if capturing:
+            keep.append(line)
+    sheet = "\n".join(keep).strip()
+    # The master resume doc omits CSM/ISO-27001 training (they live in
+    # fact_inventory.json), so append the authoritative cert list verbatim.
+    certs = list(_FACTS.get("certifications_held") or [])
+    if certs:
+        sheet += "\n\n## Authoritative Certifications Held (from fact_inventory.json)\n" + \
+                 "\n".join(f"- {c}" for c in certs)
+    if len(sheet) < 2000:  # extraction failed - fall back to full doc, never to less fact
+        sheet = src
+    _FACT_SHEET_CACHE = (mtime, len(src), sheet)
+    return sheet
+
+
+_FACT_SHEET_CACHE: tuple = ()
+
+
 SYSTEM_PROMPT = """You are an expert Australian resume writer and ATS specialist.
 
 You write for Sam Ludwig. You must obey these rules absolutely:
@@ -269,6 +323,7 @@ name, ## for section headings, and - for bullets."""
 
 def build_prompt(listing: dict, profile: str) -> str:
     jd = listing.get("description") or listing.get("summary") or ""
+    facts = fact_sheet()
     return f"""Write a tailored resume and cover letter for this job.
 
 JOB TITLE: {listing.get('role') or listing.get('title') or ''}
@@ -281,6 +336,9 @@ JOB ADVERTISEMENT:
 
 SAM'S VERIFIED PROFILE (SINGLE SOURCE OF TRUTH - full master resume):
 {profile[:60000]}
+
+DISTILLED FACT SHEET (authoritative hard facts - certs, metrics, timeline):
+{facts[:12000]}
 
 Before writing, silently extract from the ad:
 1. The exact job title (use it verbatim in the headline).
@@ -353,6 +411,15 @@ def validate(docs: dict) -> list[str]:
     for year in re.findall(r"\b(19\d{2}|20\d{2})\b", blob):
         if int(year) < earliest or int(year) > datetime.now().year:
             problems.append(f"unsupported year in output: {year} (earliest verified role is {earliest})")
+    # Australian English is a hard rule of the master resume. US spellings in
+    # a submitted document read as carelessness to an AU recruiter.
+    try:
+        from text_quality import find_us_spellings
+        us = find_us_spellings(blob)
+        if us:
+            problems.append("US spellings in output (must be Australian English): " + ", ".join(sorted(set(us))))
+    except ImportError:
+        pass
     return problems
 
 
@@ -387,19 +454,25 @@ def render_pdfs(listing_id: str, docs: dict, listing: dict | None = None) -> dic
         _safe_slug(listing.get("role") or listing.get("title", ""), 32),
     )))
     paths = {}
-    for key, name, label in (
-        ("resume_markdown", "resume", "Resume"),
-        ("cover_letter_markdown", "cover_letter", "CoverLetter"),
-    ):
-        md = out / f"{name}.md"
-        md.write_text(docs[key], encoding="utf-8")
-        pdf = out / f"{stem}_{label}.pdf"
-        cmd = [sys.executable, str(ROOT / "scripts" / "render_resume_pdf.py"),
-               "--strip-confirm", str(md), str(pdf)]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-        if proc.returncode != 0 or not pdf.exists():
-            raise BespokeError(f"PDF render failed for {name}: {proc.stderr.strip()[:400]}")
-        paths[name] = pdf
+    jobs = []
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for key, name, label in (
+            ("resume_markdown", "resume", "Resume"),
+            ("cover_letter_markdown", "cover_letter", "CoverLetter"),
+        ):
+            md = out / f"{name}.md"
+            md.write_text(docs[key], encoding="utf-8")
+            pdf = out / f"{stem}_{label}.pdf"
+            cmd = [sys.executable, str(ROOT / "scripts" / "render_resume_pdf.py"),
+                   "--strip-confirm", str(md), str(pdf)]
+            jobs.append((name, pdf, pool.submit(
+                lambda: subprocess.run(cmd, capture_output=True, text=True, timeout=180))))
+        for name, pdf, fut in jobs:
+            proc = fut.result()
+            if proc.returncode != 0 or not pdf.exists():
+                raise BespokeError(f"PDF render failed for {name}: {proc.stderr.strip()[:400]}")
+            paths[name] = pdf
     return paths
 
 
@@ -525,6 +598,7 @@ def _write_cover_letter(orc, model_id: str, listing: dict, profile: str,
                         resume_md: str) -> str:
     """Dedicated cover-letter pass with its own token budget."""
     jd = (listing.get("description") or listing.get("summary") or "")[:9000]
+    facts = fact_sheet()
     user = f"""Write the cover letter for this job.
 
 JOB TITLE: {listing.get('role') or listing.get('title') or ''}
@@ -536,6 +610,9 @@ JOB ADVERTISEMENT:
 
 SAM'S VERIFIED PROFILE (SINGLE SOURCE OF TRUTH - full master resume):
 {profile[:60000]}
+
+DISTILLED FACT SHEET (authoritative hard facts):
+{facts[:12000]}
 
 THE RESUME ALREADY SENT (do not repeat it - complement it):
 {resume_md[:3000]}
@@ -669,6 +746,48 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             ra._write_review_file(listing_id, verdict)
         except Exception as exc:  # noqa: BLE001 - never lose the docs over a reviewer outage
             recruiter = {"verdict": "skipped", "error": str(exc)[:300]}
+
+        # Self-healing loop: on a recruiter rejection with fixable blockers,
+        # run ONE corrective writer pass with the blockers as the fix list,
+        # then re-review. Capped so a hopeless draft cannot burn money.
+        if recruiter.get("verdict") == "rejected" and recruiter.get("blockers"):
+            fixable = [b for b in recruiter["blockers"]
+                       if "score below threshold" not in b]
+            if fixable:
+                fix = (
+                    "A recruiter reviewer REJECTED your resume and cover letter "
+                    "with these blockers:\n- " + "\n- ".join(fixable[:10])
+                    + "\n\nRewrite, fixing every blocker. Keep every fact, date, "
+                    "employer and metric identical to the verified profile. "
+                    "Return the same JSON object only."
+                )
+                try:
+                    result = orc.chat(
+                        [{"role": "system", "content": SYSTEM_PROMPT},
+                         {"role": "user", "content": build_prompt(listing, profile)},
+                         {"role": "assistant", "content": json.dumps(docs)},
+                         {"role": "user", "content": fix}],
+                        model=model["id"], json_mode=True, max_tokens=12000,
+                        temperature=0.25, reasoning_effort="low",
+                    )
+                    docs = json.loads(result["text"])
+                    if validate(docs):
+                        raise BespokeError("post-rejection rewrite failed validation")
+                    verdict = ra.review_docs(listing, docs.get("resume_markdown", ""),
+                                             docs.get("cover_letter_markdown", ""),
+                                             model_id=None)
+                    recruiter = {"verdict": verdict["verdict"], "score": verdict["score"],
+                                 "blockers": verdict["blockers"], "warnings": verdict["warnings"],
+                                 "retried": True}
+                    reviews = ra.load_reviews()
+                    reviews[str(listing_id)] = {"listing_id": str(listing_id),
+                                                "company": listing.get("company", ""),
+                                                "role": listing.get("role") or listing.get("title", ""),
+                                                **verdict}
+                    ra.save_reviews(reviews)
+                    ra._write_review_file(listing_id, verdict)
+                except Exception as exc:  # noqa: BLE001 - keep the original verdict
+                    recruiter["retry_error"] = str(exc)[:300]
         approved = recruiter.get("verdict") == "approved"
 
         if dry_run:
