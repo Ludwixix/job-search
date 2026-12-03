@@ -1426,6 +1426,19 @@ def run_job_scout(
     if not dry_run and (pruned or added or normalized_count):
         _atomic_write_json(listings_path, kept)
 
+    # Enrich new listings with full ad text + structured ad_meta. The job
+    # DESCRIPTION is the primary input for bespoke resume/cover-letter
+    # generation, so every scouted listing should carry it (best-effort:
+    # a blocked source must not fail the scout run).
+    ad_enrich = {"updated": 0, "failed": 0}
+    if added and not dry_run:
+        try:
+            from fetch_ads_backfill import backfill_missing
+            u, f = backfill_missing(active_root, ids=[a["id"] for a in added], quiet=True)
+            ad_enrich = {"updated": u, "failed": f}
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"ad_enrich: {exc}")
+
     return {
         "ok": True,
         "total": len(kept),
@@ -1433,6 +1446,7 @@ def run_job_scout(
         "normalized": normalized_count,
         "added": len(added),
         "added_ids": [a["id"] for a in added],
+        "ad_enrich": ad_enrich,
         "by_source": by_source,
         "errors": errors,
     }

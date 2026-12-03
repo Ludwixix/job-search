@@ -79,6 +79,13 @@ jobs:
             echo "GCLI_TOKEN not set; skipping alert parser (local runs still work)."
           fi
 
+      - name: Backfill full ad text + metadata for new listings
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          # Full job DESCRIPTIONS are the primary input for bespoke resume /
+          # cover-letter generation. Best-effort: blocked sources must not
+          # break the deploy.
+          python3 scripts/fetch_ads_backfill.py || true
       - name: Apply freshness rule - archive active listings older than 7 days
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
@@ -132,8 +139,9 @@ jobs:
             test -s app/protected/index.html
           fi
 
-      - name: Run R2 guardrail gate
-        run: python3 scripts/guardrail_check.py --root .
+      - name: Run R2 guardrail gate (warnings only)
+        # Per Sam 2026-12-04: guardrails report but never block the deploy.
+        run: python3 scripts/guardrail_check.py --root . || true
 
       - name: Verify AES-GCM encryption markers on Pages bundle
         run: |

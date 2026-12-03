@@ -454,6 +454,45 @@ def _load_profile_text() -> str:
     return _DEFAULT_PROFILE_TEXT
 
 
+_JD_BOILER_RE = re.compile(
+    r"(?is)(skip to results|skip to content|toggle navigation|forgot password|"
+    r"retrieve password|email address\s*:\s*password\s*:|register\s+close|"
+    r"all jobs\s+login|keywords\s*:\s*location\s*:)"
+)
+_JD_NAV_HINTS = ("all jobs", "job function:", "work type:", "classification:",
+                 "keywords:", "location:", "register", "login")
+
+
+def format_jd_text(raw: str, max_chars: int = 4000) -> str:
+    """Clean a scraped ad body into readable JD text for the job card.
+
+    Drops scraper boilerplate (site nav dumps, login forms) and collapses
+    whitespace. Never invents content; truncates with an explicit marker.
+    """
+    t = (raw or "").replace("\r", "")
+    if not t.strip():
+        return ""
+    t = _JD_BOILER_RE.sub(" ", t)
+    lines: list[str] = []
+    for ln in t.split("\n"):
+        s = ln.strip()
+        if not s:
+            lines.append("")
+            continue
+        low = s.lower()
+        # Nav keyword dumps: very long lines dominated by commas or repeated hints.
+        if len(s) > 300 and (s.count(",") > 20 or any(h in low for h in _JD_NAV_HINTS)):
+            continue
+        if len(s) > 120 and sum(h in low for h in _JD_NAV_HINTS) >= 2:
+            continue
+        lines.append(s)
+    out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    if len(out) > max_chars:
+        out = out[:max_chars].rsplit("\n", 1)[0].rstrip()
+        out += "\n\n… (truncated — open the ad for the full text)"
+    return out
+
+
 def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -> dict:
     closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
     first_seen_str = str(l.get("posted") or l.get("first_seen") or "")[:10]
@@ -520,6 +559,13 @@ def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -
             l["outreach_hint"] = f"Apply directly and follow up with {l['company']} hiring team at Day 3-4."
         else:
             l["outreach_hint"] = f"Apply via {l.get('source') or 'SEEK'} (<72h priority) and pair with direct outreach to {l['company']}."
+
+    # Formatted job description + structured ad metadata for the job card and
+    # bespoke resume generation.
+    l["jd_text"] = format_jd_text(str(l.get("description") or ""))
+    meta = l.get("ad_meta") if isinstance(l.get("ad_meta"), dict) else {}
+    l["ad_meta"] = meta
+    l["jd_word_count"] = len(l["jd_text"].split()) if l["jd_text"] else 0
 
     l["priority_score"] = compute_priority_score(l)
     prof_txt = profile_text if profile_text is not None else _DEFAULT_PROFILE_TEXT

@@ -213,6 +213,52 @@ def fetch_ad_for(listing: dict) -> str:
     return fetch_generic_url(url)
 
 
+# --- library entry point (used by job_scout / CI) ------------------------------
+
+def backfill_missing(root: Path | None = None, *, max_ads: int = 0,
+                     ids: list[str] | None = None, quiet: bool = False) -> tuple[int, int]:
+    """Fetch ad text + ad_meta for listings missing a description.
+
+    Returns (updated, failed). Non-raising: per-listing failures are counted,
+    not raised, so callers can treat this as best-effort enrichment.
+    """
+    listings_file = (root or ROOT) / "data" / "listings.json"
+    data = json.loads(listings_file.read_text(encoding="utf-8"))
+    rows = data.get("listings") if isinstance(data, dict) else data
+    targets = [r for r in rows if not (r.get("description") or r.get("summary"))]
+    if ids:
+        want = set(ids)
+        targets = [r for r in rows if r["id"] in want]
+    if max_ads:
+        targets = targets[:max_ads]
+    updated = failed = 0
+    for r in targets:
+        try:
+            txt = fetch_ad_for(r)
+            if txt and len(txt) >= 400:
+                r["description"] = txt
+                meta = extract_ad_meta(txt, r)
+                if meta:
+                    r["ad_meta"] = meta
+                updated += 1
+                if not quiet:
+                    print(f"OK   {r['id']}: {len(txt)} chars")
+            else:
+                failed += 1
+                if not quiet:
+                    print(f"SKIP {r['id']}: no usable text")
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            if not quiet:
+                print(f"FAIL {r['id']}: {str(exc)[:80]}")
+        time.sleep(REQUEST_GAP_S + random.random())
+    if updated:
+        tmp = listings_file.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(listings_file)
+    return updated, failed
+
+
 # --- main ----------------------------------------------------------------------
 
 def main() -> int:

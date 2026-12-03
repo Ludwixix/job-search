@@ -844,7 +844,7 @@ const hit = a => !q() || (
   (a.company || '') + ' ' + (a.role || '') + ' ' + (a.location || '') + ' ' +
   (a.notes || '') + ' ' + (a.pay || '') + ' ' + (a.channel_type || '') + ' ' +
   (a.channel || '') + ' ' + (a.outreach_target || '') + ' ' + (a.apply_label || '') + ' ' +
-  (a.gaps || '')
+  (a.gaps || '') + ' ' + (a.jd_text || '')
 ).toLowerCase().includes(q());
 
 const CAT_ORDER = [
@@ -1708,6 +1708,41 @@ function copyAbChip(kind, extra) {
   const pair = map[kind];
   if (!pair || !pair[0]) { toast('Answer Bank item unavailable'); return; }
   copyText(pair[0], pair[1]);
+}
+
+function jdBlockHtml(l) {
+  const jd = (l.jd_text || '').trim();
+  if (!jd) return '';
+  const meta = l.ad_meta || {};
+  // Skip pills the card already shows (pay/type) to avoid duplication.
+  const dupes = new Set([String(l.pay || '').toLowerCase(), String(l.type || '').toLowerCase()]);
+  const metaPills = [
+    meta.work_type && !dupes.has(String(meta.work_type).toLowerCase()) ? `<span class="job-pill mut">💼 ${esc(meta.work_type)}</span>` : '',
+    meta.work_arrangement ? `<span class="job-pill mut">🏠 ${esc(meta.work_arrangement)}</span>` : '',
+    meta.pay && !dupes.has(String(meta.pay).toLowerCase()) ? `<span class="job-pill ok">💰 ${esc(meta.pay)}</span>` : '',
+    meta.level_signal ? `<span class="job-pill mut">🧭 ${esc(meta.level_signal)}</span>` : '',
+    meta.closes_text ? `<span class="job-pill warn">⏳ ${esc(meta.closes_text)}</span>` : '',
+    meta.contact_email ? `<span class="job-pill mut">✉️ ${esc(meta.contact_email)}</span>` : '',
+    meta.agency_signal ? `<span class="job-pill warn">📞 ${esc(meta.agency_signal)}</span>` : ''
+  ].filter(Boolean).join('');
+  const reqs = (meta.key_requirements || []).slice(0, 6);
+  const reqHtml = reqs.length
+    ? `<div class="sm mut" style="margin-top:6px"><b style="color:var(--tx2)">Key requirements:</b><ul style="margin:4px 0 0;padding-left:18px">${reqs.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>`
+    : '';
+  const wc = l.jd_word_count ? `<span class="sm mut" style="margin-left:auto">${l.jd_word_count} words</span>` : '';
+  return `<details class="jd-block" style="margin-top:8px;border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px;background:var(--panel2)" onclick="event.stopPropagation()">
+    <summary style="cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none">
+      <span style="font-size:12px;font-weight:700">📄 Job Description</span>
+      ${metaPills ? `<span class="job-meta-grid" style="margin:0">${metaPills}</span>` : ''}
+      ${wc}
+    </summary>
+    <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">
+      <button type="button" class="btn sm" onclick="copyText(${jsArg(jd)}, 'Job description copied — paste into resume tailoring')">📋 Copy JD for resume</button>
+      ${reqs.length ? `<button type="button" class="btn sm" onclick="copyText(${jsArg(reqs.join('\n'))}, 'Key requirements copied')">📋 Copy requirements</button>` : ''}
+    </div>
+    <pre class="cli-code" style="max-height:260px;overflow:auto;white-space:pre-wrap;margin-top:8px">${esc(jd)}</pre>
+    ${reqHtml}
+  </details>`;
 }
 
 function cardQuickChips(l) {
@@ -2805,6 +2840,7 @@ function viewQueue() {
             </div>
             <h3>${esc(l.company)} – ${esc(l.role)}</h3>
             ${shortNote ? `<div class="sm q-compact-note">${esc(shortNote)}</div>` : ''}
+            ${jdBlockHtml(l)}
             ${l.knockout_warning ? `<div class="kobox sm" style="margin:4px 0">🚫 <b>Knockout:</b> ${esc(l.knockout_warning)}</div>` : ''}
             <div class="job-meta-grid">
               ${l.apply_url ? `<a class="job-pill" href="${esc(l.apply_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation();markStep(${jsArg(l.id)},'open')">🔗 Ad (${esc(urlHost(l.apply_url) || 'link')}) ↗</a>` : ''}
@@ -2867,6 +2903,7 @@ function viewQueue() {
       </div>
       <div class="sm tx2" style="margin-top:6px">${esc(l.notes)}</div>
       <div class="sm mut">Gap: ${esc(l.gaps)}</div>
+      ${jdBlockHtml(l)}
       ${l.ats_tip ? `<div class="sm mut" style="margin-top:3px">🧭 <b>Portal Tip:</b> ${esc(l.ats_tip)}</div>` : ''}
       ${l.work_refusal_gate ? `<div class="sm warn" style="margin-top:3px">⚖️ <b>Track B Gate (Oct 2026):</b> Confirm shift roster, Balaclava commute &amp; pay acceptability BEFORE submitting (Services Australia work-refusal rule).</div>` : ''}
       ${l.knockout_warning ? `<div class="kobox sm">🚫 <b>Knockout Guard:</b> ${esc(l.knockout_warning)}</div>` : ''}
