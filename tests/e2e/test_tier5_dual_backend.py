@@ -652,6 +652,76 @@ class TestTier5DualBackend(unittest.TestCase):
                 self.assertTrue(still_dirty, "dirty flag must NOT clear when GAS returns HTTP 200 HTML auth error")
                 self.assertEqual(chrome.page_errors(), [])
 
+    def test_t5_05_sync_status_and_verify_indicator(self) -> None:
+        """The dashboard must show sync state and confirm each write.
+
+        Covers Sam's request: "it should actively indicate its synced status and
+        when it last pulled new data, also when updating a verification indicator
+        should be shown as completed when I change something".
+        """
+        with IsolatedWorkspace() as ws:
+            (ws.root / "data" / "gas_config.json").write_text(
+                json.dumps(
+                    {
+                        "gas_url": "",
+                        "sheet_id": "local_sheet_123",
+                        "sheet_url": "https://docs.google.com/spreadsheets/d/local_sheet_123/edit",
+                        "doc_id": "local_doc_123",
+                        "doc_url": "https://docs.google.com/document/d/local_doc_123/edit",
+                        "drive_html_id": "1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7",
+                        "drive_folder_id": "1i6ecYyyhWOa6JfLycO-_-eINUNUPrgK3",
+                        "sheet_title": "Sam_Job_Pipeline_Backend",
+                        "doc_title": "Sam_Job_Pipeline_Doc",
+                        "last_backend_sync": "2026-12-02T09:00:00+11:00",
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            ws.build_dashboard(check=True)
+            with StaticAppServer(ws.root / "app") as static_srv, ChromeSession(1280, 800) as chrome:
+                chrome.navigate(
+                    f"{static_srv.base_url}/command_center.html",
+                    wait_js="Boolean(document.querySelector('#nav button') && typeof S === 'object')",
+                )
+                chrome.clear_storage()
+                chrome.reload(wait_js="Boolean(document.querySelector('#nav button'))")
+
+                # 1. Sync status is visible: badge reflects the linked backend, and
+                #    the last-pull stamp comes from last_backend_sync (not a blank).
+                badge = str(chrome.eval("document.querySelector('#srv-badge').textContent"))
+                self.assertIn("Sheet", badge, badge)
+                self.assertIn("Doc", badge, badge)
+                pulled = str(chrome.eval("document.querySelector('#last-pulled').textContent"))
+                self.assertIn("Last synced", pulled, pulled)
+                self.assertNotIn("—", pulled, f"last-pulled must show a real timestamp: {pulled}")
+
+                # 2. Verify indicator is hidden until something happens.
+                self.assertEqual(
+                    chrome.eval("getComputedStyle(document.querySelector('#save-verify')).display"),
+                    "none",
+                )
+
+                # 3. A write shows a completed verification indicator.
+                ui_switch_tab(chrome, "Pipeline")
+                _open_add_app_modal(chrome)
+                _fill_and_submit_add_app_modal(
+                    chrome,
+                    company="Verify Indicator Co",
+                    role="Cloud Engineer",
+                    status="applied",
+                    channel="direct",
+                    url="https://example.com/verify",
+                    notes="Checks the verify badge",
+                )
+                chrome.wait_for("document.querySelector('#save-verify').style.display !== 'none'")
+                verify_txt = str(chrome.eval("document.querySelector('#save-verify').textContent"))
+                self.assertIn("✅", verify_txt, verify_txt)
+                self.assertRegex(verify_txt, r"Verified|Saved locally", verify_txt)
+                # A completed write must not leave the indicator in a saving state.
+                self.assertNotIn("⏳", verify_txt, verify_txt)
+                self.assertEqual(chrome.page_errors(), [])
+
     def test_t5_03_add_application_modal_static_connected_mobile_and_reconcile(self) -> None:
         from scripts import job_cli
 
