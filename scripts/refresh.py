@@ -193,6 +193,7 @@ def run_refresh(
     dry_run: bool = False,
     rebuild: bool = True,
     sync_seek: bool = False,
+    scout: bool = False,
 ) -> dict[str, Any]:
     active_root = (root or ROOT).resolve()
     data_dir = active_root / "data"
@@ -306,7 +307,18 @@ def run_refresh(
     write(apps_path, keep)
     write(arch_path, archive)
 
-    if sync_seek:
+    if scout:
+        try:
+            scout_mod = sys.modules.get("scripts.job_scout") or sys.modules.get("job_scout")
+            if scout_mod is None:
+                if __package__:
+                    from . import job_scout as scout_mod  # type: ignore[no-redef]
+                else:
+                    import job_scout as scout_mod  # type: ignore[no-redef]
+            summary["scout"] = scout_mod.run_job_scout(root=active_root, no_gmail=no_gmail, dry_run=False)
+        except Exception as exc:
+            summary["scout"] = {"ok": False, "error": str(exc)}
+    elif sync_seek:
         try:
             seek_mod = sys.modules.get("scripts.seek_sync") or sys.modules.get("seek_sync")
             if seek_mod is None:
@@ -421,6 +433,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--sync-seek", action="store_true")
+    ap.add_argument("--scout", action="store_true")
     ap.add_argument("--root", type=Path, default=None)
     a = ap.parse_args()
     summary = run_refresh(
@@ -430,6 +443,7 @@ def main():
         dry_run=a.dry_run,
         rebuild=not a.no_build,
         sync_seek=a.sync_seek,
+        scout=a.scout,
     )
     print(json.dumps(summary, indent=1, ensure_ascii=False))
 

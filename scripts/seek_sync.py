@@ -51,8 +51,8 @@ NEAR_SUBURBS = (
 SCOUT_QUERIES = [
     ("A", "Microsoft 365 Intune Systems Engineer", "Sam_Ludwig_Resume_IT_Support_L2_L3.pdf", "Sam_Ludwig_Cover_Letter_IT_Support_L2_L3.pdf"),
     ("A", "Level 2 Level 3 Service Desk IT Support", "Sam_Ludwig_Resume_IT_Support_L2_L3.pdf", "Sam_Ludwig_Cover_Letter_IT_Support_L2_L3.pdf"),
-    ("A", "Field Technician Cabling Telecommunications", "Sam_Ludwig_Resume_Telecoms_Field.pdf", "Sam_Ludwig_Cover_Letter_Telecoms_Field.pdf"),
-    ("B", "Storeperson Warehouse Melbourne", "Sam_Ludwig_Resume_Logistics_Storeperson.pdf", "Sam_Ludwig_Cover_Letter_Logistics_Storeperson.pdf"),
+    ("A", "Field Technician Cabling Telecommunications", "Sam_Ludwig_Resume_Field_Tech_Cabler.pdf", "Sam_Ludwig_Cover_Letter_IT_Support_L2_L3.pdf"),
+    ("B", "Storeperson Warehouse Melbourne", "Sam_Ludwig_Resume_Casual_Warehouse_Ops.pdf", None),
 ]
 
 

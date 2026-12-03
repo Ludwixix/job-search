@@ -456,6 +456,31 @@ def _validate_gas_config(cfg_path: Path, root_path: Path, violations: list[str])
     _scan_localhost_urls(raw, "data/gas_config.json", violations)
 
 
+def _is_broad_search_url(url: str) -> bool:
+    u = str(url or "").strip().lower()
+    if not u:
+        return False
+    if "seek.com" in u and not re.search(r"seek\.com(?:\.au)?/job/\d+", u):
+        return True
+    if "/jobs/search" in u:
+        return True
+    if re.search(r"careers\.vic\.gov\.au/jobs(?:$|[/?#])", u):
+        return True
+    if re.search(r"ethicaljobs\.com\.au/jobs(?:$|[/?#])", u):
+        return True
+    if re.search(r"jora\.com/j(?:$|[/?#])", u):
+        return True
+    if re.search(r"apsjobs\.gov\.au/s/job-search", u):
+        return True
+    if re.search(r"linkedin\.com/jobs/search", u):
+        return True
+    if re.search(r"indeed\.com(?:\.au)?/jobs\?", u):
+        return True
+    if re.search(r"adzuna\.com\.au/search", u):
+        return True
+    return False
+
+
 def _scan_casual_pay(record: dict[str, Any], source: str, violations: list[str]) -> None:
     context_text = " ".join(
         str(record.get(k, "") or "") for k in ("type", "pay", "role", "notes")
@@ -573,6 +598,8 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
                         violations,
                     )
                     _scan_casual_pay(item, f"S.listings[{lid}]", violations)
+                    if _is_broad_search_url(str(item.get("apply_url") or "")):
+                        violations.append(f"S.listings[{lid}]: broad search URL disallowed ({item.get('apply_url')})")
                 for idx, item in enumerate(state.get("active") or []):
                     aid = item.get("id", f"index-{idx}")
                     item_text = json.dumps(item, ensure_ascii=False)
@@ -606,8 +633,7 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
                 f"data/listings.json[{lid}]",
                 violations,
             )
-            apply_url = str(item.get("apply_url") or "").strip().lower()
-            if ("seek.com" in apply_url and not re.search(r"seek\.com(?:\.au)?/job/\d+", apply_url)) or "/jobs/search" in apply_url:
+            if _is_broad_search_url(str(item.get("apply_url") or "")):
                 violations.append(f"data/listings.json[{lid}]: broad search URL disallowed ({item.get('apply_url')})")
             _scan_casual_pay(item, f"data/listings.json[{lid}]", violations)
     else:
@@ -663,6 +689,7 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
     # 7. Strictly read-only Gmail static check across pipeline & GAS scripts (conditional on file existence)
     for rel_script in (
         "scripts/gmail_scan.py",
+        "scripts/job_scout.py",
         "scripts/refresh.py",
         "scripts/backend_sync.py",
         "scripts/daily_refresh_gas.gs",
