@@ -476,7 +476,7 @@ def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -
     else:
         l["freshness_tier"] = "stale_ghost"
 
-    l["is_new"] = (today_date - date.fromisoformat(str(l["first_seen"])[:10])).days <= 1
+    l["is_new"] = (today_date - date.fromisoformat(str(l.get("first_seen") or l.get("added") or l.get("posted") or today_date.isoformat())[:10])).days <= 1
     l["closes_in"] = (closes - today_date).days if closes else None
     l["cover_text"] = (
         (ROOT / l["cover_md"]).read_text(encoding="utf-8")
