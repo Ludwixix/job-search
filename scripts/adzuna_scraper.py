@@ -176,15 +176,23 @@ def scrape(app_id: str, app_key: str, queries: list[str], cache: dict,
             if len(candidates) >= max_ads:
                 break
             ads[jid] = {"ad_text": ad_text, "live": True, "error": ""}
-            loc_bits = [str(j.get(k) or "") for k in
-                        ("location", "area") if j.get(k)]
-            company = str((j.get("company") or {}).get("display_name") or "").strip()
+            loc_bits = []
+            loc = j.get("location")
+            if isinstance(loc, dict):
+                # Adzuna returns {area: [Australia, Victoria, Melbourne...], __CLASS__: ...}
+                area = loc.get("area") or []
+                loc_bits = [str(a) for a in area if a]
+            elif loc:
+                loc_bits = [str(loc)]
+            company_obj = j.get("company")
+            company = (str(company_obj.get("display_name") or "").strip()
+                       if isinstance(company_obj, dict) else str(company_obj or "").strip())
             candidates.append({
                 "id_hint": f"L-az-{jid}", "source_id": jid, "track_hint": "A",
                 "company": company,
                 "role": str(j.get("title") or "").strip(),
                 "pay": "", "type": "",
-                "location": ", ".join(b for b in loc_bits if b) or where,
+                "location": ", ".join(loc_bits[-2:]) or where,  # keep State/City, drop country
                 "apply_url": str(j.get("redirect_url") or ""),
                 "apply_label": "Apply via Adzuna",
                 "channel_type": "adzuna",
