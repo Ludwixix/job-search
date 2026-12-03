@@ -2824,8 +2824,19 @@ function viewQueue() {
 }
 
 // ---- Bespoke docs (OpenRouter -> PDF -> Drive) -------------------------
-let bespokeState = {};
+let bespokeState = Object.assign({}, (S && S.bespoke_docs) || {});
 let bespokePoll = null;
+
+function bespokeFileUrl(lid, b, kind) {
+  const ids = (b && b.drive_file_ids) || {};
+  const fid = kind === 'cover_letter' ? ids.cover_letter : ids.resume;
+  if (fid) return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}`;
+  const hasLocal = kind === 'cover_letter' ? Boolean(b && b.cover_pdf) : Boolean(b && b.resume_pdf);
+  if (hasLocal && srv.connected && srv.mode === 'local') {
+    return `/api/bespoke/file?listing_id=${encodeURIComponent(lid)}&kind=${encodeURIComponent(kind)}`;
+  }
+  return '';
+}
 
 function bespokePill(l) {
   const b = bespokeState[String(l.id)];
@@ -2840,12 +2851,11 @@ function bespokePill(l) {
     return `<button type="button" class="job-pill bad" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="${esc(why.slice(0, 220))}">${label}</button>`;
   }
   if (st === 'ready') {
-    const ids = b.drive_file_ids || {};
-    const first = ids.resume || ids.cover_letter || '';
-    const href = first
-      ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(first)}`
-      : '#';
-    return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter">⬇ Bespoke Docs</a>`;
+    const href = bespokeFileUrl(l.id, b, 'resume') || bespokeFileUrl(l.id, b, 'cover_letter');
+    if (href) {
+      return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter">⬇ Bespoke Docs</a>`;
+    }
+    return `<span class="job-pill ok" title="Generated locally — open via local server or sync to Drive to download">✓ Bespoke Ready (Local)</span>`;
   }
   return `<button type="button" class="job-pill" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume + cover letter for this ad">✨ Bespoke Docs</button>`;
 }
@@ -2863,13 +2873,15 @@ function bespokeStepHtml(l) {
   }
   if (b.status === 'ready') {
     const ids = b.drive_file_ids || {};
-    const dl = (fid, label) => fid
-      ? `<a class="btn sm" href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}" target="_blank" rel="noopener">⬇ ${label}</a>`
+    const resUrl = bespokeFileUrl(l.id, b, 'resume');
+    const covUrl = bespokeFileUrl(l.id, b, 'cover_letter');
+    const dl = (url, label) => url
+      ? `<a class="btn sm" href="${url}" target="_blank" rel="noopener">⬇ ${label}</a>`
       : '';
     const view = (fid, label) => fid
       ? `<a class="btn sm" href="https://drive.google.com/file/d/${encodeURIComponent(fid)}/view" target="_blank" rel="noopener">👁 ${label}</a>`
       : '';
-    return `<div class="step d"><b>✓</b>Bespoke docs ready ${dl(ids.resume, 'Resume PDF')}${dl(ids.cover_letter, 'Cover PDF')}${view(ids.resume, 'Preview')} <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)" title="Regenerate">↻</button></div>`;
+    return `<div class="step d"><b>✓</b>Bespoke docs ready ${dl(resUrl, 'Resume PDF')}${dl(covUrl, 'Cover PDF')}${view(ids.resume, 'Preview')} <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)" title="Regenerate">↻</button></div>`;
   }
   return `<div class="step"><b>✨</b><button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})">✨ Bespoke Docs</button></div>`;
 }
@@ -2964,13 +2976,13 @@ function repaintCurrentView() {
 }
 
 async function makeBespoke(id, force) {
-  // Bespoke generation needs the local server. A file:// page cannot reach
-  // /api/*, so fail with a clear instruction instead of an opaque CORS error.
-  if (!shouldProbeApi()) {
+  // Bespoke generation runs on the local Python server (app/server.py), not GitHub Pages or file://.
+  if (!srv.connected || srv.mode !== 'local') {
     bespokeState[String(id)] = {
       status: 'failed',
-      error: 'Bespoke Docs needs the local server. Start it with: python3 app/server.py, then reload the page from the server address it prints.',
+      error: 'Bespoke Docs generation needs the local server (python3 app/server.py). Existing bespoke PDFs uploaded to Drive remain downloadable online.',
     };
+    bespokeToast('Bespoke Docs requires local server (python3 app/server.py)', 'bad');
     if (typeof render === 'function') render();
     return;
   }
@@ -2983,9 +2995,10 @@ async function makeBespoke(id, force) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ listing_id: String(id), force: !!force }),
     });
-    const d = await r.json();
-    if (!d.ok) {
-      bespokeState[String(id)] = { status: 'failed', error: d.error || 'request rejected' };
+    const ct = (r.headers.get('content-type') || '').toLowerCase();
+    const d = ct.includes('application/json') ? await r.json() : { ok: false, error: `HTTP ${r.status}` };
+    if (!r.ok || !d.ok) {
+      bespokeState[String(id)] = { status: 'failed', error: d.error || `HTTP ${r.status}` };
       if (typeof render === 'function') render();
       return;
     }

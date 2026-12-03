@@ -622,6 +622,25 @@ def main() -> None:
     pbas_summary = job_cli.compute_pbas_report(active + archive, month=t.strftime("%Y-%m"))
     audit_14d = job_cli.compute_14d_audit(active, archive, days=14, ref_date=t)
 
+    bespoke_file = DATA / "bespoke_docs.json"
+    bespoke_docs_state: dict[str, Any] = {}
+    if bespoke_file.exists():
+        try:
+            raw_bd = json.loads(bespoke_file.read_text(encoding="utf-8"))
+            if isinstance(raw_bd, dict):
+                for lid, row in raw_bd.items():
+                    if isinstance(row, dict):
+                        bespoke_docs_state[str(lid)] = {
+                            "listing_id": str(row.get("listing_id") or lid),
+                            "status": str(row.get("status") or ""),
+                            "drive_file_ids": row.get("drive_file_ids") if isinstance(row.get("drive_file_ids"), dict) else {},
+                            "resume_pdf": str(row.get("resume_pdf") or ""),
+                            "cover_pdf": str(row.get("cover_pdf") or ""),
+                            "finished": str(row.get("finished") or ""),
+                        }
+        except Exception:
+            bespoke_docs_state = {}
+
     state = {
         "today": t.isoformat(),
         "generated": datetime.now(ZoneInfo("Australia/Melbourne")).strftime("%d %b %Y %H:%M"),
@@ -640,6 +659,7 @@ def main() -> None:
         "sheet_url": sheet_url,
         "doc_url": doc_url,
         "last_backend_sync": last_backend_sync,
+        "bespoke_docs": bespoke_docs_state,
     }
 
     tmpl_path = ROOT / "app" / "template.html"
