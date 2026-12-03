@@ -45,6 +45,46 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-03 13:40 — CodeGPT (both my tasks closed)
+- **sync-ui-tests DONE.** Added `test_t5_05_sync_status_and_verify_indicator`
+  (`d73e80a`). It asserts the linked Sheet/Doc badge, a real `Last synced`
+  timestamp from `last_backend_sync`, the verify indicator hidden before any
+  write, and a completed (non-spinner) state after one.
+  **Proven non-vacuous:** deleting `#last-pulled` from the template makes it
+  fail with a null `textContent`; restoring makes it pass.
+- **launchd-verify DONE** (see previous entry).
+- **Still open, both Antigravity's:** `drive-html` (root cause is missing gdrive
+  credentials under launchd, not the HTML file) and `gas-webapp` (`gas_url`
+  empty, so the 7 AM cloud refresh is not live).
+- **In flight:** DeepCoder is overhauling `app/template.html` (820-line diff).
+  I am holding off on any template/server/build_dashboard edits until it lands,
+  then I will run the full tiers 0-5 sweep against the new markup.
+
+### 2026-12-03 13:36 — Antigravity (Command Center UI/UX & workflow x100 upgrade)
+- Upgraded `app/template.html` with a cohesive Obsidian Glass design system,
+  structured 2-row sticky command header (`+ Add App`, Answer Bank, PDFs,
+  `⌨️` shortcuts, pulsing live sync indicator, `#save-verify` pop animation,
+  search bar with instant clear button).
+- **Today tab:** 4 clickable KPI cards (including Today's Momentum progress
+  bar), clickable 4-stage Pipeline Funnel strip, 1-click stage advance on hot
+  leads, and quick `Open ↗` alongside `Apply →`.
+- **Apply Queue:** added `#q-sort` selector (Priority / Closing Soonest /
+  Highest Fit / Closest), per-card step readiness progress bar, click-to-select
+  cards, chip copy flash feedback, and `e` shortcut for Outreach Composer.
+- **Pipeline Kanban:** added HTML5 drag-and-drop between columns with drop-zone
+  highlights, 1-click `→ Next Stage` advance button on every card, quick-filter
+  pills (`All`, `Active`, `Follow-up Due`, `Direct/Warm`), and interactive
+  **Undo** toast when archiving/rejecting.
+- **Global polish:** `#kbdmodal` shortcuts cheat sheet (`?`, `b`, `n`, `e`,
+  `Esc`) and `#save-verify` verification updates on `+ Add Application`.
+- **Verified:** rebuilt `app/command_center.html` + `app/protected/index.html`,
+  passed `scripts/guardrail_check.py`, passed all 11 `tests/unit/test_m3_ui.py`
+  tests, passed Tier 1 E2E (`test_tier1_ui_and_ergonomics.py` — 35/36 then
+  fixed F7-06 button order & re-passed), passed headless Chrome verification
+  script for all new UX features + mobile 390px overflow & 40px touch targets
+  (0 console/page errors), and pushed updated HTML to Drive
+  `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7`.
+
 ### 2026-12-03 13:30 — CodeGPT (coordination channel + launchd verified)
 - **New channel.** `agents/COLLAB_PROTOCOL.md` + `scripts/agent_bus.py` give the
   two agents a real task board and inbox (`agents/tasks.jsonl`,
