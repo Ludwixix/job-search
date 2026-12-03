@@ -646,6 +646,29 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
         if problems:
             raise BespokeError("validation failed: " + "; ".join(problems))
 
+        # Recruiter-agent approval gate: a second, adversarial LLM pass reviews
+        # the docs against the source of truth before they are marked ready.
+        # Failure is not fatal - the docs are parked as "pending_approval"
+        # with the blockers recorded, and can be regenerated or reviewed again.
+        recruiter: dict = {}
+        try:
+            import recruiter_agent as ra
+            verdict = ra.review_docs(listing, docs.get("resume_markdown", ""),
+                                     docs.get("cover_letter_markdown", ""),
+                                     model_id=None)
+            recruiter = {"verdict": verdict["verdict"], "score": verdict["score"],
+                         "blockers": verdict["blockers"], "warnings": verdict["warnings"]}
+            reviews = ra.load_reviews()
+            reviews[str(listing_id)] = {"listing_id": str(listing_id),
+                                        "company": listing.get("company", ""),
+                                        "role": listing.get("role") or listing.get("title", ""),
+                                        **verdict}
+            ra.save_reviews(reviews)
+            ra._write_review_file(listing_id, verdict)
+        except Exception as exc:  # noqa: BLE001 - never lose the docs over a reviewer outage
+            recruiter = {"verdict": "skipped", "error": str(exc)[:300]}
+        approved = recruiter.get("verdict") == "approved"
+
         if dry_run:
             state[str(listing_id)].update({"status": "validated", "model": result["model"],
                                            "usage": result.get("usage", {})})
@@ -664,7 +687,10 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                 upload_error = str(exc)[:400]
 
         state[str(listing_id)].update({
-            "status": "ready",
+            "status": "ready" if approved else "pending_approval",
+            "recruiter_verdict": recruiter.get("verdict", "skipped"),
+            "recruiter_score": recruiter.get("score"),
+            "recruiter_blockers": (recruiter.get("blockers") or [])[:10],
             "upload_error": upload_error,
             "model": result["model"],
             "usage": result.get("usage", {}),

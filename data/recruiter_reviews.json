@@ -1,0 +1,34 @@
+{
+  "L-tzv-sysengineer": {
+    "listing_id": "L-tzv-sysengineer",
+    "company": "Triple Zero Victoria",
+    "role": "System Engineer (Ref 3034)",
+    "verdict": "rejected",
+    "score": 35,
+    "blockers": [
+      "Fabrication: The resume lists 'Certified ScrumMaster® (CSM)' which is not in the verified profile.",
+      "Fabrication: The resume lists 'ISO 27001 Compliance Training' which is not in the verified profile.",
+      "Fabrication: The resume lists 'May 2026 – Present' as a role, which is not in the verified profile.",
+      "Knockout: The job ad requires a specific job title match. The resume does not mirror the exact job title 'System Engineer'.",
+      "Knockout: The job ad requires a specific job title match. The resume does not mirror the exact job title 'System Engineer'.",
+      "Fabrication: The cover letter mentions 'Since May 2026 I have been consolidating my technical skills and certifications and am fully available.' This contradicts the verified profile which shows active employment until May/June 2026.",
+      "deterministic check: unverified percentage in output: 99% (not in verified metrics)",
+      "deterministic check: AI-slop / weak phrasing: 'I would welcome the opportunity'",
+      "deterministic check: AI-slop / weak phrasing: 'I would welcome the opportunity'",
+      "score below threshold: 35 < 70"
+    ],
+    "warnings": [
+      "Fit: The resume does not clearly state the exact job title 'System Engineer' as required by the ad.",
+      "Quality: The cover letter opens with a generic statement and restates the resume.",
+      "Process Leaks: The resume uses the phrase 'Career Transition & Technical Consolidation' which suggests tailoring."
+    ],
+    "notes": "The candidate's resume and cover letter contain several fabrications and do not meet the mandatory job title requirement. The cover letter also restates the resume and suggests tailoring, which are all grounds for rejection.",
+    "deterministic_problems": [
+      "unverified percentage in output: 99% (not in verified metrics)",
+      "AI-slop / weak phrasing: 'I would welcome the opportunity'",
+      "AI-slop / weak phrasing: 'I would welcome the opportunity'"
+    ],
+    "model": "mistralai/mistral-small-24b-instruct-2501",
+    "reviewed": "2026-12-03T21:59:16+11:00"
+  }
+}
