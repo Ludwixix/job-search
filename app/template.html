@@ -314,8 +314,11 @@ a.job-pill:hover{background:rgba(88,166,255,.16);text-decoration:underline}
 .cat-sel:hover{border-color:rgba(88,166,255,.55)}
 .card.q.compact{padding:10px 14px}
 .card.q.compact h3{margin:4px 0 2px;font-size:15px}
-details.cat-group{margin-bottom:14px}
-details.cat-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(88,166,255,.08),rgba(255,255,255,.02));border:1px solid var(--line);font-weight:700;font-size:13.5px;margin-bottom:8px;user-select:none}
+details.cat-group{margin-bottom:10px}
+details.cat-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(88,166,255,.08),rgba(255,255,255,.02));border:1px solid var(--line);font-weight:700;font-size:13.5px;margin-bottom:0;user-select:none}
+details.cat-group[open]>summary{margin-bottom:8px;border-color:rgba(88,166,255,.35)}
+details.cat-group>summary .cat-chev{display:inline-block;width:14px;font-size:11px;color:var(--mut);transition:transform .15s ease}
+details.cat-group[open]>summary .cat-chev{transform:rotate(90deg);color:var(--pri,#58a6ff)}
 details.cat-group>summary::-webkit-details-marker{display:none}
 details.cat-group>summary:hover{border-color:rgba(88,166,255,.5);background:rgba(88,166,255,.12)}
 @media(max-width:768px){a.job-pill{min-height:40px;padding:6px 10px}.refine-meta{margin-left:0;width:100%;justify-content:space-between}}
@@ -829,7 +832,18 @@ const CAT_ORDER = [
   ['Immediate Income (Other)', '💵']
 ];
 const CAT_ICONS = Object.fromEntries(CAT_ORDER);
-let qCat = 'all', qGroup = true, qCompact = false, qType = 'all', qMinFit = 0, qOnlyNew = false, qOnlyClosing = false, qShowHidden = false, qAllOpen = true;
+let qCat = 'all', qGroup = true, qCompact = true, qType = 'all', qMinFit = 0, qOnlyNew = false, qOnlyClosing = false, qShowHidden = false, qAllOpen = false;
+const qOpenCats = new Set();
+function toggleCatGroup(c, isOpen) {
+  if (isOpen) qOpenCats.add(c);
+  else qOpenCats.delete(c);
+}
+function toggleAllCatGroups() {
+  qAllOpen = !qAllOpen;
+  if (qAllOpen) CAT_ORDER.forEach(([c]) => qOpenCats.add(c));
+  else qOpenCats.clear();
+  render();
+}
 
 function isListingHidden(l) {
   return Boolean(l && ov['L:' + l.id] && ov['L:' + l.id].hidden);
@@ -2660,7 +2674,7 @@ function viewQueue() {
       <div class="q-sort-wrap">
         <button type="button" class="btn sm ${qGroup ? 'pri' : ''}" id="q-group-btn" onclick="qGroup=!qGroup;render()" title="Toggle grouped category view">${qGroup ? '📂 Grouped' : '☰ Flat'}</button>
         <button type="button" class="btn sm ${qCompact ? 'pri' : ''}" id="q-compact-btn" onclick="qCompact=!qCompact;render()" title="Toggle compact or detailed cards">${qCompact ? '🧾 Compact' : '📋 Detailed'}</button>
-        ${qGroup && qCat === 'all' ? `<button type="button" class="btn sm" onclick="qAllOpen=!qAllOpen;render()" title="Expand or collapse all category sections">${qAllOpen ? '⊟ Collapse' : '⊞ Expand'}</button>` : ''}
+        ${qGroup && qCat === 'all' ? `<button type="button" class="btn sm" id="q-expand-all-btn" onclick="toggleAllCatGroups()" title="Expand or collapse all category sections">${qAllOpen ? '⊟ Collapse All' : '⊞ Expand All'}</button>` : ''}
         <label class="sm mut" for="q-sort">Sort:</label>
         <select id="q-sort" aria-label="Sort apply queue" onchange="qSort=this.value;sel=0;render()">
           <option value="priority"${qSort === 'priority' ? ' selected' : ''}>Priority (Recommended)</option>
@@ -2812,10 +2826,19 @@ function viewQueue() {
     const orderedCats = CAT_ORDER.map(([c]) => c).filter(c => groups.has(c));
     listHtml = orderedCats.map(c => {
       const items = groups.get(c);
-      return `<details class="cat-group" ${qAllOpen ? 'open' : ''} data-cat-group="${esc(c)}">
+      const topCnt = items.filter(([l]) => l.track === 'A').length;
+      const nearCnt = items.filter(([l]) => l.near_home).length;
+      const newCnt = items.filter(([l]) => l.is_new).length;
+      const isOpen = qAllOpen || qOpenCats.has(c);
+      const meta = [
+        topCnt ? `<span class="badge" style="background:rgba(63,185,80,.15);color:#3fb950">⭐ ${topCnt} top</span>` : '',
+        nearCnt ? `<span class="badge">📍 ${nearCnt} near</span>` : '',
+        newCnt ? `<span class="badge" style="background:rgba(88,166,255,.15);color:#58a6ff">✨ ${newCnt} new</span>` : ''
+      ].filter(Boolean).join(' ');
+      return `<details class="cat-group" ${isOpen ? 'open' : ''} data-cat-group="${esc(c)}" ontoggle="toggleCatGroup(${jsArg(c)}, this.open)">
         <summary>
-          <span>${CAT_ICONS[c] || '📂'} ${esc(c)} <span class="badge">${items.length}</span></span>
-          <span class="sm mut">Click to collapse / expand</span>
+          <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="cat-chev">▶</span> ${CAT_ICONS[c] || '📂'} ${esc(c)} <span class="badge">${items.length}</span> ${meta}</span>
+          <span class="sm mut">${isOpen ? 'Click to collapse' : 'Click to expand'}</span>
         </summary>
         ${items.map(([l, i]) => card(l, i)).join('')}
       </details>`;
