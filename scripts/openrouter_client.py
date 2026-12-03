@@ -266,7 +266,7 @@ def chat(
                     alt = pick_model(key, exclude=tried)["id"]
                 except OpenRouterError:
                     alt = ""
-                if alt and attempt < retries + 2:
+                if alt and attempt < retries + 4:
                     payload["model"] = alt
                     model = alt
                     body = json.dumps(payload).encode("utf-8")
