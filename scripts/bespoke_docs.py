@@ -602,6 +602,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             [{"role": "system", "content": SYSTEM_PROMPT},
              {"role": "user", "content": build_prompt(listing, profile)}],
             model=model["id"], json_mode=True, max_tokens=12000, temperature=0.35,
+            reasoning_effort="low",
         )
         try:
             docs = json.loads(result["text"])
@@ -634,6 +635,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                  {"role": "assistant", "content": result["text"]},
                  {"role": "user", "content": fix}],
                 model=model["id"], json_mode=True, max_tokens=12000, temperature=0.25,
+                reasoning_effort="low",
             )
             try:
                 docs = json.loads(result["text"])
