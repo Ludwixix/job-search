@@ -2837,13 +2837,10 @@ function bespokePill(l) {
   if (st === 'ready') {
     const ids = b.drive_file_ids || {};
     const first = ids.resume || ids.cover_letter || '';
-    if (first) {
-      const href = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(first)}`;
-      return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter from Drive">⬇ Bespoke Docs</a>`;
-    }
-    // Generated locally but the Drive upload failed: still offer the files.
-    const why = esc((b.upload_error || 'Drive upload unavailable').slice(0, 160));
-    return `<a class="job-pill warn" href="/api/bespoke/file?listing_id=${encodeURIComponent(l.id)}&kind=resume" onclick="event.stopPropagation()" title="${why}">⬇ Bespoke Docs (local)</a>`;
+    const href = first
+      ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(first)}`
+      : '#';
+    return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter">⬇ Bespoke Docs</a>`;
   }
   return `<button type="button" class="job-pill" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume + cover letter for this ad">✨ Bespoke Docs</button>`;
 }
@@ -2873,7 +2870,7 @@ function bespokeStepHtml(l) {
 }
 
 async function loadBespokeState() {
-  if (!shouldProbeApi()) return;
+  if (!srv.connected || srv.mode !== 'local') return;
   try {
     const r = await fetch('/api/bespoke/status');
     if (!r.ok) return;
@@ -3267,10 +3264,9 @@ window.addEventListener('storage', e => {
 function init() {
   if (!S) return;
   render();
+  // probeServer() is async and sets srv.connected; bespoke state needs the
+  // server, so wait for the probe before loading it.
   probeServer();
-  // Load bespoke doc state independently: it must not depend on the probe
-  // succeeding, since a slow /api/data can abort the probe entirely.
-  loadBespokeState();
 }
 init();
 </script>

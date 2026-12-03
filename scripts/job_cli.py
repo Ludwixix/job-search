@@ -888,6 +888,270 @@ def cmd_metrics(args: argparse.Namespace) -> None:
             print(f"  - {rv}: applied={r['applied']}, screen={r['screen_rate']}%, offer={r['offer_rate']}%")
 
 
+def _interview_event_date_in_month(r: dict[str, Any], target_month: str) -> str | None:
+    """Return YYYY-MM-DD of an interview-stage event in target_month, or None.
+
+    Uses `history` stage-transition dates when present so metadata/archive
+    `updated_at` bumps on historical records never create phantom interviews.
+    Falls back to `updated_at` / `created_at` only when `history` has no
+    interview-stage timestamps.
+    """
+    interview_stages = ("screen", "technical", "final", "offer")
+    history = r.get("history")
+    hist_interview_dates: list[str] = []
+    if isinstance(history, list):
+        for h in history:
+            if not isinstance(h, dict):
+                continue
+            st = str(h.get("status") or "").lower()
+            at = str(h.get("at") or "")[:10]
+            if st in interview_stages and len(at) >= 7:
+                hist_interview_dates.append(at)
+    if hist_interview_dates:
+        in_month = [d for d in hist_interview_dates if d[:7] == target_month]
+        return in_month[-1] if in_month else None
+
+    highest = str(r.get("highest_stage") or r.get("status") or "applied").lower()
+    if highest not in interview_stages:
+        return None
+    updated = str(r.get("updated_at") or "")[:10]
+    created = str(r.get("created_at") or "")[:10]
+    if updated[:7] == target_month:
+        return updated
+    if created[:7] == target_month:
+        return created
+    return None
+
+
+def compute_pbas_report(
+    records: list[dict[str, Any]],
+    *,
+    month: str | None = None,
+    target_points: int = 100,
+    min_searches: int = 4,
+) -> dict[str, Any]:
+    """Compute Workforce Australia PBAS monthly compliance metrics.
+
+    Rules (DEWR / Services Australia 2026):
+      - Job search / confirmed application: 5 points each
+      - Interview (screen / technical / final / offer): 25 points each
+      - Monthly target: individually tailored up to 100 points + min 4 job searches
+      - Bankable excess: up to 50% of target_points (max 50 pts)
+    """
+    target_month = (month or today_date().strftime("%Y-%m")).strip()
+    apps_in_month: list[dict[str, Any]] = []
+    interviews_in_month: list[tuple[dict[str, Any], str]] = []
+
+    for r in records:
+        created_day = str(r.get("created_at") or "")[:10]
+        highest = str(r.get("highest_stage") or r.get("status") or "applied").lower()
+        if created_day[:7] == target_month and highest != "saved":
+            apps_in_month.append(r)
+        iv_date = _interview_event_date_in_month(r, target_month)
+        if iv_date is not None:
+            interviews_in_month.append((r, iv_date))
+
+    app_pts = len(apps_in_month) * 5
+    int_pts = len(interviews_in_month) * 25
+    total_pts = app_pts + int_pts
+    excess = max(0, total_pts - target_points)
+    bankable_max = target_points // 2
+    banked_pts = min(excess, bankable_max)
+    pts_remaining = max(0, target_points - total_pts)
+    searches_remaining = max(0, min_searches - len(apps_in_month))
+
+    entries: list[dict[str, Any]] = []
+    for r in apps_in_month:
+        entries.append(
+            {
+                "date": str(r.get("created_at") or "")[:10],
+                "activity": "application",
+                "company": str(r.get("company") or ""),
+                "role": str(r.get("role") or ""),
+                "channel": str(r.get("channel") or ""),
+                "status": str(r.get("status") or ""),
+                "points": 5,
+            }
+        )
+    for r, iv_date in interviews_in_month:
+        entries.append(
+            {
+                "date": iv_date,
+                "activity": "interview",
+                "company": str(r.get("company") or ""),
+                "role": str(r.get("role") or ""),
+                "channel": str(r.get("channel") or ""),
+                "status": str(r.get("highest_stage") or r.get("status") or ""),
+                "points": 25,
+            }
+        )
+    entries.sort(key=lambda e: (e["date"], e["company"], e["activity"]))
+    return {
+        "month": target_month,
+        "target_points": target_points,
+        "min_searches": min_searches,
+        "applications": len(apps_in_month),
+        "interviews": len(interviews_in_month),
+        "application_points": app_pts,
+        "interview_points": int_pts,
+        "total_points": total_pts,
+        "points_remaining": pts_remaining,
+        "searches_remaining": searches_remaining,
+        "banked_points": banked_pts,
+        "compliant": total_pts >= target_points and len(apps_in_month) >= min_searches,
+        "entries": entries,
+    }
+
+
+def compute_14d_audit(
+    active_records: list[dict[str, Any]],
+    archive_records: list[dict[str, Any]],
+    *,
+    days: int = 14,
+    ref_date: date | None = None,
+) -> dict[str, Any]:
+    """Compute Bi-Weekly (14-Day) Strategy Optimization Audit per 2026 playbook."""
+    today_dt = ref_date or today_date()
+    all_rows = active_records + archive_records
+    recent: list[dict[str, Any]] = []
+    for r in all_rows:
+        highest = str(r.get("highest_stage") or r.get("status") or "applied").lower()
+        if highest == "saved":
+            continue
+        cstr = str(r.get("created_at") or "")[:10]
+        try:
+            d = date.fromisoformat(cstr)
+        except ValueError:
+            continue
+        if 0 <= (today_dt - d).days <= days:
+            recent.append(r)
+
+    def _stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        n = len(rows)
+        screens = sum(
+            1 for r in rows
+            if STAGE_ORDER.get(str(r.get("highest_stage") or r.get("status") or "applied"), 1) >= 2
+        )
+        interviews = sum(
+            1 for r in rows
+            if STAGE_ORDER.get(str(r.get("highest_stage") or r.get("status") or "applied"), 1) >= 3
+        )
+        return {
+            "applied": n,
+            "screens": screens,
+            "interviews": interviews,
+            "screen_rate": round(100.0 * screens / n, 1) if n else 0.0,
+            "interview_rate": round(100.0 * interviews / screens, 1) if screens else 0.0,
+        }
+
+    overall = _stats(recent)
+    by_ch: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in recent:
+        by_ch[str(r.get("channel") or "other")].append(r)
+    channels = {k: _stats(v) for k, v in sorted(by_ch.items(), key=lambda kv: -len(kv[1]))}
+
+    # Ghosted-21d rate across active apps relative to ref_date (today_dt)
+    def _age_vs_ref(created_at: Any) -> int:
+        s = str(created_at or "")[:10]
+        try:
+            return max(0, (today_dt - date.fromisoformat(s)).days)
+        except ValueError:
+            return 0
+
+    ghosted_21d = sum(
+        1
+        for r in active_records
+        if str(r.get("status") or "") == "applied" and _age_vs_ref(r.get("created_at")) >= 21
+    )
+    stale_archived = sum(
+        1 for r in archive_records if "stale" in str(r.get("archive_reason") or "").lower()
+    )
+    ghost_rate_active = round(100.0 * ghosted_21d / len(active_records), 1) if active_records else 0.0
+
+    recs: list[str] = []
+    if overall["applied"] >= 20 and overall["screen_rate"] < 5.0:
+        recs.append("Screen rate <5% over 20+ recent apps: prioritize <72h postings, audit top-third JD keyword match (>=75%), and shift hours to direct MSP/employer outreach.")
+    elif overall["applied"] < 10:
+        recs.append("Low 14-day submission volume (<10): aim for 4-6 targeted applications/weekday (prioritizing <72h direct & agency ads).")
+    if overall["screens"] >= 3 and overall["screen_rate"] >= 15.0 and overall["interview_rate"] < 25.0:
+        recs.append("Phone screens >=15% but interview conversion <25%: rehearse verbal framing scripts (6+ yr M365/Entra + field stack, immediate availability) before raising volume.")
+    if ghost_rate_active > 40.0 and len(active_records) >= 5:
+        recs.append(f"High Ghosted-21d ratio ({ghost_rate_active}% of active apps): cut stale aggregator boards and focus on direct-contact ads & Melbourne agency phone follow-ups.")
+    for ch_name, ch_st in channels.items():
+        if ch_st["applied"] >= 8 and ch_st["screen_rate"] == 0.0:
+            recs.append(f"Channel '{ch_name}' has 0% screen rate across {ch_st['applied']} recent apps: pair with direct outreach or reallocate time to Tier 1 direct/agency channels.")
+    if not recs:
+        recs.append("Funnel within target bands — maintain <72h freshness discipline, Day 3-4 direct/agency follow-ups, and strict Track A/B separation.")
+
+    return {
+        "window_days": days,
+        "as_of": today_dt.isoformat(),
+        "overall": overall,
+        "channels": channels,
+        "ghosted_21d_active": ghosted_21d,
+        "ghost_rate_active": ghost_rate_active,
+        "stale_archived_total": stale_archived,
+        "recommendations": recs,
+    }
+
+
+def cmd_pbas_report(args: argparse.Namespace) -> None:
+    apps_path, archive_path, _, _ = _root_paths(args)
+    all_rows = read_jsonl(apps_path) + read_jsonl(archive_path)
+    report = compute_pbas_report(
+        all_rows,
+        month=args.month,
+        target_points=args.target,
+        min_searches=args.min_searches,
+    )
+    if args.format == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+    if args.format == "csv":
+        print("date,activity,company,role,channel,status,points")
+        for e in report["entries"]:
+            vals = [e["date"], e["activity"], e["company"], e["role"], e["channel"], e["status"], str(e["points"])]
+            print(",".join('"' + v.replace('"', '""') + '"' for v in vals))
+        return
+    status_lbl = "COMPLIANT" if report["compliant"] else "ACTION NEEDED"
+    print(f"=== Workforce Australia PBAS Report ({report['month']}) — {status_lbl} ===")
+    print(
+        f"Points: {report['total_points']}/{report['target_points']} "
+        f"(Apps: {report['applications']}x5={report['application_points']} | "
+        f"Interviews: {report['interviews']}x25={report['interview_points']})"
+    )
+    print(
+        f"Min Searches: {report['applications']}/{report['min_searches']} | "
+        f"Remaining: {report['points_remaining']} pts, {report['searches_remaining']} searches | "
+        f"Bankable Excess: {report['banked_points']} pts"
+    )
+
+
+def cmd_audit_14d(args: argparse.Namespace) -> None:
+    apps_path, archive_path, _, _ = _root_paths(args)
+    report = compute_14d_audit(
+        read_jsonl(apps_path),
+        read_jsonl(archive_path),
+        days=args.days,
+    )
+    if args.format == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+    ov = report["overall"]
+    print(f"=== {report['window_days']}-Day Strategy Audit (as of {report['as_of']}) ===")
+    print(
+        f"Recent Applied: {ov['applied']} | Screens: {ov['screens']} ({ov['screen_rate']}%) | "
+        f"Interviews: {ov['interviews']} ({ov['interview_rate']}% of screens)"
+    )
+    print(
+        f"Ghosted 21d+ (active): {report['ghosted_21d_active']} ({report['ghost_rate_active']}%) | "
+        f"Historical Stale Archived: {report['stale_archived_total']}"
+    )
+    print("\nRecommendations:")
+    for rec in report["recommendations"]:
+        print(f"  - {rec}")
+
+
 def cmd_sync_ui(args: argparse.Namespace) -> None:
     apps_path, archive_path, listings_path, _ = _root_paths(args)
     payload = json.loads(args.export_json.read_text(encoding="utf-8"))
@@ -949,6 +1213,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_sync.add_argument("export_json", type=Path, help="Path to exported jcc-progress JSON")
     p_sync.add_argument("--root", type=Path, default=BASE_DIR, help="Repo root (for isolated testing)")
     p_sync.set_defaults(func=cmd_sync_ui)
+
+    p_pbas = sub.add_parser("pbas-report", help="Workforce Australia PBAS monthly points & search report")
+    p_pbas.add_argument("--month", default=None, help="Target month YYYY-MM (defaults to current AEDT month)")
+    p_pbas.add_argument("--target", type=int, default=100, help="Monthly points target (default 100)")
+    p_pbas.add_argument("--min-searches", type=int, default=4, help="Minimum job searches required (default 4)")
+    p_pbas.add_argument("--format", choices=["text", "json", "csv"], default="text")
+    p_pbas.add_argument("--root", type=Path, default=BASE_DIR, help="Repo root (for isolated testing)")
+    p_pbas.set_defaults(func=cmd_pbas_report)
+
+    p_aud = sub.add_parser("audit-14d", help="14-day conversion & strategy optimization audit")
+    p_aud.add_argument("--days", type=int, default=14, help="Rolling window in days (default 14)")
+    p_aud.add_argument("--format", choices=["text", "json"], default="text")
+    p_aud.add_argument("--root", type=Path, default=BASE_DIR, help="Repo root (for isolated testing)")
+    p_aud.set_defaults(func=cmd_audit_14d)
 
     return p
 

@@ -13,17 +13,27 @@
 - Always follow `/Users/s/job-search/templates/resume_best_practices.md` and `/Users/s/job-search/templates/resume_tailoring_checklist.md`.
 - Always ground claims in `profile/master_profile.md` and `profile/star_stories.md` — never fabricate experience, metrics, dates, or certs (`6+ years`, year-only dates, `AZ-900` only; do NOT include `AZ-104`, `RSA`, or `WWCC`).
 - Use Google XYZ bullet framing (`Accomplished [X] as measured by [Y] by doing [Z]`), include a one-line employer context statement under each role, avoid AI buzzwords, and optimize the top third of Page 1 for a 6–30s recruiter scan.
-- Keep strict single-column ATS-safe formatting (standard headings, contact info in body without icons, A4 selectable-text PDF, 2 pages max; cover letter 1 page / 250–350 words).
-- Keep **separate resume tracks** (`cloud-m365`, `it-support-l2-l3`, `telecoms-field`, `logistics-ops`, `casual-allrounder`) — never send a generic or mismatched track resume.
-- Mirror the job description's exact terminology for skills Sam genuinely possesses (e.g., Entra ID, Intune, Essential 8, PowerShell 7, ACMA Open Cabler, White Card).
+- Run deterministic **Anti-AI-Slop** verification (`python3 scripts/guardrail_check.py --check-slop <file>`) on every drafted resume, cover letter, or KSC — 49%–62% of hiring managers reject suspected unpersonalized AI text.
+- Keep strict single-column ATS-safe formatting (standard headings, contact info in body without icons, A4 selectable-text PDF or `.docx` for legacy Workday/Taleo/agency portals, 2 pages max; cover letter 1 page / 200–320 words).
+- Keep **strictly separated resume tracks** (`cloud-m365`, `it-support-l2-l3`, `telecoms-field`, `logistics-ops`, `casual-allrounder`) — never send a generic or mismatched track resume, and **keep Track B warehousing/casual roles off LinkedIn and the public SEEK profile** (anchor both public profiles to Track A).
+- Mirror the job description's exact terminology + acronym/full-term parity for skills Sam genuinely possesses (e.g., `Microsoft Entra ID`, `Microsoft 365 (M365)`, `Intune`, `Essential 8`, `PowerShell 7`, `ACMA Open Cabler`, `White Card`). Confirm ACMA Open Cabler endorsements (Structured, Optical Fibre, Coaxial) via TITAB before claiming non-telephony cabling.
+- Match **public-sector jurisdiction frameworks** strictly: Victorian Public Service (VPS Capability Framework + 7 VPS Values + STAR for Personal Qualities) vs. Federal APS (ILS 5 clusters + 1–2 page PageUp Pitch) vs. Victorian Councils/Unis/Health (STAR KSC).
 
-## 2. Channel & Prioritization
+## 2. Channel, Freshness & Compliance Prioritization
 - **Prioritize Direct applications & warm/recruiter channels** (4.1% historical screen rate) over LinkedIn/Indeed Easy Apply (0% historical screen rate) and SEEK One-Click (1.6%).
+- **<72-Hour Freshness Rule:** Prioritize job postings under 48–72 hours old (52% of recruiters give early applicants more attention) and deprioritize >14-day reposts as probable ghost/evergreen jobs (18%–22% quarterly rate).
+- **Melbourne Labour-Hire 4-Hour Rule:** 80% of Australian agency placements are temporary. When applying to a Melbourne agency ad (Synergie, Chandler Macleod, Adecco, Hays, Randstad, Programmed, Robert Half), apply online so the profile enters JobAdder/Bullhorn CRM, then **phone the local Melbourne desk within 4 business hours**.
 - **Avoid >100-applicant One-Click pools** unless paired with direct outreach to the recruiter or hiring manager.
-- **Check salary/clearance knockout questions** before applying to prevent automatic ATS rejections.
+- **ATS Reality Check:** Systems rarely auto-reject on secret scores; silent rejections come from mandatory **knockout questions** (work rights, licence, active tickets, availability), layout parsing corruption, and missing JD keywords. Audit autofilled fields on Workday/Taleo before submitting.
+- **Oct 2026 Services Australia Work-Refusal Gate (Track B):** Never auto-submit Track B applications; Sam must explicitly confirm shift roster, Balaclava commute, and pay acceptability (`>= $33.05/hr` casual; Fair Work FT NMW `$26.44/hr`) beforehand to prevent payment suspension.
+- **Scamwatch & ABN Verification Gate:** Reject any ad with WhatsApp/Telegram-only hiring, upfront/crypto/PayID fees, vague remote product-rating/task scams, money-mule forwarding, or pre-offer TFN/passport requests. Verify unfamiliar employers via ABN Lookup.
+- **Australian Legal & Automation Boundaries (Late 2026):** Never bypass CAPTCHAs, store platform passwords, or auto-click Submit (violates SEEK/LinkedIn/Indeed ToS and Criminal Code Act s.477.1). From 10 Dec 2026, inspect employer privacy policies for APP 1.7–1.9 automated decision-making disclosures. Never submit unverified AI claims (FWC adverse costs risk).
 
-## 3. Outreach & Networking
+## 3. Outreach, Follow-Up & PBAS Cadence
 - Keep cold outreach concise (<120 words), specific to the recipient's team/work, and include a clear low-friction ask.
+- **Follow-Up Cadence:** Follow up at **Business Day 3–4** on direct emails and agency desks (call or short email) and **Day 7–10** if a named contact exists; skip follow-ups on no-reply corporate portals.
+- **Workforce Australia PBAS & 14-Day Strategy Audit:** Track monthly PBAS compliance via `python3 scripts/job_cli.py pbas-report` (max 100 pts + min 4 searches/mo; 5 pts/app, 25 pts/interview; up to 50% bankable excess) and run `python3 scripts/job_cli.py audit-14d` every 14 days to reallocate effort by channel and screen rate.
 
 ## 4. Interview Preparation & Execution
+- Upon `Interview Booked` / `AI_Assessment` (Sapia.ai, PageUp video, Expr3ss!), generate a 1-page prep brief (3 STAR stories + technical/safety drills + ABN check + Fair Work Award floor check).
 - After every interview (e.g., Hawkmoon Solutions), run a structured debrief and extract STAR stories into `profile/star_stories.md`.

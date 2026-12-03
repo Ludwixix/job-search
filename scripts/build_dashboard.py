@@ -20,9 +20,11 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 try:
-    from scripts import guardrail_check
+    from scripts import guardrail_check, job_cli, job_scout
 except ImportError:
-    import guardrail_check
+    import guardrail_check  # type: ignore[no-redef]
+    import job_cli  # type: ignore[no-redef]
+    import job_scout  # type: ignore[no-redef]
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -127,6 +129,51 @@ ANSWER_BANK = {
             "title": "Clinical Rollouts & National Logistics Ops",
             "xyz": "Delivered zero-disruption Windows 11 SOE rollouts at St John of God Health Care (2025 - Present), asset/inventory watermark tracking at Australia Post MyITHub (2026), and 99%+ CSAT at Knosys (2020 - 2021).",
         },
+    ],
+    "compliance_quickref": [
+        {
+            "topic": "Fair Work Pay Floors (from 1 Jul 2026)",
+            "detail": "National Minimum Wage: $26.44/hr FT ($1,004.90/wk). Sam's casual floor: >= $33.05/hr. Reject ABN contracting at PAYG rates without super/leave/tool margin.",
+        },
+        {
+            "topic": "Oct 2026 Services Australia Work-Refusal Gate",
+            "detail": "Refusing suitable work after applying risks payment suspension. Always confirm Track B shift roster, commute, and pay acceptability BEFORE submitting.",
+        },
+        {
+            "topic": "VPS vs APS Public-Sector KSC",
+            "detail": "VIC State (careers.vic.gov.au): VPS Capability Framework + 7 VPS Values (Responsiveness, Integrity, Impartiality, Accountability, Respect, Leadership, Human Rights) + STAR for Personal Qualities. Federal (APSJobs): ILS 5 clusters + 1-2p Pitch.",
+        },
+        {
+            "topic": "Privacy Act APP 1.7-1.9 (from 10 Dec 2026)",
+            "detail": "APP entities & recruiters must disclose automated decision-making in privacy policies. Never paste unverified AI claims (FWC adverse costs risk); run Anti-AI-Slop check on every draft.",
+        },
+        {
+            "topic": "ACMA Open Cabler Endorsements",
+            "detail": "Basic Open Registration covers telephony only since Jul 2012. Confirm Structured, Optical Fibre & Coaxial endorsements on TITAB before claiming non-telephony cabling.",
+        },
+    ],
+    "interview_scripts": [
+        {
+            "q": "Track A: How do your cloud/IT and field/cabler backgrounds connect?",
+            "a": "I treat them as one end-to-end infrastructure stack. Across 6+ years with Capgemini (Dept. of Education VIC 660k-user M365/Entra ID tenancy), St John of God Windows 11 rollouts, and Australia Post MyITHub, plus my ACMA Open Cabler registration and White Card, I can trace a fault from the physical site layer straight through to Intune, Entra ID, and M365.",
+        },
+        {
+            "q": "Track B: Aren't you overqualified for a warehouse / hands-on role?",
+            "a": "I enjoy structured, active hands-on work where you see tangible daily output — which is why I enjoyed the physical Windows 11 clinical rollouts at St John of God and asset/inventory operations at Australia Post. I hold a full Victorian manual/auto licence, own vehicle, and White Card, and I'm looking for steady, reliable local shifts.",
+        },
+        {
+            "q": "Salary / Rate Flexibility",
+            "a": "My priority is joining a strong Melbourne team where I can contribute quickly, so I'm happy to align with your advertised range or the applicable Modern Award rate once we confirm scope and roster.",
+        },
+    ],
+    "melbourne_agencies": [
+        {"name": "Synergie Australia", "track": "B", "focus": "Warehousing & logistics (Niddrie, Mount Waverley, CBD)", "action": "Apply online then phone local desk within 4 business hours"},
+        {"name": "Chandler Macleod", "track": "A & B", "focus": "Melbourne CBD (570 Bourke St) — IT contract & industrial temp", "action": "Register online + follow-up call confirming immediate availability"},
+        {"name": "Adecco Australia", "track": "B", "focus": "Southbank Melbourne — warehousing, logistics & ops", "action": "Apply to live ad so profile enters CRM, then call branch"},
+        {"name": "Hays Australia", "track": "A & B", "focus": "Melbourne CBD & Glen Waverley — IT Support/Infra & Trades/Ops", "action": "Connect with IT Support/Infra desk + call within 4h of applying"},
+        {"name": "Randstad", "track": "A & B", "focus": "Melbourne IT contract, gov/VPS & industrial staffing", "action": "Submit tailored Track A/B CV + phone consultant"},
+        {"name": "Programmed Skilled Workforce", "track": "B", "focus": "Industrial, facilities maintenance & warehousing", "action": "Highlight White Card, Full VIC manual/auto licence & own car"},
+        {"name": "Robert Half", "track": "A", "focus": "Melbourne IT infrastructure, M365 & service desk contracts", "action": "Lead with 660k-user DoE VIC M365/Entra & Intune delivery"},
     ],
 }
 
@@ -234,6 +281,22 @@ def infer_channel(l: dict) -> str:
     return "direct"
 
 
+ATS_PORTAL_TIPS = {
+    "PageUp": "PageUp portal: check for VPS/Council STAR KSC & 7 VPS Values; single-column A4 PDF or DOCX.",
+    "Workday": "Workday: manually audit autofilled employment dates & ACMA/White Card fields before submitting.",
+    "Taleo": "Oracle Taleo: prefer .docx if accepted; verify every parsed date and knockout question.",
+    "SuccessFactors": "SuccessFactors: complete all mandatory profile & work-rights knockout fields.",
+    "Greenhouse": "Greenhouse: Talent Matching does not auto-reject; match top 5-8 JD keywords in top third.",
+    "Lever": "Lever: concise single-column PDF + direct hiring-manager outreach boosts screen rate.",
+    "JobAdder": "Agency CRM (JobAdder): submit online then phone the Melbourne desk within 4 business hours.",
+    "Bullhorn": "Agency CRM (Bullhorn): call consultant within 4h confirming tickets, vehicle & immediate start.",
+    "SEEK_Native": "SEEK: answer all must-have screening questions (up to 8); apply within 72h of posting.",
+    "Employment_Hero": "Employment Hero: verify casual conversion & Award rate; complete all screening prompts.",
+    "Expr3ss": "Expr3ss!: expect a behavioural/culture survey; answer concisely in plain Australian English.",
+    "Springboard": "Springboard: complete structured questions carefully; watch for ScoutAI keyword alignment.",
+}
+
+
 def compute_priority_score(l: dict) -> int:
     tier = l["priority_tier"]
     tier_bonus = {1: 1000, 2: 500, 3: 0}.get(tier, 0)
@@ -250,6 +313,13 @@ def compute_priority_score(l: dict) -> int:
         urgency_bonus += 8
     if l.get("is_new"):
         urgency_bonus += 5
+    fresh_tier = l.get("freshness_tier")
+    if fresh_tier == "hot_72h":
+        urgency_bonus += 18
+    elif fresh_tier == "fresh_7d":
+        urgency_bonus += 6
+    elif fresh_tier == "stale_ghost":
+        urgency_bonus -= 15
     knockout_penalty = 15 if l.get("knockout_warning") else 0
     return tier_bonus + near_bonus + fit_bonus + urgency_bonus - knockout_penalty
 
@@ -369,6 +439,22 @@ def build_outreach(l: dict, profile: dict[str, str]) -> dict[str, str]:
 
 def enrich_listing(l: dict, today_date: date) -> dict:
     closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
+    first_seen_str = str(l.get("posted") or l["first_seen"])[:10]
+    try:
+        ref_posted = date.fromisoformat(first_seen_str)
+    except ValueError:
+        ref_posted = date.fromisoformat(l["first_seen"])
+    freshness_days = max(0, (today_date - ref_posted).days)
+    l["freshness_days"] = freshness_days
+    if freshness_days <= 3:
+        l["freshness_tier"] = "hot_72h"
+    elif freshness_days <= 7:
+        l["freshness_tier"] = "fresh_7d"
+    elif freshness_days < 14:
+        l["freshness_tier"] = "aging_14d"
+    else:
+        l["freshness_tier"] = "stale_ghost"
+
     l["is_new"] = (today_date - date.fromisoformat(l["first_seen"])).days <= 1
     l["closes_in"] = (closes - today_date).days if closes else None
     l["cover_text"] = (
@@ -380,6 +466,24 @@ def enrich_listing(l: dict, today_date: date) -> dict:
     ch_type = infer_channel(l)
     l["channel_type"] = ch_type
     l["priority_tier"] = l.get("priority_tier") or CHANNEL_TIER_MAP[ch_type]
+
+    ats_plat = l.get("ats_platform") or job_scout.detect_ats_platform(
+        str(l.get("apply_url") or ""), str(l.get("source") or "")
+    )
+    l["ats_platform"] = ats_plat
+    l["ats_tip"] = ATS_PORTAL_TIPS.get(ats_plat, "Direct portal: verify knockout questions and exact JD keywords in top third.")
+    is_ag = bool(l.get("is_agency")) or job_scout.is_melbourne_agency(
+        str(l.get("company") or ""), str(l.get("notes") or "")
+    )
+    l["is_agency"] = is_ag
+    l["work_refusal_gate"] = (l.get("track") == "B")
+    company_clean = str(l.get("company") or "").strip()
+    l["abn_lookup_url"] = (
+        f"https://abr.business.gov.au/Search/ResultsActive?SearchText={quote(company_clean)}"
+        if company_clean
+        else ""
+    )
+
     if "pool_warning" not in l:
         l["pool_warning"] = (
             "Generic SEEK search / high-applicant pool — pair with direct outreach"
@@ -389,11 +493,12 @@ def enrich_listing(l: dict, today_date: date) -> dict:
     if not l.get("outreach_target"):
         l["outreach_target"] = f"Hiring Manager — {l['company']}"
     if not l.get("outreach_hint"):
-        l["outreach_hint"] = (
-            f"Apply directly and follow up with {l['company']} hiring team."
-            if l["priority_tier"] == 1
-            else f"Apply via SEEK and pair with direct outreach to {l['company']}."
-        )
+        if is_ag:
+            l["outreach_hint"] = f"Agency role ({l['company']}): submit online then phone the local Melbourne desk within 4 business hours."
+        elif l["priority_tier"] == 1:
+            l["outreach_hint"] = f"Apply directly and follow up with {l['company']} hiring team at Day 3-4."
+        else:
+            l["outreach_hint"] = f"Apply via {l.get('source') or 'SEEK'} (<72h priority) and pair with direct outreach to {l['company']}."
 
     l["priority_score"] = compute_priority_score(l)
     profile = _pitch_profile(l)
@@ -405,7 +510,10 @@ def enrich_listing(l: dict, today_date: date) -> dict:
 def build_followup(r: dict) -> dict[str, str] | None:
     age = int(r.get("age_days") or 0)
     status = r.get("status", "applied")
-    if age < 7 and status not in ("screen", "technical", "final", "offer"):
+    ch = str(r.get("channel") or "").lower()
+    fast_ch = ch in ("direct", "warm", "recruiter", "referral", "agency")
+    min_age = 3 if fast_ch else 7
+    if age < min_age and status not in ("screen", "technical", "final", "offer"):
         return None
 
     company = r["company"]
@@ -491,12 +599,17 @@ def main() -> None:
             doc_url = ""
             last_backend_sync = ""
 
+    pbas_summary = job_cli.compute_pbas_report(active + archive, month=t.strftime("%Y-%m"))
+    audit_14d = job_cli.compute_14d_audit(active, archive, days=14, ref_date=t)
+
     state = {
         "today": t.isoformat(),
         "generated": datetime.now(ZoneInfo("Australia/Melbourne")).strftime("%d %b %Y %H:%M"),
         "active": active,
         "listings": listings,
         "metrics": metrics(active + archive),
+        "pbas": pbas_summary,
+        "strategy_audit": audit_14d,
         "archived": len(archive),
         "archive_sample": archive_sample,
         "last_run": last,

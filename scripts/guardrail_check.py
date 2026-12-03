@@ -78,6 +78,35 @@ _SECRET_CFG_KEYS = {
     "jcc_passphrase",
 }
 
+# Anti-AI-Slop patterns (from 2026 AU recruitment research: 49-62% hiring managers
+# reject suspected unpersonalized AI text containing stock LLM openers/buzzwords).
+AI_SLOP_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("stock opener: writing to express", re.compile(r"\bi\s+am\s+writing\s+to\s+express\s+my\b", re.I)),
+    ("stock opener: fast-paced digital landscape", re.compile(r"\bin\s+today'?s\s+fast[- ]paced\b", re.I)),
+    ("buzzword: synergistic/synergised", re.compile(r"\bsynerg(?:istic|is(?:e|ed|es|ing)|iz(?:e|ed|es|ing))\b", re.I)),
+    ("buzzword: results-driven professional", re.compile(r"\bresults[- ]driven\s+professional\b", re.I)),
+    ("buzzword: proven track record of excellence", re.compile(r"\bproven\s+track\s+record\s+of\s+excellence\b", re.I)),
+    ("buzzword: dynamic self-starter", re.compile(r"\bdynamic\s+self[- ]starter\b", re.I)),
+    ("buzzword: hit the ground running", re.compile(r"\bhit\s+the\s+ground\s+running\b", re.I)),
+    ("buzzword: spearheaded", re.compile(r"\bspearheaded\b", re.I)),
+    ("buzzword: leveraged", re.compile(r"\bleveraged\b", re.I)),
+    ("buzzword: championed", re.compile(r"\bchampioned\b", re.I)),
+    ("buzzword: passionate about driving", re.compile(r"\bpassionate\s+about\s+driving\b", re.I)),
+    ("formulaic contrast: not only ... but also", re.compile(r"\bnot\s+only\s+did\s+i\b.{1,120}\bbut\s+i\s+also\b", re.I | re.S)),
+]
+
+
+def scan_ai_slop(text: str) -> list[str]:
+    """Return list of Anti-AI-Slop phrase/pattern hits found in draft text."""
+    if not text:
+        return []
+    hits: list[str] = []
+    for label, rx in AI_SLOP_PATTERNS:
+        m = rx.search(text)
+        if m:
+            hits.append(f"{label} ('{m.group(0).strip()}')")
+    return hits
+
 
 def _decode_utf16_hex(hex_str: str) -> str:
     cleaned = re.sub(r"\s+", "", hex_str)
@@ -714,7 +743,25 @@ def main() -> int:
         default=Path(__file__).resolve().parent.parent,
         help="Repository root directory",
     )
+    parser.add_argument(
+        "--check-slop",
+        type=Path,
+        default=None,
+        help="Optional text/markdown file to audit against Anti-AI-Slop patterns",
+    )
     args = parser.parse_args()
+    if args.check_slop is not None:
+        if not args.check_slop.exists():
+            print(f"FAIL: file not found: {args.check_slop}", file=sys.stderr)
+            return 1
+        hits = scan_ai_slop(args.check_slop.read_text(encoding="utf-8", errors="replace"))
+        if hits:
+            print(f"FAIL: {len(hits)} Anti-AI-Slop hit(s) in {args.check_slop}:", file=sys.stderr)
+            for h in hits:
+                print(f"  - {h}", file=sys.stderr)
+            return 1
+        print(f"OK: Anti-AI-Slop check passed ({args.check_slop})")
+        return 0
     violations = validate_all(args.root)
     if violations:
         print(f"FAIL: {len(violations)} guardrail violation(s) detected:", file=sys.stderr)

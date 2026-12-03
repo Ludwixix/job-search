@@ -28,7 +28,21 @@ Every application passes two gates:
 - **Language:** Australian English (`organise`, `optimise`, `standardised`, `licences`, `centre`), direct and plain tone — avoid US hyperbole.
 - **Work Rights Line:** Always state explicitly near contact info: `Australian Citizen (Full, Unrestricted Work Rights)`.
 - **One-Line Employer Context Statement:** Under each role/client, include a brief context line (scale, industry, user count) so unfamiliar Australian employers immediately grasp scope (e.g., *Australia's largest K–12 educational Microsoft 365 tenancy — 660,000+ active users*).
-- **Government (APS / State Gov / VicGov) Roles:** Keep the resume focused on career history/impact; put capability pitches or selection criteria in a **separate Statement of Claims / Pitch** document using STAR within strict word limits.
+- **Government (APS / State Gov / VicGov) Roles:** Keep the resume focused on career history/impact; put capability pitches or selection criteria in a **separate Statement of Claims / Pitch** document using STAR (60–70% Action, first person `"I"`) within strict word limits:
+  - **Victorian Public Service (VPS — `careers.vic.gov.au`):** Align to the VPS Capability Framework + **7 Victorian Public Sector Values** (*Responsiveness, Integrity, Impartiality, Accountability, Respect, Leadership, Human Rights*). Explicitly answer *Personal Qualities* criteria with real STAR examples, not adjectives.
+  - **Victorian Councils, Universities, Education & Public Health:** Expect PageUp portals and structured written STAR KSC responses (typically 250–400 words per criterion).
+  - **Federal APS (`APSJobs`):** Align to the **Integrated Leadership System (ILS)** five clusters (*Shapes Strategic Thinking, Achieves Results, Cultivates Productive Working Relationships, Exemplifies Personal Drive and Integrity, Communicates with Influence*) in a 1–2 page PageUp Pitch. Never mix APS ILS language into a Victorian VPS application.
+- **ACMA Open Cabler Note:** Basic Open Registration covers telephony only since July 2012. Verify active Structured, Optical Fibre, and Coaxial endorsements via TITAB before claiming non-telephony cabling compliance.
+
+---
+
+## 3B. Repeatable 5-Step Keyword & Semantic Placement Method
+Unedited master resumes miss ~65% of JD keywords on average. Execute this loop on every Track A application (and streamlined for Track B):
+1. **Extract & Classify:** Split the JD into (i) Mandatory Credentials, (ii) Core Operational Nouns, (iii) Action Verbs, (iv) Scope Signals.
+2. **Truthfulness Gate:** Cross-check 100% against `profile/master_profile.md` & `profile/star_stories.md`. Drop unheld skills; frame verified near-equivalents honestly.
+3. **Top-Third Placement:** Embed the top 5–8 exact-match phrases in the Professional Summary and Hard Skills snapshot.
+4. **Contextual Bullet Integration:** Place every prioritized technical keyword inside an action-and-outcome XYZ bullet (never dump isolated keywords).
+5. **Acronym & Full-Term Parity:** Include both full term and acronym once naturally (e.g., `Microsoft 365 (M365)`, `Australian Communications and Media Authority (ACMA)`).
 
 ---
 

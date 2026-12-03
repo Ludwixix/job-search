@@ -53,6 +53,30 @@ USER_AGENT = (
 
 SEEK_API = "https://www.seek.com.au/api/jobsearch/v5/search"
 CASUAL_FLOOR = 33.05
+NATIONAL_MIN_WAGE = 26.44  # Fair Work National Minimum Wage from 1 July 2026
+
+# Scamwatch / NASC 2026 AU job-scam red-flag detector
+SCAM_RED_FLAG_RE = re.compile(
+    r"(?:\bwhatsapp\s+(?:only|interview|to\s+apply)\b|"
+    r"\btelegram\s+(?:only|interview|to\s+apply|channel)\b|"
+    r"\b(?:apply|contact|message|reach)(?:\s+us)?\s+(?:via|on)\s+(?:whatsapp|telegram)\b|"
+    r"\b(?:crypto|usdt|bitcoin|payid)\s+(?:top[- ]?up|deposit|fee|recharge)\b|"
+    r"\b(?:upfront|registration|training)\s+fee\s+(?:required|payable)\b|"
+    r"\b(?:product[- ]?rating|listing[- ]?optimi[sz]ation|app[- ]?boosting)\s+(?:task|job|role)\b|"
+    r"\b(?:receive\s+and\s+forward|transfer)\s+(?:funds|money|payments)\s+(?:through|via)\s+(?:your\s+)?(?:personal\s+)?bank\b|"
+    r"\b(?:send|provide|submit|upload)\s+(?:your\s+)?(?:tfn|tax\s+file\s+number|passport|medicare|bank\s+details)\b.{0,40}\b(?:before|prior\s+to)\s+(?:an?\s+)?(?:interview|written\s+offer|offer)\b)",
+    re.I,
+)
+
+# Documented Melbourne recruitment & labour-hire agencies (Track A IT & Track B Industrial)
+MELBOURNE_AGENCY_RE = re.compile(
+    r"\b(chandler\s+macleod|adecco|hays|randstad|programmed|drake\s+international|"
+    r"staff\s+australia|synergie|labour\s+solutions|robert\s+half|paxus|"
+    r"talent\s+international|michael\s+page|hudson|akkodis|modis|peoplebank|"
+    r"finite\s+(?:it|group)|halcyon\s+knights|wise\s+recruitments|labour\s+hire\s+and\s+recruitment|"
+    r"crew\s+services\s+group|vc\s+solutions)\b",
+    re.I,
+)
 
 # Guardrail regexes (aligned with scripts/guardrail_check.py)
 FORBIDDEN_RE = re.compile(
@@ -164,6 +188,9 @@ SEEK_QUERIES: list[tuple[str, str]] = [
     ("A", "Desktop Support Systems Administrator"),
     ("A", "Field Technician Cabling Telecommunications"),
     ("A", "IT Support Government Education"),
+    ("A", "BMS HVAC Controls Technician Network"),
+    ("A", "CCTV Access Control Cabling Technician"),
+    ("A", "Managed Service Provider MSP IT Support"),
     ("B", "Storeperson Warehouse Melbourne"),
     ("B", "Delivery Driver Van Melbourne"),
     ("B", "Facilities Maintenance White Card"),
@@ -302,22 +329,73 @@ def extract_linkedin_id(url: str) -> str:
     return m.group(1) if m else ""
 
 
+def detect_ats_platform(url: str, source: str = "") -> str:
+    """Identify the ATS / portal platform from the canonical job ad URL and source."""
+    u = (url or "").lower()
+    src = (source or "").lower()
+    if "pageuppeople.com" in u or "careers.vic.gov.au" in u or ".vic.gov.au" in u or "council" in src:
+        return "PageUp"
+    if "myworkdayjobs.com" in u or "workday.com" in u:
+        return "Workday"
+    if "successfactors." in u or "performancemanager" in u:
+        return "SuccessFactors"
+    if "taleo.net" in u:
+        return "Taleo"
+    if "greenhouse.io" in u:
+        return "Greenhouse"
+    if "lever.co" in u:
+        return "Lever"
+    if "ashbyhq.com" in u:
+        return "Ashby"
+    if "jobadder.com" in u:
+        return "JobAdder"
+    if "bullhorn" in u:
+        return "Bullhorn"
+    if "employmenthero.com" in u or "ehcareers" in u:
+        return "Employment_Hero"
+    if "expr3ss.com" in u:
+        return "Expr3ss"
+    if "springboard" in u or "applynow.net.au" in u:
+        return "Springboard"
+    if "smartrecruiters.com" in u:
+        return "SmartRecruiters"
+    if "icims.com" in u:
+        return "iCIMS"
+    if "seek.com" in u:
+        return "SEEK_Native"
+    if "linkedin.com" in u:
+        return "LinkedIn"
+    if "jora.com" in u:
+        return "Jora"
+    if "ethicaljobs.com.au" in u:
+        return "EthicalJobs"
+    return "Direct_Portal"
+
+
+def is_melbourne_agency(company: str, notes: str = "") -> bool:
+    return bool(MELBOURNE_AGENCY_RE.search(f"{company or ''} {notes or ''}"))
+
+
+def has_scam_red_flags(text: str) -> bool:
+    return bool(SCAM_RED_FLAG_RE.search(text or ""))
+
+
 def _violates_casual_pay_floor(wtype: str, pay: str, role: str, notes: str) -> bool:
     context = f"{wtype} {pay} {role} {notes}"
-    if not CASUAL_WORD_RE.search(context):
-        return False
+    is_casual = bool(CASUAL_WORD_RE.search(context))
+    floor = CASUAL_FLOOR if is_casual else NATIONAL_MIN_WAGE
     pay_text = f"{pay} {notes}"
     for m in HOURLY_RATE_RE.finditer(pay_text):
         for g in (m.group(1), m.group(2)):
             if g is None:
                 continue
-            if float(g) < CASUAL_FLOOR:
+            if float(g) < floor:
                 return True
     for m in DAILY_RATE_RE.finditer(pay_text):
         for g in (m.group(1), m.group(2)):
             if g is None:
                 continue
-            if (float(g) / 8.0) < CASUAL_FLOOR:
+            if (float(g) / 8.0) < floor:
                 return True
     return False
 
@@ -459,7 +537,7 @@ def classify_and_score_candidate(cand: dict[str, Any]) -> tuple[bool, str, int, 
         return (False, "A", 0, 0)
 
     blob = f"{company} {role} {notes} {pay}"
-    if FORBIDDEN_RE.search(blob) or HOSPITALITY_RE.search(blob) or DISALLOWED_RE.search(blob):
+    if FORBIDDEN_RE.search(blob) or HOSPITALITY_RE.search(blob) or DISALLOWED_RE.search(blob) or has_scam_red_flags(blob):
         return (False, "A", 0, 0)
     if _violates_casual_pay_floor(wtype, pay, role, notes):
         return (False, "A", 0, 0)
@@ -1286,6 +1364,13 @@ def run_job_scout(
             cand_id = f"{cand_id}-{hashlib.md5(canon_url.encode()).hexdigest()[:6]}"
         seen_ids.add(cand_id)
 
+        ats_plat = detect_ats_platform(canon_url, str(c.get("source") or ""))
+        agency_flag = is_melbourne_agency(company, notes)
+        default_hint = (
+            f"Agency role ({company}): submit online then phone the local Melbourne desk within 4 business hours."
+            if agency_flag
+            else f"Apply via direct ad link ({c.get('source', 'portal')}), then follow up with {company}'s hiring manager on LinkedIn."
+        )
         row: dict[str, Any] = {
             "id": cand_id,
             "track": track,
@@ -1300,6 +1385,8 @@ def run_job_scout(
             "channel_type": ch_type,
             "priority_tier": 1 if ch_type in DIRECT_CHANNEL_TYPES else 2,
             "source": str(c.get("source") or "Direct"),
+            "ats_platform": ats_plat,
+            "is_agency": agency_flag,
             "resume_pdf": res_pdf,
             "cover_letter_pdf": cov_pdf,
             "posted": c.get("posted") or today_iso,
@@ -1312,7 +1399,7 @@ def run_job_scout(
             "gaps": "Verify exact duties & salary band on live ad before submitting.",
             "pool_warning": None,
             "outreach_target": f"{company} — IT / Hiring Manager" if track == "A" else f"{company} — Operations / Site Manager",
-            "outreach_hint": f"Apply via direct ad link ({c.get('source', 'portal')}), then follow up with {company}'s hiring manager on LinkedIn.",
+            "outreach_hint": default_hint,
         }
         kept.append(row)
         added.append(row)
