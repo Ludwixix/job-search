@@ -37,7 +37,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +53,10 @@ USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
 REQUEST_GAP_S = 1.5
 MAX_RETRIES = 3
 BACKOFF_BASE_S = 2.0
+# Freshness gate: only ingest ads posted within the last N days. SEEK ads
+# older than this are overwhelmingly closed; the dashboard hides anything
+# unverified for 14 days, so ingesting old ads just creates ghosts.
+MAX_AGE_DAYS = 7
 
 # Default search queries (mirrors job_scout.py SEEK_QUERIES intent).
 DEFAULT_QUERIES: list[tuple[str, str]] = [
@@ -109,11 +113,44 @@ def search_seek(keywords: str, *, location: str = "Melbourne VIC",
     return (json.loads(raw) or {}).get("data") or []
 
 
+def _parse_listing_date(raw: str) -> "datetime | None":
+    """Parse SEEK listingDate values: ISO timestamps and relative labels
+    like '3d ago', '10h ago', 'Just now'. None if unparseable."""
+    raw = str(raw or "").strip()
+    if not raw:
+        return None
+    # Relative forms from the search API.
+    m = re.match(r"(\d+)\s*([dhm])\s*a?g?o?", raw, re.I)
+    if m:
+        n, unit = int(m.group(1)), m.group(2).lower()
+        delta = {"d": 86400, "h": 3600, "m": 60}[unit] * n
+        return datetime.now().astimezone() - timedelta(seconds=delta)
+    if raw.lower().startswith("just"):
+        return datetime.now().astimezone()
+    # ISO forms: 2026-12-01T08:00:00Z / 2026-12-01 08:00:00 / 2026-12-01
+    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+        try:
+            dt = datetime.strptime(raw.replace("+00:00", "Z"), fmt)
+            return dt if dt.tzinfo is None else dt.astimezone()
+        except ValueError:
+            continue
+    try:
+        return datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
 def search_rows(track_hint: str, keywords: str, *, pages: int,
                 location: str) -> list[dict]:
-    """Enumerate search rows across pages. Returns normalised candidate dicts."""
+    """Enumerate search rows across pages. Returns normalised candidate dicts.
+
+    Freshness gate: only ads posted within MAX_AGE_DAYS are returned. An ad
+    with an unparseable/missing date is treated as too old (fail-closed) -
+    better to miss a marginal ad than ingest ghosts.
+    """
     out: list[dict] = []
     seen: set[str] = set()
+    cutoff = datetime.now().astimezone() - timedelta(days=MAX_AGE_DAYS)
     for page in range(1, pages + 1):
         try:
             rows = search_seek(keywords, location=location, page=page)
@@ -125,6 +162,11 @@ def search_rows(track_hint: str, keywords: str, *, pages: int,
         for j in rows:
             jid = str(j.get("id") or "").strip()
             if not jid.isdigit() or jid in seen:
+                continue
+            # Freshness gate: skip ads older than MAX_AGE_DAYS (or with no
+            # parseable date - fail closed).
+            listed_dt = _parse_listing_date(str(j.get("listingDate") or ""))
+            if listed_dt is None or listed_dt < cutoff:
                 continue
             seen.add(jid)
             locs = j.get("locations") or []
@@ -200,17 +242,29 @@ def extract_ad_text(html: str) -> str:
 
 
 def fetch_ad(jid: str) -> dict:
-    """Fetch one job ad. Returns {url, ad_text, fetched, error}."""
+    """Fetch one job ad. Returns {url, ad_text, fetched, error, live}.
+
+    `live` is True only when SEEK served a real ad page (HTTP 200 with ad
+    content). A 404/410 or a redirect to the search page means the ad is
+    closed - recorded as not live so the merge can drop it.
+    """
     url = SEEK_JOB_URL.format(jid=jid)
     try:
         html = http_get(url, accept="text/html", timeout=15)
         text = extract_ad_text(html)
-        if len(text) < 200:
-            return {"url": url, "ad_text": text, "fetched": False,
-                    "error": f"ad text too short ({len(text)} chars)"}
-        return {"url": url, "ad_text": text, "fetched": True, "error": ""}
+        # Closed-ad signatures: SEEK serves a short page with no ad body.
+        closed = ("no longer available" in html.lower()
+                  or "this job has been filled" in html.lower()
+                  or len(text) < 200)
+        return {"url": url, "ad_text": "" if closed else text,
+                "fetched": not closed, "live": not closed,
+                "error": "" if not closed else "ad closed or empty"}
+    except urllib.error.HTTPError as exc:
+        return {"url": url, "ad_text": "", "fetched": False,
+                "live": exc.code not in (404, 410), "error": f"HTTP {exc.code}"}
     except Exception as exc:  # noqa: BLE001
-        return {"url": url, "ad_text": "", "fetched": False, "error": str(exc)[:200]}
+        return {"url": url, "ad_text": "", "fetched": False,
+                "live": None, "error": str(exc)[:200]}
 
 
 # --- Merge --------------------------------------------------------------------
@@ -242,7 +296,7 @@ def merge_listings(existing: list[dict], candidates: list[dict],
                   or 33.05)
 
     by_hint = {str(l.get("id_hint")): l for l in existing}
-    added = updated = dropped = 0
+    added = updated = dropped = archived = 0
     for c in candidates:
         hint = c["id_hint"]
         ad = ads.get(c["seek_id"], {})
@@ -254,13 +308,24 @@ def merge_listings(existing: list[dict], candidates: list[dict],
                 continue
         if hint in by_hint:
             row = by_hint[hint]
+            if ad.get("live") is False:
+                # SEEK confirms the ad is closed - archive it so the
+                # dashboard hides it on evidence, not just a stale timer.
+                if row.get("status") != "archived":
+                    row["status"] = "archived"
+                    row["archived_reason"] = "SEEK ad closed"
+                    row["last_verified"] = datetime.now().strftime("%Y-%m-%d")
+                    archived += 1
+                continue
             if ad.get("ad_text") and not row.get("description"):
                 row["description"] = ad["ad_text"]
                 updated += 1
-            # refresh volatile fields
+            # refresh volatile fields + liveness
             for k in ("pay", "type", "location", "posted", "notes"):
                 if c.get(k):
                     row[k] = c[k]
+            if ad.get("live"):
+                row["last_verified"] = datetime.now().strftime("%Y-%m-%d")
         else:
             row = {k: v for k, v in c.items() if k not in ("seek_id",)}
             if ad.get("ad_text"):
@@ -276,7 +341,7 @@ def merge_listings(existing: list[dict], candidates: list[dict],
             existing.append(row)
             by_hint[hint] = row
             added += 1
-    return existing, added, updated, dropped
+    return existing, added, updated, dropped, archived
 
 
 # --- Main ---------------------------------------------------------------------
@@ -342,12 +407,12 @@ def main() -> int:
         return 0
 
     existing = load_listings()
-    merged, added, updated, dropped = merge_listings(existing, candidates, ads)
+    merged, added, updated, dropped, archived = merge_listings(existing, candidates, ads)
     tmp = LISTINGS_FILE.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(LISTINGS_FILE)
-    print(f"merged: +{added} new, {updated} updated, {dropped} dropped (below pay floor) "
-          f"({len(merged)} total)")
+    print(f"merged: +{added} new, {updated} updated, {dropped} dropped (pay floor), "
+          f"{archived} archived (ad closed) ({len(merged)} total)")
     return 0
 
 
