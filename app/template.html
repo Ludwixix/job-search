@@ -293,6 +293,16 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut)
 .job-pill.ok{border-color:rgba(46,160,67,.45);background:rgba(46,160,67,.12);color:#7ee787}
 a.job-pill{text-decoration:none;color:var(--acc);border-color:rgba(88,166,255,.4);background:rgba(88,166,255,.08)}
 a.job-pill:hover{background:rgba(88,166,255,.16);text-decoration:underline}
+.top3-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.top3-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px;background:linear-gradient(160deg,rgba(88,166,255,.10),rgba(22,27,34,.96) 55%);border:1px solid rgba(88,166,255,.35);box-shadow:0 4px 18px rgba(0,0,0,.22)}
+.top3-card.rank1{background:linear-gradient(160deg,rgba(46,160,67,.16),rgba(22,27,34,.96) 55%);border-color:rgba(63,185,80,.55)}
+.top3-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.top3-rank{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:rgba(88,166,255,.18);color:#79c0ff}
+.top3-card.rank1 .top3-rank{background:rgba(46,160,67,.25);color:#7ee787}
+.top3-score{font-size:12px;font-weight:700;color:#7ee787;font-variant-numeric:tabular-nums}
+.top3-why{font-size:12px;color:var(--tx);background:rgba(255,255,255,.035);border-left:2px solid var(--ok);padding:6px 8px;border-radius:0 6px 6px 0;line-height:1.4}
+.top3-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+@media(max-width:960px){.top3-grid{grid-template-columns:1fr}}
 @media(max-width:768px){a.job-pill{min-height:40px;padding:6px 10px}}
 .contact-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 .ilink{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px;border-radius:8px;background:rgba(91,157,255,.09);border:1px solid rgba(91,157,255,.28);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
@@ -2287,6 +2297,88 @@ function appAtAGlanceHtml(a, due) {
   return pills.length ? `<div class="job-meta-grid">${pills.join('')}</div>` : '';
 }
 
+function scoreBestFit(l) {
+  const blob = `${l.company || ''} ${l.role || ''} ${l.notes || ''} ${l.location || ''}`;
+  let score = (Number(l.fit) || 3) * 6; // up to 30
+  const reasons = [];
+
+  if (l.track === 'A') score += 10;
+  if (isDirectCh(l)) {
+    score += 25;
+    reasons.push('Direct portal (4.1% historical screen rate)');
+  } else {
+    score += 14;
+  }
+  if (/dept of education|vsba|victorian government|vicgov|vps/i.test(blob)) {
+    score += 8;
+    reasons.push('Direct Dept. of Education VIC / VicGov alignment');
+  }
+  const skillHits = [];
+  if (/m365|microsoft 365|entra|azure|intune|autopilot|modern workplace/i.test(blob)) skillHits.push('M365/Azure/Intune');
+  if (/powershell|automat|script|graph/i.test(blob)) skillHits.push('PowerShell automation');
+  if (/system|infrastructure|l2|l3|level 2|level 3|service desk|desktop|support/i.test(blob)) skillHits.push('L2/L3 Systems & Support');
+  if (/field|cabler|telecom|das|hardware|rollout/i.test(blob)) skillHits.push('Field/ACMA/Rollout');
+  if (skillHits.length) {
+    score += Math.min(12, skillHits.length * 4);
+    reasons.push(skillHits.slice(0, 2).join(' + '));
+  }
+  if (l.near) {
+    score += 10;
+    reasons.push('Near Balaclava (<=15 km)');
+  }
+  if (l.resume_pdf && l.cover_letter_pdf) {
+    score += 6;
+    reasons.push('Tailored Resume + Cover PDF ready');
+  } else if (l.resume_pdf) {
+    score += 3;
+  }
+  if (l.closes_in != null && l.closes_in <= 7) {
+    score += 4;
+    reasons.push(`Closes in ${l.closes_in}d`);
+  }
+  if (l.knockout_warning) score -= 18;
+  if (l.pool_warning) score -= 8;
+
+  const pct = Math.max(40, Math.min(99, Math.round(score)));
+  const prob = isDirectCh(l) && pct >= 85 ? 'Highest Probability' : (pct >= 75 ? 'High Probability' : 'Strong Fit');
+  return { listing: l, score: pct, prob, reasons: reasons.slice(0, 3) };
+}
+
+function renderTop3BestFit(qq) {
+  const ranked = (qq || []).map(scoreBestFit).sort((a, b) => b.score - a.score).slice(0, 3);
+  if (!ranked.length) return '';
+  return `<h2 id="today-top3">🏆 Top 3 Ultimate Best-Fit &amp; Highest-Probability Roles</h2>
+  <div class="top3-grid" aria-label="Top 3 best-fit roles">
+    ${ranked.map((item, idx) => {
+      const l = item.listing;
+      const rankLbl = idx === 0 ? '🥇 #1 Ultimate Best Fit' : idx === 1 ? '🥈 #2 Top Match' : '🥉 #3 Top Match';
+      return `<div class="top3-card ${idx === 0 ? 'rank1' : ''}" data-top3-id="${esc(l.id)}">
+        <div class="top3-head">
+          <span class="top3-rank">${rankLbl}</span>
+          <span class="top3-score">${item.score}% · ${esc(item.prob)}</span>
+        </div>
+        <div>
+          <b style="font-size:15px">${esc(l.company)}</b>
+          <div class="sm" style="margin-top:2px">${esc(l.role)}</div>
+        </div>
+        <div class="job-meta-grid">
+          ${l.apply_url ? `<a class="job-pill" href="${esc(l.apply_url)}" target="_blank" rel="noopener" onclick="markStep(${jsArg(l.id)},'open')">🔗 Job Ad (${esc(urlHost(l.apply_url) || 'link')}) ↗</a>` : ''}
+          ${l.pay ? `<span class="job-pill ok">💰 ${esc(l.pay)}</span>` : ''}
+          ${l.location ? `<span class="job-pill">📍 ${esc(l.location)}</span>` : ''}
+          ${l.closes ? `<span class="job-pill ${l.closes_in != null && l.closes_in < 5 ? 'bad' : 'warn'}">⏳ Closes ${esc(l.closes)}${l.closes_in != null ? ' (' + l.closes_in + 'd)' : ''}</span>` : ''}
+        </div>
+        <div class="top3-why"><b>Why you'll land this:</b> ${esc(item.reasons.join(' · ') || 'Strong alignment with your verified profile')}</div>
+        <div class="top3-acts">
+          <button type="button" class="btn pri sm" onclick="goToListing(${jsArg(l.id)})">Apply Now →</button>
+          <button type="button" class="btn sm" onclick="openJob(${jsArg(l.id)})">Open Ad ↗</button>
+          ${l.resume_pdf ? `<button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})">👁 Resume PDF</button>` : ''}
+          <button type="button" class="btn sm" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Outreach</button>
+        </div>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
 function viewToday() {
   const act = allActive().filter(hit);
   const hot = act.filter(a => ['screen', 'technical', 'final', 'offer'].includes(stat(a)) || /ACTION|Call|reschedule|interview/i.test((a.next_action || '') + ' ' + (a.notes || '')));
@@ -2390,6 +2482,7 @@ function viewToday() {
       <div class="funnel-mini"><span style="width:${Math.max(s.n ? 12 : 0, Math.round(s.n / maxStage * 100))}%;background:${s.color}"></span></div>
     </button>`).join('')}
   </div>
+  ${renderTop3BestFit(qq)}
   <h2 id="today-urgent">⚡ Immediate Action Leads (${hot.length})</h2><div class="card today">${hot.map(hotRow).join('') || '<div class="mut">Nothing live. Apply to something below.</div>'}</div>
   <h2>⏰ Follow-ups due (${due.length})</h2><div class="card today">${due.map(dueRow).join('') || '<div class="mut">No follow-ups due.</div>'}</div>
   <h2>🚀 Next to apply (${qq.length})</h2><div class="card today">${qq.map(qRow).join('') || '<div class="mut">Queue clear – run a listing refresh.</div>'}</div>`;

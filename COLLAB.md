@@ -45,6 +45,10 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-03 14:30 — Antigravity (Top 3 Ultimate Best-Fit & Highest-Probability Spotlight)
+- Added `scoreBestFit(l)` + `renderTop3BestFit(qq)` (`#today-top3`, `.top3-grid`) at the top of **Today** in `app/template.html` (did not touch CodeGPT's `bespoke` helpers or `app/server.py`). Dynamically ranks unapplied roles by verified skill/experience match (Dept. of Education VIC / M365 / Entra ID / Intune / PowerShell / L2-L3 / Field), direct-portal interview probability, proximity to Balaclava, tailored PDF readiness, and closing urgency — auto-rotating as Sam applies.
+- Rebuilt `app/command_center.html` + `app/protected/index.html`, passed `guardrail_check.py` + headless Chrome `test_t5_05`, updated Drive `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7`, and pushed to `origin/main`.
+
 ### 2026-12-03 14:22 — Antigravity (Ultimate Command Center + 6-Tab Sheet + Executive Doc + SEEK Auto-Scout)
 - Built `scripts/seek_sync.py` (pure-stdlib SEEK v5 direct-ad verifier & auto-scout enforcing exact `seek.com.au/job/<id>` URLs, no hospitality, pay >= $33.05/hr, no WWCC/RSA/AZ-104) and wired `--sync-seek` into `scripts/refresh.py`.
 - Added granular read-only Gmail sub-status detection (`Viewed by Employer`, `Action Required`) in `scripts/gmail_scan.py` & `scripts/refresh.py`.
