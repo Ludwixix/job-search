@@ -1,0 +1,64 @@
+{
+  "_comment": "Single source of truth for generated documents. The generator validates every output against this file. Update here, never in the prompt.",
+  "candidate": {
+    "name": "Sam Ludwig",
+    "location": "Melbourne, VIC",
+    "phone": "0405 993 245",
+    "email": "sam.ludwig@gmail.com",
+    "linkedin": "linkedin.com/in/sam-ludwig"
+  },
+  "work_rights": {
+    "citizenship": "Australian Citizen (Full Work Rights)",
+    "licence": "Full Victorian Driver's Licence (Manual & Automatic) + own reliable vehicle",
+    "white_card": "Victorian Construction Induction (White Card - CPCCWHS101)",
+    "cabling": "ACMA Open Cabler Registration"
+  },
+  "experience": {
+    "it_years": 8,
+    "field_years": 2,
+    "earliest_verified_year": 2020,
+    "gap": {
+      "from": "May 2026",
+      "label_track_a": "Career Transition & Technical Consolidation",
+      "label_track_b": "Availability & Transition Period"
+    }
+  },
+  "certifications_held": [
+    "Microsoft Certified: Azure Fundamentals (AZ-900)",
+    "ITIL 4 Foundation",
+    "Certified ScrumMaster (CSM)",
+    "ISO 27001 Compliance Training"
+  ],
+  "certifications_never_claim": [
+    "AZ-104",
+    "RSA",
+    "WWCC",
+    "Working with Children",
+    "MS-102",
+    "MD-102",
+    "SC-300",
+    "CompTIA",
+    "Cisco CCNA"
+  ],
+  "education": [
+    "Diploma of Information Technology / Web Development - Coder Academy, Melbourne"
+  ],
+  "banned_phrases": [
+    "I am writing to",
+    "I am excited",
+    "I am confident in my ability",
+    "I am particularly drawn to",
+    "I look forward to",
+    "Thank you for considering",
+    "I would welcome the opportunity",
+    "as advertised",
+    "highly motivated",
+    "passionate about",
+    "dynamic self-starter",
+    "leverage",
+    "synergy",
+    "responsible for",
+    "tailored",
+    "ATS-optimised"
+  ]
+}

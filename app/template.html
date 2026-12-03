@@ -2746,6 +2746,8 @@ function viewQueue() {
           <span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span>
           <span class="badge">${CAT_ICONS[curCat] || '📂'} ${esc(curCat)}</span>
           ${l.ats_platform ? `<span class="badge" title="${esc(l.ats_tip || '')}">🏛️ ${esc(l.ats_platform.replace(/_/g, ' '))}</span>` : ''}
+          ${l.semantic_match && l.semantic_match.score != null ? `<span class="badge ${l.semantic_match.score >= 70 ? 'ok' : (l.semantic_match.score >= 50 ? 'warn' : '')}" title="Glass-box ATS Match (40% semantic, 25% title, 15% recency, 15% impact, 5% creds) · Matched: ${esc((l.semantic_match.matched || []).join(', ') || 'general')}${(l.semantic_match.gaps && l.semantic_match.gaps.length) ? ' · Gaps: ' + esc(l.semantic_match.gaps.join(', ')) : ''} · Format: ${esc(l.semantic_match.file_hint || '')}">🎯 Match ${l.semantic_match.score}%</span>` : ''}
+          ${l.semantic_match && l.semantic_match.docx_preferred ? '<span class="badge" title="DOCX parses at ~98% section accuracy vs ~81% for PDF on legacy/enterprise ATS">📝 DOCX advised</span>' : ''}
           ${l.freshness_tier === 'hot_72h' ? '<span class="badge ok">🔥 &lt;72h</span>' : (l.freshness_tier === 'stale_ghost' ? '<span class="badge warn">👻 14d+ Ghost Risk</span>' : '')}
           ${l.is_agency ? '<span class="badge warn">📞 Agency: call &lt;4h</span>' : ''}
           ${l.is_new ? '<span class="badge new">NEW</span>' : ''}

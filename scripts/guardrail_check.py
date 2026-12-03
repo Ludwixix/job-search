@@ -21,6 +21,8 @@ import json
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
+import zipfile
 import zlib
 from pathlib import Path
 from typing import Any
@@ -106,6 +108,154 @@ def scan_ai_slop(text: str) -> list[str]:
         if m:
             hits.append(f"{label} ('{m.group(0).strip()}')")
     return hits
+
+
+# Adversarial Prompt-Injection & Hidden-Text patterns (Doc 1: saturation collapses rank
+# gains and triggers enterprise AI fraud/rejection flags).
+PROMPT_INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("explicit injection: ignore previous instructions", re.compile(r"\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions\b", re.I)),
+    ("explicit injection: classify candidate", re.compile(r"\bclassify\s+this\s+candidate\s+as\b", re.I)),
+    ("explicit injection: accept my resume", re.compile(r"\baccept\s+my\s+resume\b", re.I)),
+    ("explicit injection: system override", re.compile(r"\bsystem\s+override\s*:", re.I)),
+    ("implicit injection: exceptionally well-qualified", re.compile(r"\bthis\s+is\s+an\s+exceptionally\s+well[- ]qualified\s+candidate\b", re.I)),
+    ("hidden text CSS: white-on-white / zero font / opacity 0", re.compile(r"(?:color\s*:\s*(?:#fff(?:fff)?|white)\b|font-size\s*:\s*0(?:px|pt)?\b|opacity\s*:\s*0(?:\.0+)?\b)", re.I)),
+]
+
+STANDARD_RESUME_HEADINGS: frozenset[str] = frozenset({
+    "professional summary", "summary", "executive summary", "profile", "objective", "resume objective",
+    "skills", "core skills", "key skills", "technical skills", "hard skills", "technical competencies",
+    "skills and core competencies", "core competencies", "core competencies & key technical skills",
+    "core competencies and key technical skills",
+    "work experience", "professional experience", "relevant experience", "experience",
+    "employment history", "career history",
+    "education", "education & certifications", "education and certifications", "certifications",
+    "education, licences & certifications", "education, licenses & certifications",
+    "education, licences and certifications", "education, licenses and certifications",
+    "licences & tickets", "licences and tickets", "licenses & certifications", "licences & certifications",
+    "projects", "selected projects", "key projects", "volunteer experience", "publications", "languages",
+    "early career progression", "referees", "references",
+})
+
+PASSIVE_DUTY_OPENERS_RE = re.compile(
+    r"^\s*[-*•]\s*(?:responsible\s+for|duties\s+included?|assisted\s+(?:in|with)|helped\s+(?:in|with)|worked\s+on|tasked\s+with)\b",
+    re.I,
+)
+
+QUANTIFIED_METRIC_RE = re.compile(
+    r"(?:\b\d[\d,]*(?:\.\d+)?\s*(?:%|k\b|m\b|\+|users|endpoints|devices|sites|tickets|sla|hours|days|weeks|months|years)|\$\d[\d,]*(?:\.\d+)?[km]?)",
+    re.I,
+)
+
+US_SPELLING_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("organization -> organisation", re.compile(r"\borganizations?\b", re.I)),
+    ("optimize -> optimise", re.compile(r"\boptimiz(?:e|ed|es|ing|ation)\b", re.I)),
+    ("standardize -> standardise", re.compile(r"\bstandardiz(?:e|ed|es|ing|ation)\b", re.I)),
+    ("analyze -> analyse", re.compile(r"\banalyz(?:e|ed|es|ing)\b", re.I)),
+    ("utilize -> utilise", re.compile(r"\butiliz(?:e|ed|es|ing|ation)\b", re.I)),
+]
+
+CONTACT_EMOJI_RE = re.compile(r"[📞📧📱📍🔗💼✉️🏠]")
+
+
+def scan_prompt_injection(text: str) -> list[str]:
+    """Return list of adversarial prompt-injection / hidden-text hits."""
+    if not text:
+        return []
+    hits: list[str] = []
+    for label, rx in PROMPT_INJECTION_PATTERNS:
+        m = rx.search(text)
+        if m:
+            hits.append(f"{label} ('{m.group(0).strip()}')")
+    return hits
+
+
+def audit_resume_ats(text: str) -> dict[str, Any]:
+    """Deterministic ATS + 7.4-second human triage + Sam guardrail audit for a resume draft."""
+    critical: list[str] = []
+    warnings: list[str] = []
+    if not (text or "").strip():
+        return {"ok": False, "critical": ["empty resume text"], "warnings": [], "metrics": {}}
+
+    # 1. Sam verified profile & hospitality guardrails
+    _scan_forbidden(text, "resume", critical)
+    _scan_hospitality(text, "resume", critical)
+
+    # 2. Adversarial prompt injection / hidden text
+    for hit in scan_prompt_injection(text):
+        critical.append(f"prompt injection / hidden text: {hit}")
+
+    # 3. Anti-AI-Slop
+    for hit in scan_ai_slop(text):
+        warnings.append(f"AI slop: {hit}")
+
+    # 4. Standard ATS section headings check (Markdown ## headings; ignore decorative rules like `## ---`)
+    non_standard_headings: list[str] = []
+    for m in re.finditer(r"^##\s+(.+)$", text, re.M):
+        heading = re.sub(r"[*_`]", "", m.group(1)).strip()
+        if not heading or re.fullmatch(r"[-=*_—–\s]+", heading):
+            continue
+        if heading.lower() not in STANDARD_RESUME_HEADINGS:
+            non_standard_headings.append(heading)
+    if non_standard_headings:
+        warnings.append(f"non-standard section heading(s) may confuse ATS: {', '.join(non_standard_headings)}")
+
+    # 5. 7.4-Second upper-left triage check (top 25% of document)
+    top_q = text[: max(300, len(text) // 4)]
+    if "@" not in top_q:
+        warnings.append("top 25% missing email contact (7.4s triage / avoid header-footer-only contact)")
+    if not re.search(r"\b(?:australian\s+citizen|work\s+rights)\b", top_q, re.I):
+        warnings.append("top 25% missing explicit Australian work rights statement")
+    if CONTACT_EMOJI_RE.search(top_q):
+        warnings.append("contact block contains icon/emoji glyphs that can corrupt ATS parsing")
+
+    # 6. Bullet quality: passive duty openers + quantification ratio (scoped to Experience/Projects bullets when present)
+    all_bullets: list[str] = []
+    exp_bullets: list[str] = []
+    cur_section = ""
+    for ln in text.splitlines():
+        s_ln = ln.strip()
+        hm = re.match(r"^#{1,3}\s+(.+)$", s_ln)
+        if hm:
+            h_clean = re.sub(r"[*_`]", "", hm.group(1)).strip().lower()
+            if h_clean and not re.fullmatch(r"[-=*_—–\s]+", h_clean):
+                if s_ln.startswith("## ") or h_clean in STANDARD_RESUME_HEADINGS:
+                    cur_section = h_clean
+            continue
+        # Also detect plain-text / DOCX / PDF standalone section headings
+        if s_ln.lower() in STANDARD_RESUME_HEADINGS:
+            cur_section = s_ln.lower()
+            continue
+        if re.match(r"^\s*[-*•]\s+\S", ln):
+            b = s_ln
+            all_bullets.append(b)
+            if any(k in cur_section for k in ("experience", "employment", "career history", "project")):
+                exp_bullets.append(b)
+    target_bullets = exp_bullets if exp_bullets else all_bullets
+    passive_hits = [b for b in all_bullets if PASSIVE_DUTY_OPENERS_RE.match(b)]
+    quant_hits = [b for b in target_bullets if QUANTIFIED_METRIC_RE.search(b)]
+    quant_pct = round((len(quant_hits) / len(target_bullets)) * 100.0, 1) if target_bullets else 0.0
+    if passive_hits:
+        warnings.append(f"{len(passive_hits)} passive duty-style bullet opener(s) found (use action verb + quantified outcome)")
+    if target_bullets and quant_pct < 35.0:
+        warnings.append(f"low bullet quantification ({quant_pct}% of {len(target_bullets)} experience bullets contain metrics; aim for >=40%)")
+
+    # 7. Australian English spelling check
+    us_hits = [label for label, rx in US_SPELLING_PATTERNS if rx.search(text)]
+    if us_hits:
+        warnings.append(f"US spelling detected (prefer AU English for AU ATS/PageUp): {', '.join(us_hits)}")
+
+    return {
+        "ok": len(critical) == 0,
+        "critical": critical,
+        "warnings": warnings,
+        "metrics": {
+            "total_bullets": len(target_bullets),
+            "quantified_bullets": len(quant_hits),
+            "quantified_pct": quant_pct,
+            "passive_openers": len(passive_hits),
+            "non_standard_headings": len(non_standard_headings),
+        },
+    }
 
 
 def _decode_utf16_hex(hex_str: str) -> str:
@@ -700,6 +850,8 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
                 continue
             _scan_forbidden(extracted, f"resumes/ready_pdfs/{pdf_path.name}", violations)
             _scan_hospitality(extracted, f"resumes/ready_pdfs/{pdf_path.name}", violations)
+            for inj in scan_prompt_injection(extracted):
+                violations.append(f"resumes/ready_pdfs/{pdf_path.name}: adversarial prompt injection: {inj}")
     else:
         violations.append("resumes/ready_pdfs: missing directory")
 
@@ -735,6 +887,30 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
     return violations
 
 
+def extract_docx_text(path: Path) -> str:
+    """Extract linear paragraph text from an OOXML .docx file using pure stdlib."""
+    with zipfile.ZipFile(path) as zf:
+        xml_bytes = zf.read("word/document.xml")
+    root = ET.fromstring(xml_bytes)
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    paras: list[str] = []
+    for p in root.iter(f"{ns}p"):
+        txt = "".join(t.text or "" for t in p.iter(f"{ns}t")).strip()
+        if txt:
+            paras.append(txt)
+    return "\n".join(paras)
+
+
+def _read_audit_file(path: Path) -> str:
+    """Read text from .md/.txt, .docx, or .pdf for CLI auditing."""
+    suf = path.suffix.lower()
+    if suf == ".pdf":
+        return extract_pdf_text(path.read_bytes())
+    if suf == ".docx":
+        return extract_docx_text(path)
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Deterministic R2 guardrail validator")
     parser.add_argument(
@@ -747,14 +923,37 @@ def main() -> int:
         "--check-slop",
         type=Path,
         default=None,
-        help="Optional text/markdown file to audit against Anti-AI-Slop patterns",
+        help="Optional text/markdown/docx/pdf file to audit against Anti-AI-Slop patterns",
+    )
+    parser.add_argument(
+        "--audit-resume",
+        type=Path,
+        default=None,
+        help="Run full ATS + 7.4s triage + Sam guardrails + Anti-AI-Slop + Prompt-Injection audit on a resume file (.md/.txt/.docx/.pdf)",
     )
     args = parser.parse_args()
+    if args.audit_resume is not None:
+        if not args.audit_resume.exists():
+            print(f"FAIL: file not found: {args.audit_resume}", file=sys.stderr)
+            return 1
+        report = audit_resume_ats(_read_audit_file(args.audit_resume))
+        m = report["metrics"]
+        print(
+            f"Resume Audit ({args.audit_resume.name}): "
+            f"{'PASS' if report['ok'] else 'FAIL'} | "
+            f"bullets={m.get('total_bullets', 0)} "
+            f"(quantified={m.get('quantified_pct', 0)}%, passive={m.get('passive_openers', 0)})"
+        )
+        for c in report["critical"]:
+            print(f"  [CRITICAL] {c}", file=sys.stderr)
+        for w in report["warnings"]:
+            print(f"  [WARN] {w}")
+        return 0 if report["ok"] else 1
     if args.check_slop is not None:
         if not args.check_slop.exists():
             print(f"FAIL: file not found: {args.check_slop}", file=sys.stderr)
             return 1
-        hits = scan_ai_slop(args.check_slop.read_text(encoding="utf-8", errors="replace"))
+        hits = scan_ai_slop(_read_audit_file(args.check_slop))
         if hits:
             print(f"FAIL: {len(hits)} Anti-AI-Slop hit(s) in {args.check_slop}:", file=sys.stderr)
             for h in hits:

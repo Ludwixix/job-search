@@ -20,11 +20,12 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 try:
-    from scripts import guardrail_check, job_cli, job_scout
+    from scripts import guardrail_check, job_cli, job_scout, semantic_matcher
 except ImportError:
     import guardrail_check  # type: ignore[no-redef]
     import job_cli  # type: ignore[no-redef]
     import job_scout  # type: ignore[no-redef]
+    import semantic_matcher  # type: ignore[no-redef]
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -437,7 +438,23 @@ def build_outreach(l: dict, profile: dict[str, str]) -> dict[str, str]:
     }
 
 
-def enrich_listing(l: dict, today_date: date) -> dict:
+_DEFAULT_PROFILE_TEXT = (
+    "Samuel Ludwig Australian Citizen Balaclava VIC 3183 6+ years experience "
+    "Microsoft 365 M365 Entra ID Azure AD Intune PowerShell 7 ServiceNow ITIL 4 Foundation "
+    "AZ-900 CSM ISO 27001 White Card CPCCWHS101 ACMA Open Cabler Full VIC Driver Licence "
+    "Capgemini Department of Education VIC 660,000+ users >90% SLA St John of God Windows 11 "
+    "rollout Australia Post MyITHub asset inventory tracking"
+)
+
+
+def _load_profile_text() -> str:
+    mp = ROOT / "profile" / "master_profile.md"
+    if mp.is_file():
+        return mp.read_text(encoding="utf-8", errors="replace")
+    return _DEFAULT_PROFILE_TEXT
+
+
+def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -> dict:
     closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
     first_seen_str = str(l.get("posted") or l["first_seen"])[:10]
     try:
@@ -501,6 +518,8 @@ def enrich_listing(l: dict, today_date: date) -> dict:
             l["outreach_hint"] = f"Apply via {l.get('source') or 'SEEK'} (<72h priority) and pair with direct outreach to {l['company']}."
 
     l["priority_score"] = compute_priority_score(l)
+    prof_txt = profile_text if profile_text is not None else _DEFAULT_PROFILE_TEXT
+    l["semantic_match"] = semantic_matcher.score_listing_semantic(l, prof_txt)
     profile = _pitch_profile(l)
     l["quick_pitch"] = f"Applying for {l['role']} at {l['company']}: {profile['pitch']}"
     l["outreach_text"] = build_outreach(l, profile)
@@ -560,13 +579,14 @@ def main() -> None:
         r.pop("history", None)
         r["followup_text"] = build_followup(r)
 
+    profile_text = _load_profile_text()
     listings = []
     for l in json.loads((DATA / "listings.json").read_text(encoding="utf-8")):
         closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
         lv = date.fromisoformat(l["last_verified"])
         if (closes and closes < t) or (t - lv).days > 14:
             continue  # expired / stale listing -> hidden
-        listings.append(enrich_listing(l, t))
+        listings.append(enrich_listing(l, t, profile_text=profile_text))
     listings.sort(key=lambda l: (-l["priority_score"], l["id"]))
 
     pdf_dir = ROOT / "resumes" / "ready_pdfs"

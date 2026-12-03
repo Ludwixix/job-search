@@ -106,7 +106,15 @@ Per-message overrides Sam can type: `/upgrade <text>` (preview only), `/raw <tex
 
 ---
 
-## 5. Anti-patterns (never do)
+## 5. Semi-Formal Verification Gate (for `system_change` / Coding Intents)
+For non-trivial code, script, or architecture changes (distilled from empirical semi-formal reasoning & intent formalisation practices):
+1. **Intent Formalisation:** State explicit **Preconditions** (inputs, schema, existing files), **Postconditions** (exact observable outputs/state), and **Invariants** (standing guardrails that must never break — e.g., zero forbidden tokens, read-only Gmail, owner-only Drive, existing UI selectors preserved).
+2. **Multi-Path Trade-off Check:** Before coding, briefly evaluate 2–3 implementation paths and prune fragile approaches (e.g., brittle regex/DOM hacks, external paid deps when pure stdlib suffices).
+3. **Non-Vacuous Verification & Self-Healing Loop:** Run real unit/E2E tests and edge-case assertions; if a check fails, diagnose the root cause and fix the code — never weaken a test or emit vacuous claims.
+
+---
+
+## 6. Anti-patterns (never do)
 - Rewriting the prompt in a way that changes what Sam asked for, or quietly drops part of the request.
 - Asking questions the profile, preferences or pipeline already answer.
 - Padding replies with the full spec when display mode is `compact` or `silent`.

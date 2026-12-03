@@ -4,20 +4,35 @@
 
 ---
 
-## 1. The Two-Reader Rule (ATS + 6–30 Second Human Scan)
+## 1. The Two-Reader Rule (ATS + 7.4-Second Human F-Pattern Triage)
 Every application passes two gates:
-1. **The Parser / ATS** (Workday, PageUp, SAP SuccessFactors, Oracle Taleo, SEEK): extracts plain text top-to-bottom, computes experience length from dates, and scores keyword alignment.
-2. **The Human Recruiter** (6–30 second first scan in a 100–200+ applicant pool): checks the **top third of Page 1** for role identity, working rights, domain scale, and measurable outcomes.
+1. **The Parser / ATS** (Workday, PageUp, Greenhouse, JobAdder, LiveHire, Taleo, SEEK): extracts plain text top-to-bottom into structured JSON/XML fields and ranks candidates via Boolean + semantic vector matching (SBERT / cosine similarity). *Note: 92% of recruiters confirm ATS platforms do not auto-reject on formatting; silent rejections come from binary **knockout questions**, text-layer scrambling, or missing JD keywords.*
+2. **The Human Recruiter (7.4-Second Initial Triage):** Eye-tracking studies show ~80% of attention hits the **top 25% (upper-left quadrant)** in an **F-shaped scan** across five fixation zones:
+
+| Cognitive Fixation Zone | Avg. Time | Recruiter Assessment Purpose |
+|---|---:|---|
+| Name & Contact Info | 2.1s | Orientation, Balaclava/Melbourne location & AU work rights |
+| Current Job Title & Company | 1.8s | Immediate role relevance & brand trust (mirror target title truthfully) |
+| Dates of Employment | 1.3s | Tenure, progression, gap check (consistent year-only format) |
+| Keyword-Dense Summary | 0.9s | Contextual bridge between verified background & target JD |
+| Education / Credentials | 0.7s | Mandatory cert/ticket verification |
+
+- **Front-load every bullet:** Put the strong action verb and quantified metric in the **first 3–5 words** so the left-margin vertical scan catches impact immediately. Only after passing the 7.4s triage does the recruiter do a 45–90s detailed read.
 
 ---
 
-## 2. ATS-Safe Layout & Formatting Rules (Non-Negotiable)
+## 2. ATS-Safe Layout, File Format Efficacy & Formatting Rules (Non-Negotiable)
+- **File Format Parsing Accuracy (2026 Benchmarks):**
+  - **Single-Column `.docx`:** **98%** section ID / **97%** reading order — **default for Workday, Taleo, PageUp, JobAdder, Bullhorn, Greenhouse** whenever Word is accepted.
+  - **Plain Text (`.txt`):** **92%** / **95%** — use as an ATS linear-reading stress test.
+  - **Text-Based A4 PDF:** **81%** / **62%** — strong default when PDF is requested or portal is unknown (render via `scripts/render_resume_pdf.py --docx <out.docx> --txt <out.txt>`).
+  - **Graphical PDF (Canva / Figma / Illustrator):** **54%** / **41%** — **strictly forbidden** (causes vector-path blank text and horizontal text-layer scrambling).
 - **Strict single-column layout:** Never use sidebars, multi-column splits, tables, text boxes, or progress bars — plain-text extraction reads left-to-right across columns and scrambles titles/dates.
-- **Contact details in body line 1 (not header/footer):** Place `Name`, `Suburb VIC`, `Phone`, `Email`, `LinkedIn`, and `Work Rights` in the main body top. Never use emojis or icon glyphs (`📞`, `📧`), which extract as boxes or break parsers.
-- **Standard section headings only:** Use `Professional Summary`, `Core Skills` (or `Skills`), `Licences & Tickets` (when relevant), `Professional Experience` (or `Work Experience`), `Education & Certifications` (or `Education`). Avoid clever headings (`Career Journey`, `Toolkit`).
-- **Safe sans-serif typography:** Arial, Liberation Sans, Calibri, Helvetica, or Segoe UI at **10–11pt body**, **11–13pt headings**, **18pt name**. Plain round bullets only.
-- **A4 Paper & Text-Based PDF / DOCX:** Render to A4 (`210 × 297 mm`) using true selectable text (`scripts/render_resume_pdf.py` via headless Chrome `--no-pdf-header-footer`). Provide `.docx` if an application portal specifically requests Word.
-- **Zero fluff / protected info:** Never include a photo, date of birth/age, marital status, hobbies (unless directly relevant), or `"References available on request"` filler when tight on space.
+- **Umbrella Method for multi-role tenure:** When listing multiple engagements or consecutive roles at one employer (e.g., Capgemini / DoE VIC), list the overarching employer + total dates once, then individual titles/engagements beneath using heading/font hierarchy (never tables).
+- **Contact details in body line 1 (not header/footer):** Place `Name`, `Balaclava VIC 3183`, `Phone`, `Email`, `LinkedIn` (Digital Hub link), and `Work Rights` in the main body top. Never use emojis or icon glyphs (`📞`, `📧`), which extract as boxes or break parsers.
+- **Standard section headings only:** Use `Professional Summary`, `Core Skills` (or `Skills`), `Licences & Tickets` (when relevant), `Professional Experience` (or `Work Experience`), `Education & Certifications` (or `Education`). Avoid clever headings (`Career Journey`, `Where I've Made an Impact`).
+- **Safe sans-serif typography:** Arial, Liberation Sans, Calibri, Helvetica, or Segoe UI at **10–11pt body**, **11–13pt headings**, **18pt name**. Plain round bullets only; standard ASCII characters (avoid accents like `résumé` that parse as `r?sum?`).
+- **Zero fluff / protected info / zero prompt injection:** Never include a photo, DOB, marital status, hidden white text, micro-fonts, or adversarial LLM prompt injections (saturation collapses any rank gain and triggers enterprise fraud/rejection flags).
 
 ---
 
@@ -64,10 +79,14 @@ Write each achievement bullet using Google's XYZ structure:
 Rules for every bullet:
 1. **Lead with outcomes, not duties:** Replace `"Managed M365 tickets"` with `"Resolved 40+ concurrent L2/L3 M365 & Entra ID escalations at >90% SLA compliance across a 660,000-user tenancy by building PowerShell diagnostic scripts."`
 2. **Real numbers only (Anti-Metric-Mirage):** Use only verified numbers from `master_profile.md` or operational reality. Never invent round percentages (`"improved efficiency by 25%"`) just to look quantitative.
-3. **Cut AI buzzwords:** Never use `spearheaded`, `synergised`, `leveraged`, `championed`, `passionate about driving`, `dynamic fast-paced environment`, `results-driven`. Use plain, strong verbs (`Engineered`, `Automated`, `Delivered`, `Reduced`, `Deployed`, `Maintained`, `Resolved`).
+3. **Cut AI buzzwords & passive duties:** Never use `spearheaded`, `synergised`, `leveraged`, `championed`, `passionate about driving`, `dynamic fast-paced environment`, `results-driven`, or passive openers (`Responsible for`, `Duties included`, `Assisted with`). Use plain, high-impact **Non-Slop Action Verbs**:
+   - *Technical & Delivery:* `Engineered`, `Architected`, `Automated`, `Deployed`, `Configured`, `Migrated`, `Integrated`, `Built`, `Upgraded`
+   - *Diagnostics & Reliability:* `Diagnosed`, `Resolved`, `Audited`, `Investigated`, `Remediated`, `Reconciled`, `Stabilised`, `Verified`
+   - *Efficiency & Operations:* `Streamlined`, `Standardised`, `Consolidated`, `Reduced`, `Delivered`, `Coordinated`, `Maintained`, `Tracked`
 4. **Order by relevance to the JD:** Put the 3–4 bullets that answer the posting's top requirements first under the most recent role so the **top third of Page 1** sells the match immediately.
 5. **Tense consistency:** Present tense for ongoing duties in `Present` roles; past tense for completed projects and all ended roles. Never mix tenses within one bullet.
 6. **Dates consistency:** Use Sam's confirmed year-only format consistently (`2021 – Present`, `2025 – Present`, `2026`, `2020 – 2021`).
+7. **Conversational AI Screening (Sapia.ai / Workday Conversational ATS):** High-volume/frontline employers increasingly replace initial resume triage with untimed, text-based blind chat interviews. Answer with concrete, concise STAR examples (120–180 words per answer), real metrics, and plain Australian English — no AI buzzwords.
 
 ---
 

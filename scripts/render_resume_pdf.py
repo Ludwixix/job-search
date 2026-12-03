@@ -10,7 +10,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 CSS = """
 @page {
@@ -288,14 +290,253 @@ def render_pdf(md_path: Path, pdf_path: Path, keep_confirm: bool = True) -> None
         tmp_path.unlink(missing_ok=True)
 
 
+def _clean_md_for_export(md_text: str, keep_confirm: bool = True) -> str:
+    cleaned = strip_meta_sections(md_text)
+    if not keep_confirm:
+        cleaned = cleaned.replace("[CONFIRM]", "").strip()
+    return cleaned
+
+
+def _unescape_md(text: str) -> str:
+    """Unescape common Markdown backslash escapes (e.g. \\|, \\-, \\_, \\*, \\&)."""
+    return re.sub(r"\\([|_\-*&#\[\]()`.~])", r"\1", text)
+
+
+def _strip_inline_md(text: str) -> str:
+    """Convert inline markdown (links, bold, italic, inline code, escapes) to clean plain text."""
+    def _link_repl(m: re.Match[str]) -> str:
+        label, url = m.group(1), m.group(2)
+        if label.lower() in url.lower() or url.startswith("mailto:"):
+            return label
+        return f"{label} ({url})"
+
+    out = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _link_repl, text)
+    out = re.sub(r"`([^`]+)`", r"\1", out)
+    out = re.sub(r"\*\*([^*]+)\*\*", r"\1", out)
+    out = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"\1", out)
+    return _unescape_md(out)
+
+
+def _is_hr_line(stripped: str) -> bool:
+    """Return True if a line is a Markdown horizontal rule (including escaped forms like \\-----)."""
+    clean = _unescape_md(stripped).strip()
+    return bool(clean) and bool(re.fullmatch(r"[-*_]{3,}", clean))
+
+
+def render_txt(md_path: Path, txt_path: Path, keep_confirm: bool = True) -> None:
+    """Export linear plain-text (.txt) ATS stress-test representation of a Markdown resume."""
+    md_text = md_path.read_text(encoding="utf-8")
+    cleaned = _clean_md_for_export(md_text, keep_confirm=keep_confirm)
+    out_lines: list[str] = []
+    for raw in cleaned.splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            if out_lines and out_lines[-1] != "":
+                out_lines.append("")
+            continue
+        if _is_hr_line(stripped):
+            continue
+        if stripped.startswith("### "):
+            out_lines.append(_strip_inline_md(stripped[4:]))
+        elif stripped.startswith("## "):
+            out_lines.append(_strip_inline_md(stripped[3:]).upper())
+        elif stripped.startswith("# "):
+            out_lines.append(_strip_inline_md(stripped[2:]).upper())
+        elif re.match(r"^[-*•]\s+", stripped):
+            item = re.sub(r"^[-*•]\s+", "", stripped)
+            out_lines.append(f"- {_strip_inline_md(item)}")
+        else:
+            out_lines.append(_strip_inline_md(stripped))
+    txt_path.parent.mkdir(parents=True, exist_ok=True)
+    txt_path.write_text("\n".join(out_lines).strip() + "\n", encoding="utf-8")
+
+
+def _inline_md_to_docx_runs(
+    text: str,
+    base_sz_half_pt: int = 20,
+    base_bold: bool = False,
+    color: str = "1F2937",
+    uppercase_text: bool = False,
+) -> str:
+    """Convert markdown inline bold/italic/code/links into pure OOXML <w:r> elements (Arial, single-column)."""
+    # Strip markdown links to readable "Label (url)" or "Label" if url is redundant
+    def _link_repl(m: re.Match[str]) -> str:
+        label, url = m.group(1), m.group(2)
+        if uppercase_text:
+            label = label.upper()
+        if label.lower() in url.lower() or url.startswith("mailto:"):
+            return label
+        return f"{label} ({url})"
+
+    plain = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", _link_repl, text)
+    plain = re.sub(r"`([^`]+)`", r"\1", plain)
+    # Tokenize **bold** and *italic* segments cleanly (without clobbering URLs)
+    parts = re.split(r"(\*\*[^*]+\*\*|(?<!\*)\*[^*]+\*(?!\*))", plain)
+    runs: list[str] = []
+    for part in parts:
+        if not part:
+            continue
+        is_bold = base_bold
+        is_italic = False
+        content = part
+        if part.startswith("**") and part.endswith("**") and len(part) > 4:
+            is_bold = True
+            content = part[2:-2]
+        elif part.startswith("*") and part.endswith("*") and len(part) > 2:
+            is_italic = True
+            content = part[1:-1]
+        content = _unescape_md(content)
+        if uppercase_text and not re.search(r"https?://", content, re.I):
+            content = content.upper()
+        bold_xml = "<w:b/>" if is_bold else ""
+        italic_xml = "<w:i/>" if is_italic else ""
+        rpr = (
+            f'<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>'
+            f'{bold_xml}{italic_xml}<w:color w:val="{color}"/>'
+            f'<w:sz w:val="{base_sz_half_pt}"/><w:szCs w:val="{base_sz_half_pt}"/></w:rPr>'
+        )
+        runs.append(f'<w:r>{rpr}<w:t xml:space="preserve">{xml_escape(content)}</w:t></w:r>')
+    return "".join(runs)
+
+
+def render_docx(md_path: Path, docx_path: Path, keep_confirm: bool = True) -> None:
+    """Render a Markdown resume to a strict single-column, ATS-optimal OOXML .docx (pure stdlib).
+
+    Uses linear XML paragraphs only (no tables, no text boxes, no columns, no headers/footers)
+    and standard Arial typography for maximum ATS parsing accuracy (98% section ID / 97% reading order).
+    """
+    md_text = md_path.read_text(encoding="utf-8")
+    cleaned = _clean_md_for_export(md_text, keep_confirm=keep_confirm)
+
+    p_xml: list[str] = []
+    for raw in cleaned.splitlines():
+        stripped = raw.strip()
+        if not stripped or _is_hr_line(stripped):
+            continue
+        if stripped.startswith("# "):
+            runs = _inline_md_to_docx_runs(stripped[2:], base_sz_half_pt=36, base_bold=True, color="0F172A")
+            p_xml.append(
+                f'<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:spacing w:before="0" w:after="60"/></w:pPr>{runs}</w:p>'
+            )
+        elif stripped.startswith("## "):
+            runs = _inline_md_to_docx_runs(
+                stripped[3:], base_sz_half_pt=22, base_bold=True, color="0F4C81", uppercase_text=True
+            )
+            p_xml.append(
+                '<w:p><w:pPr><w:pStyle w:val="Heading2"/>'
+                '<w:spacing w:before="180" w:after="80"/><w:keepNext/>'
+                '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="CBD5E1"/></w:pBdr>'
+                f"</w:pPr>{runs}</w:p>"
+            )
+        elif stripped.startswith("### "):
+            runs = _inline_md_to_docx_runs(stripped[4:], base_sz_half_pt=21, base_bold=True, color="111827")
+            p_xml.append(
+                '<w:p><w:pPr><w:pStyle w:val="Heading3"/>'
+                f'<w:spacing w:before="120" w:after="40"/><w:keepNext/></w:pPr>{runs}</w:p>'
+            )
+        elif re.match(r"^[-*•]\s+", stripped):
+            item = re.sub(r"^[-*•]\s+", "", stripped)
+            bullet_run = (
+                '<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>'
+                '<w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>'
+                '<w:t xml:space="preserve">• </w:t></w:r>'
+            )
+            runs = _inline_md_to_docx_runs(item, base_sz_half_pt=20, base_bold=False, color="1F2937")
+            p_xml.append(
+                '<w:p><w:pPr><w:ind w:left="280" w:hanging="160"/>'
+                f'<w:spacing w:before="0" w:after="45" w:line="264" w:lineRule="auto"/></w:pPr>'
+                f"{bullet_run}{runs}</w:p>"
+            )
+        else:
+            runs = _inline_md_to_docx_runs(stripped, base_sz_half_pt=20, base_bold=False, color="1F2937")
+            p_xml.append(
+                '<w:p><w:pPr><w:spacing w:before="0" w:after="80" w:line="264" w:lineRule="auto"/></w:pPr>'
+                f"{runs}</w:p>"
+            )
+
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '<Override PartName="/word/styles.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+        "</Types>"
+    )
+    rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+        'Target="word/document.xml"/>'
+        "</Relationships>"
+    )
+    doc_rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
+        'Target="styles.xml"/>'
+        "</Relationships>"
+    )
+    styles_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">'
+        '<w:name w:val="Normal"/>'
+        '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>'
+        '<w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/></w:style>'
+        "</w:styles>"
+    )
+    # A4 page size in twips: 11906 x 16838; margins ~14mm top/bottom (794), ~16mm left/right (907)
+    sect_pr = (
+        '<w:sectPr>'
+        '<w:pgSz w:w="11906" w:h="16838"/>'
+        '<w:pgMar w:top="794" w:right="907" w:bottom="794" w:left="907" w:header="0" w:footer="0" w:gutter="0"/>'
+        "</w:sectPr>"
+    )
+    document_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        f"<w:body>{''.join(p_xml)}{sect_pr}</w:body></w:document>"
+    )
+
+    docx_path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(docx_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", content_types)
+        zf.writestr("_rels/.rels", rels)
+        zf.writestr("word/_rels/document.xml.rels", doc_rels)
+        zf.writestr("word/styles.xml", styles_xml)
+        zf.writestr("word/document.xml", document_xml)
+
+
 def main() -> None:
-    p = argparse.ArgumentParser(description="Render Markdown resume to A4 PDF")
+    p = argparse.ArgumentParser(description="Render Markdown resume to A4 PDF, ATS-optimal DOCX, and/or plain TXT")
     p.add_argument("input_md", type=Path)
-    p.add_argument("output_pdf", type=Path)
+    p.add_argument("output_pdf", type=Path, nargs="?", default=None, help="Output PDF path (optional if --docx/--txt used)")
+    p.add_argument("--docx", type=Path, default=None, help="Also render ATS-optimal single-column .docx")
+    p.add_argument("--txt", type=Path, default=None, help="Also render linear plain-text .txt ATS stress test")
     p.add_argument("--strip-confirm", action="store_true", help="Remove [CONFIRM] tags")
     args = p.parse_args()
-    render_pdf(args.input_md, args.output_pdf, keep_confirm=not args.strip_confirm)
-    print(f"Rendered PDF: {args.output_pdf} ({args.output_pdf.stat().st_size} bytes)")
+
+    if not args.output_pdf and not args.docx and not args.txt:
+        p.error("Provide at least one output: output_pdf, --docx, or --txt")
+
+    keep_confirm = not args.strip_confirm
+    if args.output_pdf:
+        render_pdf(args.input_md, args.output_pdf, keep_confirm=keep_confirm)
+        print(f"Rendered PDF: {args.output_pdf} ({args.output_pdf.stat().st_size} bytes)")
+    if args.docx:
+        render_docx(args.input_md, args.docx, keep_confirm=keep_confirm)
+        print(f"Rendered DOCX: {args.docx} ({args.docx.stat().st_size} bytes)")
+    if args.txt:
+        render_txt(args.input_md, args.txt, keep_confirm=keep_confirm)
+        print(f"Rendered TXT: {args.txt} ({args.txt.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":

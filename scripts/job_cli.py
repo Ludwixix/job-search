@@ -1164,6 +1164,44 @@ def cmd_sync_ui(args: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
 
+def cmd_match_resume(args: argparse.Namespace) -> None:
+    try:
+        from scripts import semantic_matcher
+    except ImportError:
+        import semantic_matcher  # type: ignore[no-redef]
+
+    jd_text = semantic_matcher._read_arg_text(args.jd)
+    res_path = Path(args.resume)
+    if not res_path.is_file():
+        print(f"ERROR: resume file not found: {res_path}", file=sys.stderr)
+        sys.exit(1)
+    resume_text = semantic_matcher.read_document_text(res_path)
+    report = semantic_matcher.strategic_gap_analysis(
+        jd_text,
+        resume_text,
+        role_title=args.title,
+        ats_platform=args.ats,
+        track=args.track,
+    )
+    if args.format == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
+    b = report["breakdown"]
+    print(f"=== ATS Semantic Match & Strategic Gap Analysis ===")
+    print(f"Score: {report['overall_score']}/100 (cosine={report['cosine_similarity']})")
+    print(
+        f"Breakdown: Semantic {b['keyword_semantic_40']}/40 | Title {b['title_alignment_25']}/25 | "
+        f"Recency {b['experience_recency_15']}/15 | Impact {b['achievement_quality_15']}/15 | "
+        f"Creds {b['credentials_5']}/5"
+    )
+    print(f"Aligned Concepts: {', '.join(report['aligned_concepts']) or 'none'}")
+    print(f"Missing Concepts: {', '.join(report['missing_concepts']) or 'none'}")
+    print(f"Missing JD Keywords: {', '.join(report['missing_keywords'][:8]) or 'none'}")
+    if report["knockout_risks"]:
+        print(f"KNOCKOUT RISKS: {', '.join(report['knockout_risks'])}")
+    print(f"Format Prescription: {report['recommended_resume_format']} | {report['recommended_file_format']}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Job Search Pipeline & Learning CLI")
     sub = p.add_subparsers(dest="command", required=True)
@@ -1227,6 +1265,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_aud.add_argument("--format", choices=["text", "json"], default="text")
     p_aud.add_argument("--root", type=Path, default=BASE_DIR, help="Repo root (for isolated testing)")
     p_aud.set_defaults(func=cmd_audit_14d)
+
+    p_match = sub.add_parser("match-resume", help="Weighted 5-dimension ATS semantic match & Strategic Gap Analysis")
+    p_match.add_argument("--jd", required=True, help="Job description file path or raw text")
+    p_match.add_argument("--resume", required=True, help="Resume markdown/text file path")
+    p_match.add_argument("--title", default="", help="Optional target job title")
+    p_match.add_argument("--ats", default="", help="Optional ATS platform (workday, pageup, greenhouse, etc.)")
+    p_match.add_argument("--track", default="A", choices=["A", "B"])
+    p_match.add_argument("--format", choices=["text", "json"], default="text")
+    p_match.set_defaults(func=cmd_match_resume)
 
     return p
 
