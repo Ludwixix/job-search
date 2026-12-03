@@ -99,6 +99,8 @@ _COMMON_WORDS = {
 PLACEHOLDER_TOKENS = ("[CONFIRM]", "[TODO]", "TBD", "XXX", "Lorem ipsum")
 ALLOWED_CERTS = ("AZ-900", "ITIL 4 Foundation", "CSM", "ISO 27001")
 RESUME_MAX_WORDS = 950
+# A generation normally takes ~2 minutes; anything older than this is dead.
+STALE_JOB_SECONDS = 900
 COVER_MIN_WORDS, COVER_MAX_WORDS = 230, 400
 
 
@@ -519,21 +521,32 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
     existing = state.get(str(listing_id)) or {}
     if existing.get("status") == "ready" and not force:
         return {"ok": True, "cached": True, **existing}
+    # Recover a job that was interrupted (server restart, crash, kill). A
+    # record stuck on "generating" past the max runtime is dead, not running.
+    if existing.get("status") == "generating":
+        try:
+            started = datetime.fromisoformat(existing.get("started") or "")
+            age = (datetime.now().astimezone() - started).total_seconds()
+        except (ValueError, TypeError):
+            age = STALE_JOB_SECONDS + 1
+        if age > STALE_JOB_SECONDS:
+            existing = {**existing, "status": "failed",
+                        "error": "Previous run was interrupted before finishing."}
 
+    # Resolve the listing first so the in-progress record carries the company
+    # and role the UI needs to name the job in a notification.
+    listing = find_listing(listing_id)
+    profile = _profile_text()
     state[str(listing_id)] = {
         "listing_id": str(listing_id),
+        "company": listing.get("company", ""),
+        "role": listing.get("role") or listing.get("title", ""),
         "status": "generating",
         "started": _now(),
     }
     save_state(state)
 
     try:
-        listing = find_listing(listing_id)
-        profile = _profile_text()
-        state[str(listing_id)].update({
-            "company": listing.get("company", ""),
-            "role": listing.get("role") or listing.get("title", ""),
-        })
         model = orc.pick_model()
         result = orc.chat(
             [{"role": "system", "content": SYSTEM_PROMPT},

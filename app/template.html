@@ -2874,6 +2874,65 @@ function bespokeStepHtml(l) {
   return `<div class="step"><b>✨</b><button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})">✨ Bespoke Docs</button></div>`;
 }
 
+// ---- Completion notifications ------------------------------------------
+// Ask once, lazily, when the user first generates something.
+function ensureNotifyPermission() {
+  try {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  } catch (e) { /* notifications unavailable */ }
+}
+
+function bespokeToast(msg, kind) {
+  let host = document.getElementById('bespoke-toasts');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'bespoke-toasts';
+    host.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:340px';
+    document.body.appendChild(host);
+  }
+  const el = document.createElement('div');
+  const ok = kind !== 'bad';
+  el.style.cssText = 'background:' + (ok ? '#0f3d2e' : '#4a1d1d') + ';color:#fff;padding:12px 14px;border-radius:10px;'
+    + 'box-shadow:0 8px 24px rgba(0,0,0,.35);font:13px/1.45 system-ui,sans-serif;border:1px solid '
+    + (ok ? '#1f7a5a' : '#8a3b3b');
+  el.textContent = msg;
+  el.onclick = () => el.remove();
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 12000);
+}
+
+function bespokeNotify(title, body, kind) {
+  bespokeToast(title + ' — ' + body, kind);
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      const n = new Notification(title, { body, tag: 'bespoke-' + title, silent: false });
+      n.onclick = () => { window.focus(); n.close(); };
+    }
+  } catch (e) { /* fall back to the toast only */ }
+}
+
+// Track which jobs we have already announced so a poll cannot re-fire.
+let bespokeAnnounced = {};
+
+function announceTransitions(prev, next) {
+  const wasBusy = (st) => st === 'generating' || st === 'started';
+  for (const [lid, row] of Object.entries(next || {})) {
+    const before = (prev || {})[lid] || {};
+    const st = row && row.status;
+    if (!wasBusy(before.status) || wasBusy(st)) continue;
+    if (bespokeAnnounced[lid] === st) continue;
+    bespokeAnnounced[lid] = st;
+    const who = [row.company, row.role].filter(Boolean).join(' — ') || ('listing ' + lid);
+    if (st === 'ready') {
+      const hasDrive = !!(row.drive_file_ids && (row.drive_file_ids.resume || row.drive_file_ids.cover_letter));
+      bespokeNotify('Bespoke docs ready', who + (hasDrive ? ' · saved to Drive' : ' · saved locally'), 'ok');
+    } else if (st === 'failed') {
+      bespokeNotify('Bespoke docs failed', who + ' · ' + String(row.error || 'unknown error').slice(0, 120), 'bad');
+    }
+  }
+}
+
 async function loadBespokeState() {
   // file:// or the protected copy: there is no API to talk to.
   if (!shouldProbeApi()) return;
@@ -2881,7 +2940,12 @@ async function loadBespokeState() {
     const r = await fetch('/api/bespoke/status');
     if (!r.ok) return;
     const d = await r.json();
-    bespokeState = d.docs || {};
+    const next = d.docs || {};
+    announceTransitions(bespokeState, next);
+    bespokeState = next;
+    // Stop polling once nothing is in flight, so an idle tab stays quiet.
+    const busy = Object.values(bespokeState).some(v => v && (v.status === 'generating' || v.status === 'started'));
+    if (!busy && bespokePoll) { clearInterval(bespokePoll); bespokePoll = null; }
     // Repaint only the active view: a full render() rebuilds #nav and would
     // yank the user back to the default tab mid-session.
     if (typeof repaintCurrentView === 'function') repaintCurrentView();
@@ -2910,6 +2974,7 @@ async function makeBespoke(id, force) {
     if (typeof render === 'function') render();
     return;
   }
+  ensureNotifyPermission();
   bespokeState[String(id)] = { status: 'generating' };
   if (typeof render === 'function') render();
   try {
@@ -3280,9 +3345,16 @@ window.addEventListener('storage', e => {
 function init() {
   if (!S) return;
   render();
-  // probeServer() is async and sets srv.connected; bespoke state needs the
-  // server, so wait for the probe before loading it.
   probeServer();
+  // Load bespoke state independently of the probe: a slow /api/data can
+  // abort probeServer entirely, and the bespoke fetch does not need it.
+  loadBespokeState().then(() => {
+    // If a job was already running when the page opened, keep polling so it
+    // still notifies on completion.
+    const busy = Object.values(bespokeState || {}).some(
+      v => v && (v.status === 'generating' || v.status === 'started'));
+    if (busy && !bespokePoll) bespokePoll = setInterval(loadBespokeState, 4000);
+  });
 }
 init();
 </script>

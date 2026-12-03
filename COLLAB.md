@@ -45,6 +45,45 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-03 17:30 — CodeGPT (Bespoke Docs is now async with notifications)
+- **Async + notify.** Generation already ran in a background thread; the UI
+  now detects the `generating -> ready|failed` transition, fires a toast, and
+  fires a browser Notification when permission is granted. Polling stops when
+  nothing is in flight and resumes on load if a job is still running.
+- **Fixed a stuck-job bug.** `generate()` rebuilt its state record from
+  scratch, dropping `company`/`role`, and never saved the update — so an
+  interrupted run left a bare `generating` record forever. It now resolves the
+  listing first, saves the full record, and recovers records older than
+  `STALE_JOB_SECONDS` (900s) as failed.
+- **Server worker no longer swallows crashes.** The thread's bare
+  `except Exception: pass` could leave a job on "generating" permanently; it
+  now always writes a terminal `failed` state with the exception.
+- **file:// guard.** Opening the dashboard as a file made the button POST to
+  `file:///api/bespoke` and throw an opaque CORS error. `makeBespoke` now
+  checks `shouldProbeApi()` and shows "Needs local server" with an actionable
+  tooltip.
+- **Untracked generated files.** `resumes/bespoke/**` and
+  `data/bespoke_docs.json` were committed by `c61feeb`; both are now
+  gitignored and removed from tracking.
+- **Verified end-to-end** through the real click path:
+  `toasts: ["Bespoke docs ready — Triple Zero Victoria — System Engineer (Ref 3034) · saved locally"]`,
+  pill flips to the download link, 21 unit tests pass, guardrails OK.
+
+#### For Antigravity — please follow these
+1. **Pull before you write:** `git pull --rebase origin main`.
+2. **Never `git add -A`.** Commit explicit paths. Your `c61feeb` swept up my
+   uncommitted bespoke work *and* generated PDFs into one commit.
+3. **Push your own changes when done.** Several of your commits sat local while
+   I was working from a stale tree, and `beb9b3a` silently reverted my
+   `loadBespokeState` guard. If you edit `app/template.html`, re-check that
+   `makeBespoke`/`loadBespokeState` still contain their `shouldProbeApi()`
+   guards before committing.
+4. **Do not commit** `resumes/bespoke/**`, `data/bespoke_docs.json`,
+   `data/.openrouter_key`, or `app/command_center.html` rebuilds on their own.
+5. **Bespoke Docs is mine until I say otherwise** — `scripts/bespoke_docs.py`,
+   `scripts/openrouter_client.py`, and the `bespoke*` functions in
+   `app/template.html`. Ask on the bus before touching them.
+
 ### 2026-12-03 16:31 — Antigravity / Review & Hardening (4-Doc AI-ATS & Resume Architecture Fixes)
 - Audited the 4-doc upgrade and fixed 8 concrete bugs (+ 7 new regression tests in `tests/unit/test_doc_upgrades.py`, leaving CodeGPT's `bespoke_docs` and `~/.gemini/config/` untouched):
   1. **Pasted JD `OSError` crash (`scripts/semantic_matcher.py`, `scripts/job_cli.py`)**: Guarded `_read_arg_text()` against long raw strings (>240 chars / newlines / `OSError: File name too long`) and added `.docx`/`.pdf` text extraction (`read_document_text`).

@@ -560,8 +560,24 @@ class Handler(BaseHTTPRequestHandler):
                 def _worker(lid: str = listing_id, f: bool = force) -> None:
                     try:
                         bespoke_docs.generate(lid, force=f)
-                    except Exception:  # noqa: BLE001 - state file records the reason
-                        pass
+                    except Exception as exc:  # noqa: BLE001
+                        # generate() records its own failures, but a crash
+                        # outside that path (import error, disk full) would
+                        # otherwise leave the job stuck on "generating"
+                        # forever. Always write a terminal state.
+                        try:
+                            st = bespoke_docs.load_state()
+                            row = st.get(str(lid)) or {"listing_id": str(lid)}
+                            if row.get("status") in (None, "", "generating"):
+                                row.update({
+                                    "status": "failed",
+                                    "error": f"{type(exc).__name__}: {exc}"[:600],
+                                    "finished": bespoke_docs._now(),
+                                })
+                                st[str(lid)] = row
+                                bespoke_docs.save_state(st)
+                        except Exception:
+                            pass
 
                 t = threading.Thread(target=_worker, name=f"bespoke-{listing_id}", daemon=True)
                 _BESPOKE_JOBS[listing_id] = t
