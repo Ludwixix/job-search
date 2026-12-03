@@ -113,7 +113,7 @@ JOB ADVERTISEMENT:
 {jd}
 
 CANDIDATE'S VERIFIED FACT SHEET (ground truth - the ONLY allowed facts):
-{profile[:12000]}
+{profile[:25000]}
 
 AUTHORITATIVE CERTIFICATIONS HELD (these ARE genuine - never flag them as
 fabrications): {cert_line}
