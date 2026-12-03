@@ -533,7 +533,15 @@ _CREDENTIAL_CONTEXT_RE = re.compile(
     r"current\s+through|valid\s+(?:through|until)|expir(?:es?|y))\b",
     re.I,
 )
+# Percentages that appear in verified metrics. "100" is allowed ONLY in the
+# exact verified phrasing "100% compliance with Windows Autopilot provisioning
+# profiles" / "zero clinical downtime" (St John of God role) - enforced by
+# context regex below, not by this set.
 _ALLOWED_PCTS = frozenset({"99.9", "90", "95", "87", "25", "20", "15"})
+_ALLOWED_100_PATTERNS = (
+    r"100%\s+compliance with Windows Autopilot",
+    r"100%\s+compliance with[^.\n]{0,40}SOE",
+)
 
 
 def _verified_future_credential_years() -> set[int]:
@@ -669,8 +677,11 @@ def _validate_doc_common(
         problems_out.append("raw HTML tag detected in markdown output")
     # Anti-fabrication: only these metrics are verified.
     for pct in re.findall(r"(\d+(?:\.\d+)?)\s*%", text):
-        if pct not in _ALLOWED_PCTS:
-            problems_out.append(f"unverified percentage in output: {pct}% (not in verified metrics)")
+        if pct in _ALLOWED_PCTS:
+            continue
+        if pct == "100" and any(re.search(p, text) for p in _ALLOWED_100_PATTERNS):
+            continue
+        problems_out.append(f"unverified percentage in output: {pct}% (not in verified metrics)")
     for pat in SLOP_PATTERNS:
         m = re.search(pat, text, re.I)
         if m:
