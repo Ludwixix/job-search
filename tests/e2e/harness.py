@@ -361,6 +361,20 @@ class IsolatedWorkspace:
             src = REPO_ROOT / d
             if src.exists():
                 shutil.copytree(src, self.root / d, ignore=ignore, dirs_exist_ok=True)
+        # Backend IDs are per-account state, not fixtures: a live sync writes real
+        # Drive IDs into data/gas_config.json, and copying them into the sandbox
+        # makes sync_backend skip discovery and reference files the fake Drive
+        # does not have. Reset them so each run provisions its own Sheet + Doc.
+        gas_cfg = self.root / "data" / "gas_config.json"
+        if gas_cfg.exists():
+            try:
+                cfg = json.loads(gas_cfg.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                cfg = {}
+            if isinstance(cfg, dict):
+                for key in ("sheet_id", "sheet_url", "doc_id", "doc_url", "gas_url", "last_backend_sync"):
+                    cfg[key] = ""
+                gas_cfg.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
         self.fake_home.mkdir(parents=True, exist_ok=True)
         self.fake_bin.mkdir(parents=True, exist_ok=True)
         self.cli_log.write_text("", encoding="utf-8")
