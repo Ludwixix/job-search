@@ -143,6 +143,16 @@ STOPWORDS: frozenset[str] = frozenset({
     "should", "would", "could", "able", "well", "high", "new", "all", "any",
     "not", "but", "can", "who", "what", "when", "where", "how", "per", "via",
     "etc", "may", "one", "two", "day", "days", "week", "year", "years",
+    # Corporate filler that inflates keyword-gap counts without being real
+    # requirements (caused false 'low JD alignment' rejections).
+    "join", "joining", "opportunity", "exciting", "looking", "seeking",
+    "candidate", "applicants", "successful", "ideal", "key", "core",
+    "support", "provide", "providing", "ensure", "ensuring", "help", "helping",
+    "various", "range", "wide", "level", "levels", "environment", "environments",
+    "based", "location", "located", "melbourne", "sydney", "australia",
+    "australian", "benefits", "salary", "package", "apply", "application",
+    "applications", "contact", "please", "click", "here", "read", "more",
+    "full", "time", "part", "casual", "permanent", "contract", "role's",
 })
 
 DOCX_PREFERRED_ATS: frozenset[str] = frozenset({
