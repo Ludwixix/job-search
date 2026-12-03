@@ -1,8 +1,8 @@
 {
- "date": "2026-12-03",
- "active": 14,
+ "date": "2026-12-04",
+ "active": 15,
  "archived_now": 0,
- "archive_total": 301,
+ "archive_total": 303,
  "gmail": {
   "new": [],
   "updated": [],
@@ -14,114 +14,29 @@
  },
  "gmail_status": {
   "ok": true,
-  "skipped": false,
-  "reason": ""
+  "skipped": true,
+  "reason": "--no-gmail"
  },
  "by_status": {
-  "applied": 11,
-  "screen": 2,
+  "applied": 14,
   "technical": 1
- },
- "scout": {
-  "ok": true,
-  "total": 68,
-  "pruned": 4,
-  "normalized": 7,
-  "added": 20,
-  "added_ids": [
-   "L-gh-cultureamp-8435675",
-   "L-council-5113e5423f",
-   "L-seek-96210097",
-   "L-seek-95986651",
-   "L-seek-96213958",
-   "L-seek-96080180",
-   "L-seek-96221672",
-   "L-seek-96217580",
-   "L-seek-96115971",
-   "L-seek-95944203",
-   "L-seek-96129370",
-   "L-seek-95685717",
-   "L-jora-1cf031b368",
-   "L-jora-39c8a45855",
-   "L-jora-bb16ecf225",
-   "L-jora-e3db766038",
-   "L-jora-01da558e4a",
-   "L-li-4496315235",
-   "L-li-4496698253",
-   "L-li-4495902008"
-  ],
-  "by_source": {
-   "ethicaljobs": {
-    "fetched": 30,
-    "eligible": 0,
-    "added": 0,
-    "errors": 0
-   },
-   "jora": {
-    "fetched": 27,
-    "eligible": 21,
-    "added": 5,
-    "errors": 3
-   },
-   "ats": {
-    "fetched": 46,
-    "eligible": 1,
-    "added": 1,
-    "errors": 0
-   },
-   "careers_vic": {
-    "fetched": 26,
-    "eligible": 1,
-    "added": 0,
-    "errors": 0
-   },
-   "gmail_alerts": {
-    "fetched": 48,
-    "eligible": 13,
-    "added": 3,
-    "errors": 0
-   },
-   "councils": {
-    "fetched": 25,
-    "eligible": 1,
-    "added": 1,
-    "errors": 1
-   },
-   "seek": {
-    "fetched": 108,
-    "eligible": 64,
-    "added": 10,
-    "errors": 0
-   }
-  },
-  "errors": [
-   "Jora(Level 2 IT Support): HTTP Error 403: Forbidden",
-   "Jora(Field Technician Cabling): HTTP Error 403: Forbidden",
-   "Jora(Storeperson Warehouse): HTTP Error 403: Forbidden",
-   "Council(City of Monash): <urlopen error _ssl.c:1011: The handshake operation timed out>"
-  ]
  },
  "drive": {
   "ok": true,
-  "skipped": false,
-  "reason": "",
+  "skipped": true,
+  "reason": "--no-drive",
   "file_id": "1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7"
  },
  "backend": {
   "ok": true,
-  "skipped": false,
-  "sheet_id": "1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0",
-  "sheet_url": "https://docs.google.com/spreadsheets/d/1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0/edit",
-  "doc_id": "1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE",
-  "doc_url": "https://docs.google.com/document/d/1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE/edit",
-  "permissions_ok": true,
+  "skipped": true,
+  "reason": "--no-drive",
   "merged": {
    "created": 0,
    "updated": 0,
    "archived": 0,
    "restored": 0,
    "skipped_stale": 0
-  },
-  "error": ""
+  }
  }
 }
