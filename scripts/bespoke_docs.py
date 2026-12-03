@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -40,7 +41,61 @@ OUT_DIR = ROOT / "resumes" / "bespoke"
 PROFILE = ROOT / "profile" / "master_profile.md"
 
 # --- Guardrails: these are hard facts, never negotiable by the model. --------
-BANNED_TOKENS = ("AZ-104", "RSA", "WWCC", "Working with Children")
+FACT_FILE = ROOT / "profile" / "fact_inventory.json"
+
+
+def _facts() -> dict:
+    try:
+        return json.loads(FACT_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+_FACTS = _facts()
+BANNED_TOKENS = tuple(_FACTS.get("certifications_never_claim") or
+                      ("AZ-104", "RSA", "WWCC", "Working with Children"))
+# AI-slop and weak-writing patterns the research docs say recruiters reject.
+SLOP_PATTERNS = (
+    r"i am writing to (express|apply)",
+    r"in today'?s (fast-paced|digital|competitive)",
+    r"\b(leverage|synerg(?:y|ies|istic)|spearhead(?:ed|ing)?|dynamic self-starter)\b",
+    r"\bresults-driven professional\b",
+    r"\bproven track record of excellence\b",
+    r"\bhit the ground running\b",
+    r"\bpassionate about\b",
+    r"\bnot only .{0,60} but (?:also|I)\b",
+    r"\bresponsible for\b",
+    r"i look forward to hearing from you",
+    # Never expose the tailoring process inside a submitted document.
+    r"\btailor(?:ed|ing)?\b",
+    r"\bcustomi[sz]ed for (?:this|the) role\b",
+    r"\brole match\b",
+    r"\boptimised for this role\b",
+    r"\bATS[- ](?:friendly|optimised|compliant)\b",
+    r"\bhighly motivated\b",
+    r"\bi am (?:excited|confident in my ability|particularly drawn)\b",
+    r"\bthank you for considering my application\b",
+    r"\bi would welcome the opportunity\b",
+    r"\bas advertised\b",
+    r"(?m)^\s*#{1,6}\s*paragraph\b",
+    r"(?m)^\s*paragraph\s*\d+\s*$",
+) + tuple(re.escape(p) for p in (_FACTS.get("banned_phrases") or []))
+# A term repeated more than this many times reads as keyword stuffing.
+MAX_TERM_REPEATS = 9
+
+# Words that legitimately recur and must not trip the stuffing check.
+_COMMON_WORDS = {
+    "with", "that", "this", "from", "have", "been", "were", "they", "their",
+    "which", "while", "across", "within", "into", "over", "also", "more",
+    "including", "using", "support", "team", "teams", "work", "working",
+    "experience", "years", "management", "systems", "services", "service",
+    "microsoft", "windows", "network", "networks", "environment", "environments",
+    "incidents", "users", "sites", "site", "delivered", "delivering",
+    # Domain terms that legitimately recur in a compliance-heavy resume.
+    "compliance", "security", "infrastructure", "technical", "enterprise",
+    "certifications", "licences", "acma", "cabling", "telecommunications",
+    "customer", "clients", "business", "project", "projects", "role",
+}
 PLACEHOLDER_TOKENS = ("[CONFIRM]", "[TODO]", "TBD", "XXX", "Lorem ipsum")
 ALLOWED_CERTS = ("AZ-900", "ITIL 4 Foundation", "CSM", "ISO 27001")
 RESUME_MAX_WORDS = 950
@@ -107,10 +162,72 @@ FACTS (never change, never embellish):
 STYLE:
 - Australian English. No US spellings.
 - ATS-safe: single column, standard headings, no tables, no icons, no columns.
-- Resume: at most 2 A4 pages (~900 words). Cover letter: 250-350 words, 1 page.
+- Resume: HARD LIMIT 850 words (2 A4 pages). Do not exceed it. Cover letter: 280-340 words, 1 page.
 - Bullets use the Google XYZ pattern: "Accomplished X by doing Y, resulting in Z".
 - No AI buzzwords (leverage, synergy, spearhead, passionate, dynamic, robust).
 - No placeholders, no [CONFIRM], no meta commentary, no markdown fences.
+
+ATS AND RECRUITER REALITY (follow these, they are evidence-based):
+- Do NOT keyword-stuff. Modern parsers strip styling, so hidden or repeated
+  keywords are exposed and disqualify. Use each key term once, in context.
+- Put the exact job title from the ad in the headline, and the top 5-8 exact
+  match terms in the summary and first bullet of each role. Recruiters skim
+  the top third of page one for 6-8 seconds.
+- Mirror the ad's own nouns and verbs for the systems it names. If the ad says
+  "ServiceNow" and Sam used Jira, write "Jira Service Management (transferable
+  to ServiceNow)" - never claim the tool directly.
+- Every bullet must carry a scale, volume, SLA or compliance outcome. If a
+  number is not in the profile, quantify what IS known (users, sites, tickets,
+  endpoints, cable runs) or state the outcome qualitatively. Never invent.
+- No tables, columns, text boxes, graphics, skill bars, icons, photos, DOB,
+  marital status, street address or ID numbers.
+- Section headings must be standard: PROFESSIONAL SUMMARY, KEY SKILLS,
+  PROFESSIONAL EXPERIENCE, EDUCATION & CERTIFICATIONS.
+- Dates are year-only or MMM YYYY, consistent throughout. Never invent a month.
+- Lead with outcomes, not duties. "Responsible for" is banned.
+
+COVER LETTER (280-340 words. Count them. Under 250 is an automatic fail.)
+Four paragraphs, roughly 70-90 words each:
+
+Para 1 - HOOK. Open on the employer's problem or the operational reality of
+this role. Never open with "I am writing to", "I am excited", "I am drawn to",
+or a restatement of the job title. Example shape: "[Employer] runs [specific
+system/constraint from the ad]. That is the environment I have spent eight
+years keeping stable."
+
+Para 2 - PROOF 1. One concrete, quantified achievement from the profile that
+maps directly to the ad's biggest requirement. Name the system, the scale and
+the outcome.
+
+Para 3 - PROOF 2 + GAP. A second, different proof point, then one calm sentence
+covering May 2026 to now. Do not apologise, do not over-explain.
+
+Para 4 - CLOSE. Availability, work rights, licence. One line. No "I look
+forward to hearing from you", no "thank you for considering my application".
+
+BANNED OPENERS AND CLOSERS (these are auto-fail):
+"I am writing to", "I am excited", "I am confident in my ability",
+"I am particularly drawn to", "I look forward to", "Thank you for considering",
+"I would welcome the opportunity".
+Do NOT restate the resume. The letter argues fit; the resume proves it.
+Write about what Sam delivers for them, not what Sam wants from them.
+
+RESUME ARCHITECTURE (follow this order):
+1. Header: name, phone, email, LinkedIn, "Melbourne, VIC". No photo, DOB,
+   marital status, street address or ID numbers.
+2. Targeted title: mirror the ad's exact job title.
+3. PROFESSIONAL SUMMARY: 2-3 sentences, 4 lines max. Identity + years/scope +
+   top 3 domain matches + one quantified achievement. Lead with technical
+   authority. Banned openers: "highly motivated", "dynamic", "results-driven".
+4. KEY SKILLS: grouped under 3-5 strategic pillars (e.g. Identity & Cloud,
+   Endpoint Management, Automation, Security & Governance) - not one flat list.
+5. PROFESSIONAL EXPERIENCE: reverse-chronological. The first 6 bullets must be
+   the most relevant to this ad. At least 3 bullets must show impact, not duty.
+6. EDUCATION & CERTIFICATIONS: only verified items.
+
+NEVER EXPOSE THE TAILORING PROCESS. The document must never contain the words
+"tailored", "customised for", "role match", "injected", "optimised for this
+role", "ATS", or any phrase that reveals it was generated for this ad.
 
 Return ONLY a JSON object with exactly these keys:
 {"resume_markdown": "...", "cover_letter_markdown": "...", "tailoring_notes": "..."}
@@ -133,8 +250,17 @@ JOB ADVERTISEMENT:
 SAM'S VERIFIED PROFILE:
 {profile[:12000]}
 
-Tailor the resume's summary and bullet emphasis to this specific ad. Keep every
-fact true. Return the JSON object only."""
+Before writing, silently extract from the ad:
+1. The exact job title (use it verbatim in the headline).
+2. Mandatory gates (licences, work rights, tickets, availability).
+3. The 5-8 highest-value terms the employer repeats or lists first.
+4. The single biggest problem this role exists to solve.
+
+Then write the resume so the top third answers (1), (3) and (4) immediately,
+and the cover letter opens on (4). Reorder or re-emphasise bullets to match
+(3) - but never change a fact, date, employer or metric.
+
+Return the JSON object only."""
 
 
 def _word_count(text: str) -> int:
@@ -164,23 +290,63 @@ def validate(docs: dict) -> list[str]:
     cw = _word_count(cover)
     if not (COVER_MIN_WORDS <= cw <= COVER_MAX_WORDS):
         problems.append(f"cover letter {cw} words (want {COVER_MIN_WORDS}-{COVER_MAX_WORDS})")
+    for pat in SLOP_PATTERNS:
+        m = re.search(pat, blob, re.I)
+        if m:
+            problems.append(f"AI-slop / weak phrasing: '{m.group(0)[:50]}'")
+    # Keyword stuffing: any single content word repeated too often.
+    words = [w.lower() for w in re.findall(r"\b[a-z][a-z+#./-]{3,}\b", blob)]
+    for w, n in Counter(words).items():
+        if n > MAX_TERM_REPEATS and w not in _COMMON_WORDS:
+            problems.append(f"possible keyword stuffing: '{w}' x{n}")
+            break
     # A date the profile does not support is a fabrication signal. Sam's
     # earliest verified role starts in 2020, so anything earlier is invented.
-    earliest = 2020  # Knosys start; anything earlier is invented
+    earliest = int((_FACTS.get("experience") or {}).get("earliest_verified_year") or 2020)
     for year in re.findall(r"\b(19\d{2}|20\d{2})\b", blob):
         if int(year) < earliest or int(year) > datetime.now().year:
             problems.append(f"unsupported year in output: {year} (earliest verified role is {earliest})")
     return problems
 
 
-def render_pdfs(listing_id: str, docs: dict) -> dict[str, Path]:
+def _safe_slug(text: str, limit: int = 40) -> str:
+    """Filename-safe slug: letters, digits and single hyphens only."""
+    t = re.sub(r"[^A-Za-z0-9]+", "-", str(text or "")).strip("-")
+    return (t[:limit].strip("-") or "untitled")
+
+
+def _candidate_name() -> str:
+    """Sam's name as it should appear in a filename."""
+    name = (_FACTS.get("candidate") or {}).get("name")
+    if name:
+        return _safe_slug(name, 30)
+    for line in _profile_text().splitlines():
+        line = line.strip()
+        if line.startswith("#"):
+            m = re.search(r"Ludwig", line)
+            if m:
+                return _safe_slug(line.lstrip("#").split("—")[-1].strip(), 30)
+    return "Sam-Ludwig"
+
+
+def render_pdfs(listing_id: str, docs: dict, listing: dict | None = None) -> dict[str, Path]:
     out = OUT_DIR / str(listing_id)
     out.mkdir(parents=True, exist_ok=True)
+    listing = listing or {}
+    # Recruiter-friendly filenames: Name_Company_Role_Resume.pdf
+    stem = "_".join(filter(None, (
+        _candidate_name(),
+        _safe_slug(listing.get("company", ""), 24),
+        _safe_slug(listing.get("role") or listing.get("title", ""), 32),
+    )))
     paths = {}
-    for key, name in (("resume_markdown", "resume"), ("cover_letter_markdown", "cover_letter")):
+    for key, name, label in (
+        ("resume_markdown", "resume", "Resume"),
+        ("cover_letter_markdown", "cover_letter", "CoverLetter"),
+    ):
         md = out / f"{name}.md"
         md.write_text(docs[key], encoding="utf-8")
-        pdf = out / f"{name}.pdf"
+        pdf = out / f"{stem}_{label}.pdf"
         cmd = [sys.executable, str(ROOT / "scripts" / "render_resume_pdf.py"),
                "--strip-confirm", str(md), str(pdf)]
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
@@ -241,6 +407,110 @@ def upload_to_drive(paths: dict[str, Path]) -> dict[str, str]:
     return ids
 
 
+COVER_SYSTEM = """You write one cover letter for Sam Ludwig. Nothing else.
+
+Return ONLY a JSON object: {"cover_letter_markdown": "..."}
+
+HARD REQUIREMENTS:
+- 280-340 words. Count them before answering. Under 250 is a failure.
+- Four paragraphs of roughly 70-90 words each.
+- Australian English. Plain, direct, confident. No adjectives doing the work
+  of evidence.
+
+PARAGRAPH 1 - HOOK (70-90 words). Open on the employer's operational reality
+or the problem this role exists to solve. Do NOT open with "I am writing to",
+"I am excited", "I am confident", "I am drawn to", or the job title.
+
+PARAGRAPH 2 - PROOF (70-90 words). One quantified achievement from the profile
+that maps to the ad's single biggest requirement. Name the system, the scale,
+the outcome.
+
+PARAGRAPH 3 - PROOF + GAP (70-90 words). A second, different proof point, then
+one calm sentence covering May 2026 to now. No apology, no over-explaining.
+
+PARAGRAPH 4 - CLOSE (40-60 words). Availability, work rights, licence. One or
+two lines. No "I look forward to", no "thank you for considering".
+
+BANNED: "I am writing to", "I am excited", "I am confident in my ability",
+"I am particularly drawn to", "I look forward to", "Thank you for considering",
+"I would welcome the opportunity", "as advertised", "highly motivated",
+"passionate", "dynamic", "leverage", "synergy", "responsible for", "tailored".
+Never reveal that this letter was generated or tailored for this ad.
+Do not restate the resume bullet-for-bullet. Argue fit; the resume proves it.
+Never invent a fact, date, employer, metric or certification."""
+
+
+def _clean_letter(text: str) -> str:
+    """Remove structural scaffolding the model sometimes emits.
+
+    Models occasionally label their sections ("## Paragraph 1", "Hook:",
+    "PROOF 2 -"). Those must never reach a recruiter, so strip any heading
+    or label line that is not real prose.
+    """
+    out: list[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            out.append("")
+            continue
+        # Drop markdown headings and bare structural labels.
+        if stripped.startswith("#"):
+            continue
+        if re.match(r"^(paragraph|para|hook|proof(?: point)?|close|opening|"
+                    r"body|intro(?:duction)?)\s*\d*\s*[:.\-–—]?\s*$",
+                    stripped, re.I):
+            continue
+        if re.match(r"^(paragraph|para|hook|proof(?: point)?|close)\s*\d+\s*[:.\-–—]",
+                    stripped, re.I):
+            stripped = re.sub(r"^(paragraph|para|hook|proof(?: point)?|close)\s*\d+\s*[:.\-–—]\s*",
+                              "", stripped, flags=re.I)
+        out.append(stripped)
+    text = "\n\n".join(p for p in "\n".join(out).split("\n\n") if p.strip())
+    return text.strip()
+
+
+def _write_cover_letter(orc, model_id: str, listing: dict, profile: str,
+                        resume_md: str) -> str:
+    """Dedicated cover-letter pass with its own token budget."""
+    jd = (listing.get("description") or listing.get("summary") or "")[:9000]
+    user = f"""Write the cover letter for this job.
+
+JOB TITLE: {listing.get('role') or listing.get('title') or ''}
+COMPANY: {listing.get('company') or ''}
+LOCATION: {listing.get('location') or ''}
+
+JOB ADVERTISEMENT:
+{jd}
+
+SAM'S VERIFIED PROFILE:
+{profile[:9000]}
+
+THE RESUME ALREADY SENT (do not repeat it - complement it):
+{resume_md[:3000]}
+
+Write 280-340 words in four paragraphs. Return the JSON object only."""
+    # A stronger writer for the letter: it is the piece recruiters actually
+    # read. Reasoning is disabled so the budget goes to prose, not thinking.
+    letter_model = os.environ.get("BESPOKE_LETTER_MODEL") or "openai/gpt-oss-120b"
+    out = orc.chat(
+        [{"role": "system", "content": COVER_SYSTEM},
+         {"role": "user", "content": user}],
+        model=letter_model, json_mode=True, max_tokens=6000,
+        temperature=0.5, reasoning_effort="low",
+    )
+    try:
+        data = json.loads(out["text"])
+        return _clean_letter((data.get("cover_letter_markdown") or "").strip())
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", out["text"], re.S)
+        if m:
+            try:
+                return (json.loads(m.group(0)).get("cover_letter_markdown") or "").strip()
+            except json.JSONDecodeError:
+                pass
+    return _clean_letter(out["text"].strip())
+
+
 def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
              upload: bool = True) -> dict:
     import openrouter_client as orc
@@ -268,7 +538,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
         result = orc.chat(
             [{"role": "system", "content": SYSTEM_PROMPT},
              {"role": "user", "content": build_prompt(listing, profile)}],
-            model=model["id"], json_mode=True, max_tokens=6000, temperature=0.35,
+            model=model["id"], json_mode=True, max_tokens=12000, temperature=0.35,
         )
         try:
             docs = json.loads(result["text"])
@@ -278,7 +548,38 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                 raise BespokeError("model did not return JSON")
             docs = json.loads(m.group(0))
 
+        # The combined call often under-writes the letter while spending its
+        # budget on the resume. Generate the letter in its own pass so it gets
+        # a full budget and undivided attention.
+        docs["cover_letter_markdown"] = _write_cover_letter(
+            orc, model["id"], listing, profile, docs.get("resume_markdown", "")
+        )
+
         problems = validate(docs)
+        if problems:
+            # One corrective retry: tell the model exactly what failed rather
+            # than discarding a nearly-good draft.
+            fix = (
+                "Your previous output failed these checks:\n- "
+                + "\n- ".join(problems)
+                + "\n\nRewrite it, fixing every issue. Keep all facts identical. "
+                "Return the same JSON object only."
+            )
+            result = orc.chat(
+                [{"role": "system", "content": SYSTEM_PROMPT},
+                 {"role": "user", "content": build_prompt(listing, profile)},
+                 {"role": "assistant", "content": result["text"]},
+                 {"role": "user", "content": fix}],
+                model=model["id"], json_mode=True, max_tokens=12000, temperature=0.25,
+            )
+            try:
+                docs = json.loads(result["text"])
+            except json.JSONDecodeError:
+                m = re.search(r"\{.*\}", result["text"], re.S)
+                if not m:
+                    raise BespokeError("model did not return JSON on retry")
+                docs = json.loads(m.group(0))
+            problems = validate(docs)
         if problems:
             raise BespokeError("validation failed: " + "; ".join(problems))
 
@@ -288,7 +589,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             save_state(state)
             return {"ok": True, "dry_run": True, "problems": [], "model": result["model"]}
 
-        paths = render_pdfs(listing_id, docs)
+        paths = render_pdfs(listing_id, docs, listing)
         file_ids: dict[str, str] = {}
         upload_error = ""
         if upload:

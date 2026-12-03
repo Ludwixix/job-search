@@ -107,3 +107,13 @@ Rules for every bullet:
 - **Verified Tickets & Certs:** Full VIC Driver's Licence (Manual & Auto) + Own Vehicle, White Card (`CPCCWHS101`), ACMA Open Cabler Registration, `AZ-900`, `ITIL 4 Foundation`, `CSM`, `ISO 27001 Training`.
 - **Do NOT include:** `AZ-104`, `RSA`, `WWCC` (user confirmed not held).
 - **Clean output:** Zero `[CONFIRM]` tags and zero `What Changed` meta text inside submission files or PDFs.
+
+## Application Craft Playbook (from `resumeCV.md`)
+- **Zero Process Leakage:** Never write `"tailored for this role"`, `"customised for this position"`, `"role match"`, `"ATS-friendly"`, or `"highly motivated"` inside any submitted CV or cover letter (enforced deterministically by `guardrail_check.py --check-slop` & `bespoke_docs.py`).
+- **Strategic Pillar Skill Grouping (Track A):** Group core skills into clear architectural pillars (e.g., *Modern Workplace & Identity*, *Endpoint Management*, *Automation & Scripting*, *Security & Governance*).
+- **4-Part Cover Letter Architecture (250–400 words, 1 A4 page):**
+  1. *Sharp opening:* State the role and immediately connect Sam's top 2–3 verified skills to the employer's stated pain point.
+  2. *Proof story 1:* Compact STAR/XYZ achievement with real scope/impact (not a CV repeat).
+  3. *Proof story 2 + working-style fit:* Connect technical competence + reliability under pressure to the employer's outcome.
+  4. *Clean close:* Confident, concise sign-off (`Kind regards, Sam Ludwig`).
+- **Pre-Submission Hard Gate:** Verify parseable PDF/DOCX, clean filename (`Sam_Ludwig_Resume_<Company>_<Role>.pdf`), matching facts between CV and cover letter, zero process/meta language, and verified direct application URL.

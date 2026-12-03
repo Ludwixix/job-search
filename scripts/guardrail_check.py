@@ -95,6 +95,9 @@ AI_SLOP_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("buzzword: championed", re.compile(r"\bchampioned\b", re.I)),
     ("buzzword: passionate about driving", re.compile(r"\bpassionate\s+about\s+driving\b", re.I)),
     ("formulaic contrast: not only ... but also", re.compile(r"\bnot\s+only\s+did\s+i\b.{1,120}\bbut\s+i\s+also\b", re.I | re.S)),
+    ("process leakage: tailored/customised for this role", re.compile(r"\b(?:tailored|customi[sz]ed|optimi[sz]ed)\s+for\s+(?:this|the)\s+(?:role|position)\b", re.I)),
+    ("process leakage: role match / ATS-friendly", re.compile(r"\b(?:role\s+match|ats[- ](?:friendly|optimi[sz]ed|compliant))\b", re.I)),
+    ("weak filler: highly motivated", re.compile(r"\bhighly\s+motivated\b", re.I)),
 ]
 
 

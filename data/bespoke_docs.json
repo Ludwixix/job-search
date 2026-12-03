@@ -1,0 +1,39 @@
+{
+  "L-tzv-sysengineer": {
+    "listing_id": "L-tzv-sysengineer",
+    "status": "ready",
+    "started": "2026-12-03T16:33:38+11:00",
+    "company": "Triple Zero Victoria",
+    "role": "System Engineer (Ref 3034)",
+    "upload_error": "",
+    "model": "mistralai/mistral-small-24b-instruct-2501",
+    "usage": {
+      "prompt_tokens": 2984,
+      "completion_tokens": 1292,
+      "total_tokens": 4276,
+      "cost": 0.0002500344,
+      "is_byok": false,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+      },
+      "cost_details": {
+        "upstream_inference_cost": 0.00025256,
+        "upstream_inference_prompt_cost": 0.0001492,
+        "upstream_inference_completions_cost": 0.00010336
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0,
+        "image_tokens": 0,
+        "audio_tokens": 0
+      }
+    },
+    "finished": "2026-12-03T16:34:25+11:00",
+    "resume_pdf": "resumes/bespoke/L-tzv-sysengineer/1-Target-Roles-Employment-Goal_Triple-Zero-Victoria_System-Engineer-Ref-3034_Resume.pdf",
+    "cover_pdf": "resumes/bespoke/L-tzv-sysengineer/1-Target-Roles-Employment-Goal_Triple-Zero-Victoria_System-Engineer-Ref-3034_CoverLetter.pdf",
+    "drive_file_ids": {},
+    "tailoring_notes": "The resume and cover letter are tailored to highlight Sam's experience in large-scale IT infrastructure and managed services, particularly focusing on Microsoft 365 and Azure Entra ID, which are directly relevant to the System Engineer role at Triple Zero Victoria. The cover letter opens with the operational reality of the role, highlighting Sam's experience in maintaining critical telecommunications infrastructure. The resume emphasizes Sam's leadership in high-availability environments, his technical escalation authority, and his ability to resolve high-priority issues under strict SLAs. The cover letter provides concrete examples of Sam's impact, including the scale of users and the outcomes achieved, and addresses the employment gap honestly and calmly. The resume and cover letter are written in Australian English, adhering to the specified word limits and formatting guidelines."
+  }
+}

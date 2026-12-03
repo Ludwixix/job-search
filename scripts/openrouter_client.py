@@ -170,6 +170,7 @@ def chat(
     temperature: float = 0.3,
     max_tokens: int = 4000,
     json_mode: bool = False,
+    reasoning_effort: str | None = None,
     timeout: int = 120,
     retries: int = 2,
 ) -> dict:
@@ -186,6 +187,10 @@ def chat(
     }
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
+    if reasoning_effort:
+        # Reasoning models otherwise spend most of max_tokens thinking and
+        # truncate the actual answer mid-sentence.
+        payload["reasoning"] = {"effort": reasoning_effort}
     body = json.dumps(payload).encode("utf-8")
     last_err = ""
     for attempt in range(retries + 1):
