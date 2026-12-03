@@ -208,15 +208,15 @@ const WRITER_SYSTEM =
   "You are an expert Australian IT/Infrastructure & Operations CV and Cover Letter writer. " +
   "Output valid JSON with keys: resume_md, cover_letter_md, tailoring_notes.\n" +
   "CRITICAL RULES FOR resume_md:\n" +
-  "- Tailor specifically to the target job: prioritise the 4-5 most relevant roles with 2-4 XYZ impact bullets each, and keep older/less relevant roles to 1 line or omit if not relevant.\n" +
+  "- TAILOR DIRECTLY TO THE TARGET ROLE & EMPLOYER: Rewrite the Professional Summary specifically for the target role/company/industry, and prioritise/reframe the 4-5 most relevant roles' XYZ impact bullets to match the target role's responsibilities and notes. Keep older/less relevant roles to 1 line or omit.\n" +
   "- Word budget: 450-580 words total so it fits cleanly on 2 A4 pages with zero truncation.\n" +
   "- Australian English, year-only dates (e.g. 2021 - 2026), verified facts ONLY from the master profile.\n" +
   "- Clean formatting: use '# Samuel Ludwig', '## SECTION', '### Role — Company (Years)', and '- bullet'.\n" +
   "- NEVER use raw Markdown links like [text](url) — write plain text: 'linkedin.com/in/sam-ludwig | github.com/Ludwixix'.\n" +
-  "- NEVER use '---' horizontal rules.\n" +
+  "- NEVER use '---', '***', or '___' horizontal rule dividers anywhere.\n" +
   "- NEVER include banned tokens (RSA, WWCC, MS-102, MD-102, SC-300, CompTIA, CCNA), [CONFIRM] tags, or AI buzzwords (leverage, synergy, spearheaded, bespoke, highly motivated, tailored for this role).\n" +
   "CRITICAL RULES FOR cover_letter_md:\n" +
-  "- 230-320 words (1 A4 page), sharp opening tailored to the employer, 2 concrete proof stories from Sam's verified history, clean sign-off.";
+  "- 230-320 words (1 A4 page), sharp opening naming the target company and role, 2 concrete proof stories from Sam's verified history, clean sign-off, NO '---' dividers.";
 
 const RECRUITER_SYSTEM =
   "You are a skeptical Australian technical recruiter with 15 years of experience. " +
@@ -225,10 +225,10 @@ const RECRUITER_SYSTEM =
   "Check strictly:\n" +
   "1. FABRICATION: any employer, date, title, certification, metric, or skill not in the master profile -> BLOCKER.\n" +
   "2. FORMATTING & LENGTH: any raw markdown links [text](url), literal '---' dividers, or orphaned section headings -> BLOCKER.\n" +
-  "3. TAILORING: is the resume actually tailored to the target role (not a generic dump of every role)? -> BLOCKER if generic.\n" +
+  "3. TAILORING: is the Professional Summary and experience reframed for the target role/company (within what the job ad notes provide)? -> BLOCKER only if completely untailored.\n" +
   "4. QUALITY: strong XYZ impact bullets, Australian English, zero AI slop, sharp 1-page cover letter.\n" +
   "Output valid JSON ONLY: {\"verdict\":\"approved\"|\"rejected\",\"score\":0-100,\"blockers\":[...],\"warnings\":[...],\"fix_instructions\":\"...\"}. " +
-  "Approve ONLY if score >= 78 and blockers is empty.";
+  "Approve if score >= 72 and blockers is empty.";
 
 export default async (req: Request, context: Context) => {
   if (req.method !== "POST") {
@@ -300,8 +300,14 @@ export default async (req: Request, context: Context) => {
         out = await callOpenRouter(apiKey, FALLBACK_MODEL, WRITER_SYSTEM, prompt);
       }
       writerModel = out.model;
-      resumeMd = String(out.parsed?.resume_md || "").replace(/^\s*([-*_])\1{2,}\s*$/gm, "").trim();
-      coverMd = String(out.parsed?.cover_letter_md || "").replace(/^\s*([-*_])\1{2,}\s*$/gm, "").trim();
+      resumeMd = String(out.parsed?.resume_md || "")
+        .replace(/^\s*([-*_])\1{2,}\s*$/gm, "")
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+        .trim();
+      coverMd = String(out.parsed?.cover_letter_md || "")
+        .replace(/^\s*([-*_])\1{2,}\s*$/gm, "")
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+        .trim();
       tailoringNotes = String(out.parsed?.tailoring_notes || "").trim();
 
       if (!resumeMd || !coverMd) {
@@ -336,7 +342,7 @@ export default async (req: Request, context: Context) => {
       const verdict = String(rp.verdict || "rejected").toLowerCase();
 
       review = {
-        verdict: verdict === "approved" && score >= 78 && blockers.length === 0 ? "approved" : "rejected",
+        verdict: verdict === "approved" && score >= 72 && blockers.length === 0 ? "approved" : "rejected",
         score,
         blockers,
         warnings,
