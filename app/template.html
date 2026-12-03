@@ -303,6 +303,11 @@ a.job-pill:hover{background:rgba(88,166,255,.16);text-decoration:underline}
 .top3-why{font-size:12px;color:var(--tx);background:rgba(255,255,255,.035);border-left:2px solid var(--ok);padding:6px 8px;border-radius:0 6px 6px 0;line-height:1.4}
 .top3-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
 @media(max-width:960px){.top3-grid{grid-template-columns:1fr}}
+.cat-bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+details.cat-group{margin-bottom:14px}
+details.cat-group>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-weight:700;font-size:13.5px;margin-bottom:8px;user-select:none}
+details.cat-group>summary::-webkit-details-marker{display:none}
+details.cat-group>summary:hover{border-color:rgba(88,166,255,.45);background:rgba(88,166,255,.07)}
 @media(max-width:768px){a.job-pill{min-height:40px;padding:6px 10px}}
 .contact-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 .ilink{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px;border-radius:8px;background:rgba(91,157,255,.09);border:1px solid rgba(91,157,255,.28);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
@@ -799,12 +804,47 @@ const hit = a => !q() || (
   (a.gaps || '')
 ).toLowerCase().includes(q());
 
+const CAT_ORDER = [
+  ['Cloud, Azure & M365', '☁️'],
+  ['Systems & Infrastructure', '🖥️'],
+  ['IT Support & Service Desk', '🛠️'],
+  ['Field Tech & Telecoms', '📡'],
+  ['Warehouse & Logistics', '📦'],
+  ['Driving & Delivery', '🚚'],
+  ['Labouring & Grounds', '🦺'],
+  ['Cleaning & Care', '🧹'],
+  ['Retail & Admin', '🛍️'],
+  ['Tech & IT (Other)', '💻'],
+  ['Immediate Income (Other)', '💵']
+];
+const CAT_ICONS = Object.fromEntries(CAT_ORDER);
+let qCat = 'all', qGroup = true;
+
+function inferCategory(l) {
+  if (l && l.category) return l.category;
+  const blob = `${l.company || ''} ${l.role || ''} ${l.notes || ''}`.toLowerCase();
+  if (l.track === 'B') {
+    if (/warehouse|store ?person|dispatch|logistics|inventory/.test(blob)) return 'Warehouse & Logistics';
+    if (/driver|delivery|installer|courier/.test(blob)) return 'Driving & Delivery';
+    if (/labour|roof|civil|groundskeeper|facilities|maintenance/.test(blob)) return 'Labouring & Grounds';
+    if (/clean|domestic/.test(blob)) return 'Cleaning & Care';
+    if (/retail|sales|mattress|pet|produce|ward clerk|admin/.test(blob)) return 'Retail & Admin';
+    return 'Immediate Income (Other)';
+  }
+  if (/azure|cloud|m365|microsoft 365|entra|intune|modern workplace|devops|platform engineer/.test(blob)) return 'Cloud, Azure & M365';
+  if (/system|infrastructure|windows|workplace|euc|vmware|server|network/.test(blob)) return 'Systems & Infrastructure';
+  if (/field|cabler|telecom|das|onsite|deployment|hardware|technician/.test(blob)) return 'Field Tech & Telecoms';
+  if (/service desk|helpdesk|help desk|support|desktop|analyst|l1|l2|l3|level 1|level 2|level 3|ict/.test(blob)) return 'IT Support & Service Desk';
+  return 'Tech & IT (Other)';
+}
+
 const qList = () => {
   const arr = queue().filter(hit).filter(l => {
-    if (qf === 'all') return true;
-    if (qf === 'direct') return isDirectCh(l);
-    if (qf === 'near') return !!l.near;
-    return l.track === qf;
+    if (qf === 'direct' && !isDirectCh(l)) return false;
+    else if (qf === 'near' && !l.near) return false;
+    else if ((qf === 'A' || qf === 'B') && l.track !== qf) return false;
+    if (qCat !== 'all' && inferCategory(l) !== qCat) return false;
+    return true;
   });
   if (qSort === 'closes') {
     arr.sort((a, b) => ((a.closes_in == null ? 9999 : a.closes_in) - (b.closes_in == null ? 9999 : b.closes_in)) || (queueScore(b) - queueScore(a)));
@@ -2501,11 +2541,26 @@ function viewQueue() {
     ['A', `Track A (${allq.filter(l => l.track === 'A').length})`],
     ['B', `Track B (${allq.filter(l => l.track === 'B').length})`]
   ];
+  const baseFiltered = allq.filter(l => {
+    if (qf === 'direct') return isDirectCh(l);
+    if (qf === 'near') return !!l.near;
+    if (qf === 'A' || qf === 'B') return l.track === qf;
+    return true;
+  });
+  const catCounts = new Map();
+  for (const l of baseFiltered) {
+    const c = inferCategory(l);
+    catCounts.set(c, (catCounts.get(c) || 0) + 1);
+  }
+  const catPills = CAT_ORDER.filter(([c]) => catCounts.has(c)).map(([c, ico]) =>
+    `<button type="button" class="btn sm ${qCat === c ? 'pri' : ''}" data-qcat="${esc(c)}" onclick="qCat=${jsArg(c)};sel=0;render()">${ico} ${esc(c)} (${catCounts.get(c)})</button>`
+  ).join('');
   const fbar = `<div class="q-toolbar">
     <div class="q-filters">${pills.map(([k, lbl]) =>
-      `<button type="button" class="btn sm ${qf === k ? 'pri' : ''}" data-qf="${esc(k)}" onclick="qf=${jsArg(k)};sel=0;render()">${esc(lbl)}</button>`
+      `<button type="button" class="btn sm ${qf === k ? 'pri' : ''}" data-qf="${esc(k)}" onclick="qf=${jsArg(k)};qCat='all';sel=0;render()">${esc(lbl)}</button>`
     ).join('')}</div>
     <div class="q-sort-wrap">
+      <button type="button" class="btn sm ${qGroup ? 'pri' : ''}" id="q-group-btn" onclick="qGroup=!qGroup;render()" title="Toggle grouped category view">${qGroup ? '📂 Grouped' : '☰ Flat List'}</button>
       <label class="sm mut" for="q-sort">Sort:</label>
       <select id="q-sort" aria-label="Sort apply queue" onchange="qSort=this.value;sel=0;render()">
         <option value="priority"${qSort === 'priority' ? ' selected' : ''}>Priority (Recommended)</option>
@@ -2514,6 +2569,10 @@ function viewQueue() {
         <option value="near"${qSort === 'near' ? ' selected' : ''}>Closest First</option>
       </select>
     </div>
+  </div>
+  <div class="cat-bar" aria-label="Job categories">
+    <button type="button" class="btn sm ${qCat === 'all' ? 'pri' : ''}" data-qcat="all" onclick="qCat='all';sel=0;render()">All Categories (${baseFiltered.length})</button>
+    ${catPills}
   </div>`;
 
   const card = (l, i) => {
@@ -2529,6 +2588,7 @@ function viewQueue() {
         <div style="min-width:0;flex:1">
           ${channelBadge(l)}
           <span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span>
+          <span class="badge">${CAT_ICONS[inferCategory(l)] || '📂'} ${esc(inferCategory(l))}</span>
           ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
           ${l.near ? '<span class="badge ok">📍 Close to home</span>' : ''}
           ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
@@ -2568,8 +2628,33 @@ function viewQueue() {
     </div>`;
   };
 
+  let listHtml = '';
+  if (!qq.length) {
+    listHtml = '<div class="card mut">No jobs match this filter.</div>';
+  } else if (qGroup && qCat === 'all') {
+    const groups = new Map();
+    qq.forEach((l, i) => {
+      const c = inferCategory(l);
+      if (!groups.has(c)) groups.set(c, []);
+      groups.get(c).push([l, i]);
+    });
+    const orderedCats = CAT_ORDER.map(([c]) => c).filter(c => groups.has(c));
+    listHtml = orderedCats.map(c => {
+      const items = groups.get(c);
+      return `<details class="cat-group" open data-cat-group="${esc(c)}">
+        <summary>
+          <span>${CAT_ICONS[c] || '📂'} ${esc(c)} <span class="badge">${items.length}</span></span>
+          <span class="sm mut">Click to collapse / expand</span>
+        </summary>
+        ${items.map(([l, i]) => card(l, i)).join('')}
+      </details>`;
+    }).join('');
+  } else {
+    listHtml = qq.map(card).join('');
+  }
+
   return `<div class="sm mut" style="margin-bottom:8px">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> select · <kbd>o</kbd> open job · <kbd>r</kbd> resume PDF · <kbd>c</kbd> copy cover/pitch · <kbd>e</kbd> outreach · <kbd>a</kbd> mark submitted · <kbd>/</kbd> search · <kbd>?</kbd> all</div>${fbar}
-    ${qq.map(card).join('') || '<div class="card mut">No jobs match this filter.</div>'}
+    ${listHtml}
     ${done.length ? '<h2>Submitted via this page</h2>' + done.map(l => `<div class="card sm" style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">✅ ${esc(l.company)} – ${esc(l.role)} <span class="mut">${esc(l.created_at)} · ${esc(l.channel)}</span> <button type="button" class="btn sm" onclick="undo(${jsArg(l.id.slice(2))})">undo</button></div>`).join('') : ''}`;
 }
 
