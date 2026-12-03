@@ -5,12 +5,12 @@
 - **Work Rights & Licences:** Australian Citizen (Full Work Rights) | Full Victorian Driver's Licence (Manual & Automatic) + Own reliable vehicle | Victorian Construction Induction (White Card — CPCCWHS101) | ACMA Open Cabler Registration
 
 ## 1. Target Roles & Employment Goals
-- **Primary Tech Track:** Senior Systems Engineer, Senior Cloud Engineer (Azure / M365 / Modern Workplace), L3 Service Desk / Infrastructure Specialist, IAM / Intune Specialist
+- **Primary Tech Track (Track A):** Senior Systems Engineer, Senior Cloud Engineer (Azure / M365 / Modern Workplace), L3 Service Desk / Infrastructure Specialist, IAM / Intune Specialist, Field Support / Network / Structured Cabling Technician
 - **Secondary / Parallel Tracks:** Telecommunications Technician / Electronic Security Trainee / Apprentice Electrician (Mature Age), Logistics / Storeperson / Casual Operational Roles (for immediate cashflow / flexible shifts)
 - **Location:** Greater Melbourne, VIC (On-site, Hybrid, or Remote)
 
 ## 2. Core Summary & Differentiators
-Senior IT Infrastructure & Cloud Specialist with 6+ years of progressive experience delivering enterprise managed services, Microsoft 365 / Azure Entra ID cloud tenancies (660,000+ users), and hybrid identity environments, paired with hands-on field deployment, ACMA Open Cabler registration, and WHS/logistics reliability.
+Hybrid IT Infrastructure & Field Systems Technician with 8+ years of progressive experience delivering enterprise managed services, Microsoft 365 / Azure Entra ID cloud tenancies (660,000+ users), and hybrid identity environments, paired with 2 years of hands-on commercial HVAC and ACMA-registered telecommunications field work.
 
 **Top Differentiators:**
 1. **Enterprise Scale:** Lead infrastructure custodian for Dept. of Education VIC (660,000+ active users, 99.9% availability).
@@ -51,3 +51,4 @@ Senior IT Infrastructure & Cloud Specialist with 6+ years of progressive experie
 - **Certifications (Confirmed):** Microsoft Certified: Azure Fundamentals (AZ-900) | ITIL 4 Foundation | Certified ScrumMaster® (CSM) | ISO 27001 Compliance Training
 - **Not Currently Held (Confirmed by Sam 28 Nov 2026 — do NOT include):** AZ-104, RSA, WWCC
 - **Education:** Diploma of Information Technology / Web Development — Coder Academy, Melbourne
+- **Employment Gap:** May 2026 – Present. Label honestly as "Career Transition & Technical Consolidation" (Track A) or "Availability & Transition Period" (Track B). Never conceal or misrepresent.

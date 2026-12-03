@@ -91,11 +91,15 @@ SYSTEM_PROMPT = """You are an expert Australian resume writer and ATS specialist
 You write for Sam Ludwig. You must obey these rules absolutely:
 
 FACTS (never change, never embellish):
-- 6+ years of experience.
+- 8+ years of IT infrastructure and software experience, plus 2 years of
+  commercial HVAC and telecommunications field work.
 - Year-only dates: Capgemini / Department of Education VIC 2021 - Present;
   St John of God Health Care 2025 - Present; Australia Post 2026;
   Knosys 2020 - 2021.
-- Certifications held: AZ-900, ITIL 4 Foundation, CSM, ISO 27001.
+- Qualifications held: Diploma of Information Technology; ACMA Open Cabling
+  Registration; AZ-900, ITIL 4 Foundation, CSM, ISO 27001.
+- Employment gap: May 2026 - Present. Label it honestly as "Career Transition
+  & Technical Consolidation". Never conceal it and never invent work in it.
 - NEVER mention AZ-104, RSA, WWCC or Working with Children. Sam does not hold them.
 - Never invent employers, dates, metrics, certifications or qualifications.
   If you need a number you do not have, describe the outcome qualitatively.
@@ -162,7 +166,7 @@ def validate(docs: dict) -> list[str]:
         problems.append(f"cover letter {cw} words (want {COVER_MIN_WORDS}-{COVER_MAX_WORDS})")
     # A date the profile does not support is a fabrication signal. Sam's
     # earliest verified role starts in 2020, so anything earlier is invented.
-    earliest = 2020
+    earliest = 2020  # Knosys start; anything earlier is invented
     for year in re.findall(r"\b(19\d{2}|20\d{2})\b", blob):
         if int(year) < earliest or int(year) > datetime.now().year:
             problems.append(f"unsupported year in output: {year} (earliest verified role is {earliest})")
