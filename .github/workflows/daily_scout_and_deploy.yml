@@ -48,6 +48,42 @@ jobs:
           python3 scripts/job_scout.py || true
           python3 scripts/refresh.py --no-gmail --no-drive --no-build
 
+      - name: SEEK scraper - fresh ads (<=7 days) with full ad text
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          # Pulls new SEEK ads (freshness gate built in: <=7 days, fail-closed),
+          # fetches full ad bodies, archives listings SEEK reports closed.
+          # Non-fatal: SEEK blocking must not break the daily deploy.
+          python3 scripts/seek_scraper.py --pages 1 --max-ads 15 || true
+
+      - name: Apply freshness rule - archive active listings older than 7 days
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          # Evidence-free but consistent with the SEEK gate: anything active
+          # and older than 7 days is archived with the reason recorded.
+          python3 - << 'PYEOF' || true
+          import json
+          from datetime import datetime, timezone
+          p = "data/listings.json"
+          d = json.load(open(p))
+          now = datetime.now(timezone.utc)
+          archived = 0
+          for l in d:
+              if l.get("status") != "new":
+                  continue
+              try:
+                  posted = datetime.fromisoformat(str(l.get("posted"))).replace(tzinfo=timezone.utc)
+                  age = (now - posted).days
+              except Exception:
+                  continue
+              if age > 7:
+                  l["status"] = "archived"
+                  l["archived_reason"] = f"posted {age} days ago (>7-day freshness rule)"
+                  archived += 1
+          json.dump(d, open(p, "w"), indent=2, ensure_ascii=False)
+          print(f"freshness sweep: archived {archived} stale listings")
+          PYEOF
+
       - name: Recruiter-reviewer pass on pending bespoke docs
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
@@ -92,7 +128,7 @@ jobs:
           fi
           git config user.name "job-scout-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add data/listings.json data/applications.jsonl data/archive.jsonl data/last_run.json app/command_center.html app/protected/index.html
+          git add data/listings.json data/applications.jsonl data/archive.jsonl data/last_run.json data/recruiter_reviews.json app/command_center.html app/protected/index.html
           if ! git diff --cached --quiet; then
             git commit -m "chore(auto-scout): refresh live Melbourne job listings & rebuild Command Center [skip ci]"
             git push origin main
