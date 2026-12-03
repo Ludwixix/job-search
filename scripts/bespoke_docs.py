@@ -171,6 +171,12 @@ _FACT_SECTION_TITLES = (
     "CANDIDATE IDENTITY", "CREDENTIALS", "CERTIFICATIONS", "REGISTRATIONS",
     "FORMAL EDUCATION", "PROFESSIONAL EXPERIENCE", "METRICS BANK",
     "Timeline Consistency", "Expired Licences", "Current Vocational Study",
+    # Sub-sections of the above that must not terminate capture (they carry
+    # facts: the Diploma, bootcamp, Cert III units, HVAC modules...).
+    "Completed Tertiary", "Vocational Qualifications", "Education",
+    "Qualifications", "Role 1", "Role 2", "Role 3", "Role 4", "Role 5",
+    "Role 6", "Role 7", "Quantified Metrics", "Client Portfolio",
+    "Verified Professional Referees",
 )
 
 
