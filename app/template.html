@@ -2838,6 +2838,18 @@ function bespokeFileUrl(lid, b, kind) {
   return '';
 }
 
+function bespokeVerdictBadge(b) {
+  // Recruiter-reviewer verdict badge: score + verdict, colour-coded.
+  const v = b.recruiter_verdict;
+  if (!v || v === 'skipped') return '';
+  const score = (b.recruiter_score != null) ? ` ${b.recruiter_score}/100` : '';
+  if (v === 'approved') {
+    return `<span class="job-pill ok" title="Recruiter reviewer approved these docs">🤖 Recruiter ✓${esc(score)}</span>`;
+  }
+  const blockers = (b.recruiter_blockers || []);
+  const tip = blockers.length ? esc(blockers.slice(0, 3).join('; ').slice(0, 220)) : 'Recruiter reviewer rejected these docs';
+  return `<span class="job-pill bad" title="${tip}">🤖 Recruiter ✗${esc(score)}</span>`;
+}
 function bespokePill(l) {
   const b = bespokeState[String(l.id)];
   const st = b && b.status;
@@ -2850,12 +2862,18 @@ function bespokePill(l) {
     const label = offline ? '⚠ Needs local server' : '⚠ Bespoke failed — retry';
     return `<button type="button" class="job-pill bad" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="${esc(why.slice(0, 220))}">${label}</button>`;
   }
+  if (st === 'pending_approval') {
+    const blockers = (b.recruiter_blockers || []);
+    const tip = blockers.length ? esc(blockers.slice(0, 3).join('; ').slice(0, 220)) : 'Recruiter reviewer rejected these docs';
+    return `<button type="button" class="job-pill bad" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="${tip}">🤖 Rejected — regenerate</button>`;
+  }
   if (st === 'ready') {
     const href = bespokeFileUrl(l.id, b, 'resume') || bespokeFileUrl(l.id, b, 'cover_letter');
+    const badge = bespokeVerdictBadge(b);
     if (href) {
-      return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter">⬇ Bespoke Docs</a>`;
+      return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter">⬇ Bespoke Docs</a>${badge}`;
     }
-    return `<span class="job-pill ok" title="Generated locally — open via local server or sync to Drive to download">✓ Bespoke Ready (Local)</span>`;
+    return `<span class="job-pill ok" title="Generated locally — open via local server or sync to Drive to download">✓ Bespoke Ready (Local)</span>${badge}`;
   }
   return `<button type="button" class="job-pill" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume + cover letter for this ad">✨ Bespoke Docs</button>`;
 }
@@ -2871,6 +2889,13 @@ function bespokeStepHtml(l) {
   if (b.status === 'failed') {
     return `<div class="step"><b>!</b><span class="sm" style="color:var(--warn)">Bespoke docs failed: ${esc((b.error || 'unknown error').slice(0, 160))}</span> <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)">Retry</button></div>`;
   }
+  if (b.status === 'pending_approval') {
+    const blockers = (b.recruiter_blockers || []);
+    const list = blockers.length
+      ? `<ul class="sm mut">${blockers.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+      : '';
+    return `<div class="step"><b>🤖</b><span class="sm" style="color:var(--warn)">Recruiter reviewer rejected these docs${b.recruiter_score != null ? ` (${b.recruiter_score}/100)` : ''}.</span>${list}<button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)">Regenerate</button></div>`;
+  }
   if (b.status === 'ready') {
     const ids = b.drive_file_ids || {};
     const resUrl = bespokeFileUrl(l.id, b, 'resume');
@@ -2881,7 +2906,7 @@ function bespokeStepHtml(l) {
     const view = (fid, label) => fid
       ? `<a class="btn sm" href="https://drive.google.com/file/d/${encodeURIComponent(fid)}/view" target="_blank" rel="noopener">👁 ${label}</a>`
       : '';
-    return `<div class="step d"><b>✓</b>Bespoke docs ready ${dl(resUrl, 'Resume PDF')}${dl(covUrl, 'Cover PDF')}${view(ids.resume, 'Preview')} <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)" title="Regenerate">↻</button></div>`;
+    return `<div class="step d"><b>✓</b>Bespoke docs ready ${b.recruiter_score != null ? `<span class="sm mut">recruiter ${b.recruiter_score}/100</span>` : ''} ${dl(resUrl, 'Resume PDF')}${dl(covUrl, 'Cover PDF')}${view(ids.resume, 'Preview')} <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)" title="Regenerate">↻</button></div>`;
   }
   return `<div class="step"><b>✨</b><button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})">✨ Bespoke Docs</button></div>`;
 }
