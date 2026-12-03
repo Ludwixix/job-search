@@ -285,6 +285,14 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut)
 .k select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:7px;width:100%;min-height:40px;cursor:pointer}
 .k textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:7px;min-height:68px;display:none}
 .k-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.job-meta-grid{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.job-pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--tx);line-height:1.35}
+.job-pill.mut{color:var(--mut)}
+.job-pill.warn{border-color:rgba(210,153,34,.45);background:rgba(210,153,34,.1);color:#e3b341}
+.job-pill.bad{border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.1);color:#ff7b72}
+.job-pill.ok{border-color:rgba(46,160,67,.45);background:rgba(46,160,67,.12);color:#7ee787}
+a.job-pill{text-decoration:none;color:var(--acc);border-color:rgba(88,166,255,.4);background:rgba(88,166,255,.08)}
+a.job-pill:hover{background:rgba(88,166,255,.16);text-decoration:underline}
 .contact-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 .ilink{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px;border-radius:8px;background:rgba(91,157,255,.09);border:1px solid rgba(91,157,255,.28);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .ilink:hover{background:rgba(91,157,255,.16);border-color:var(--acc)}
@@ -2215,6 +2223,65 @@ function countTodayMomentum() {
   return { appliedToday, followedToday, total: appliedToday + followedToday };
 }
 
+function urlHost(u) {
+  try { return new URL(String(u)).hostname.replace(/^www\./i, ''); } catch (e) { return ''; }
+}
+
+function isMailUrl(u) {
+  return /mail\.google\.com/i.test(String(u || ''));
+}
+
+function findLinkedListing(a) {
+  if (!a || !Array.isArray(S.listings)) return null;
+  if (a.listing_id) {
+    const byId = S.listings.find(l => l.id === a.listing_id);
+    if (byId) return byId;
+  }
+  const key = normKey(a.company, a.role);
+  return S.listings.find(l => normKey(l.company, l.role) === key) || null;
+}
+
+function appAtAGlanceHtml(a, due) {
+  const linked = findLinkedListing(a);
+  const pills = [];
+  const adUrl = (a.url && !isMailUrl(a.url)) ? a.url : (linked && linked.apply_url ? linked.apply_url : '');
+  const mailUrl = isMailUrl(a.url) ? a.url : '';
+  if (adUrl) {
+    const host = urlHost(adUrl);
+    pills.push(`<a class="job-pill" href="${esc(adUrl)}" target="_blank" rel="noopener" title="${esc(adUrl)}">🔗 Job Ad${host ? ' (' + esc(host) + ')' : ''} ↗</a>`);
+  }
+  if (mailUrl) {
+    pills.push(`<a class="job-pill" href="${esc(mailUrl)}" target="_blank" rel="noopener" title="Open Gmail thread">📧 Email Thread ↗</a>`);
+  }
+  const pay = a.pay || (linked && linked.pay) || '';
+  const loc = a.location || (linked && linked.location) || '';
+  const jtype = a.type || (linked && linked.type) || '';
+  if (pay) pills.push(`<span class="job-pill ok">💰 ${esc(pay)}</span>`);
+  if (loc) pills.push(`<span class="job-pill">📍 ${esc(loc)}</span>`);
+  if (jtype) pills.push(`<span class="job-pill mut">💼 ${esc(jtype)}</span>`);
+  if (a.created_at) pills.push(`<span class="job-pill mut">📅 Applied ${esc(String(a.created_at).slice(0, 10))} (${a.age_days}d)</span>`);
+  else pills.push(`<span class="job-pill mut">📅 ${a.age_days}d ago</span>`);
+  if (a.channel) pills.push(`<span class="job-pill mut">🧭 ${esc(a.channel)}</span>`);
+  if (a.follow_up_due && !a.followed_at && !(ov[a.id] && (ov[a.id].followed || ov[a.id].followed_at))) {
+    pills.push(`<span class="job-pill ${due ? 'warn' : 'mut'}">⏰ Follow-up ${esc(String(a.follow_up_due).slice(0, 10))}</span>`);
+  } else if (a.followed_at || (ov[a.id] && ov[a.id].followed_at)) {
+    pills.push(`<span class="job-pill ok">✓ Followed ${esc(String(a.followed_at || ov[a.id].followed_at).slice(0, 10))}</span>`);
+  }
+  if (a.resume_variant) {
+    const rv = String(a.resume_variant).replace(/^Sam_Ludwig_Resume_/, '').replace(/\.pdf$/i, '').replace(/_/g, ' ');
+    pills.push(`<span class="job-pill mut">📄 ${esc(rv)}</span>`);
+  }
+  if (a.fit_score != null && a.fit_score !== '') {
+    pills.push(`<span class="job-pill">⭐ Fit ${esc(a.fit_score)}</span>`);
+  } else if (linked && linked.fit) {
+    pills.push(`<span class="job-pill">⭐ ${'★'.repeat(linked.fit)}</span>`);
+  }
+  if (a.close_reason) {
+    pills.push(`<span class="job-pill bad">⚠️ ${esc(a.close_reason)}${a.closed_on ? ' (' + esc(String(a.closed_on).slice(0, 10)) + ')' : ''}</span>`);
+  }
+  return pills.length ? `<div class="job-meta-grid">${pills.join('')}</div>` : '';
+}
+
 function viewToday() {
   const act = allActive().filter(hit);
   const hot = act.filter(a => ['screen', 'technical', 'final', 'offer'].includes(stat(a)) || /ACTION|Call|reschedule|interview/i.test((a.next_action || '') + ' ' + (a.notes || '')));
@@ -2238,9 +2305,10 @@ function viewToday() {
       <div class="ico">🔥</div>
       <div style="flex:1;min-width:220px">
         <b>${esc(a.company)}</b> – ${esc(a.role)} <span class="badge ok">${esc(stat(a))}</span>${isFollowed ? '<span class="badge">✓ Followed</span>' : ''}
-        <div class="sm mut">${esc(a.next_action || (a.notes || '').slice(0, 160))}</div>
-        ${(a.url || (a.contacts?.phones || []).length || (a.contacts?.emails || []).length)
-          ? `<div class="sm contact-row">${a.url ? `<a class="ilink" href="${esc(a.url)}" target="_blank" rel="noopener">🔗 Open</a>` : ''}${(a.contacts?.phones || []).map(phone).join('')}${(a.contacts?.emails || []).map(mail).join('')}</div>`
+        <div class="sm mut">${esc(a.next_action || (a.notes || '').slice(0, 180))}</div>
+        ${appAtAGlanceHtml(a, false)}
+        ${((a.contacts?.phones || []).length || (a.contacts?.emails || []).length)
+          ? `<div class="sm contact-row">${(a.contacts?.phones || []).map(phone).join('')}${(a.contacts?.emails || []).map(mail).join('')}</div>`
           : ''}
       </div>
       <div class="item-act">
@@ -2255,7 +2323,11 @@ function viewToday() {
     <div class="ico">⏰</div>
     <div style="flex:1;min-width:220px">
       <b>${esc(a.company)}</b> – ${esc(a.role)} <span class="badge warn">${a.age_days}d, no reply</span>
-      <div class="sm mut">${a.followup_text?.to_hint ? 'To: ' + esc(a.followup_text.to_hint) + ' · ' : ''}Concise 3-line follow-up ready in Composer</div>
+      <div class="sm mut">${a.followup_text?.to_hint ? 'To: ' + esc(a.followup_text.to_hint) + ' · ' : ''}${esc(a.next_action || 'Concise 3-line follow-up ready in Composer')}</div>
+      ${appAtAGlanceHtml(a, true)}
+      ${((a.contacts?.phones || []).length || (a.contacts?.emails || []).length)
+        ? `<div class="sm contact-row">${(a.contacts?.phones || []).map(phone).join('')}${(a.contacts?.emails || []).map(mail).join('')}</div>`
+        : ''}
     </div>
     <div class="item-act">
       <button type="button" class="btn pri sm" onclick="openOutreach('active',${jsArg(a.id)})">✉ Compose Follow-Up</button>
@@ -2267,7 +2339,14 @@ function viewToday() {
     <div class="ico">${l.track === 'B' ? '💵' : '🚀'}</div>
     <div style="flex:1;min-width:220px">
       ${channelBadge(l)}<b>${esc(l.company)}</b> – ${esc(l.role)} ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
-      <div class="sm mut">${esc(l.pay)} · ${esc(l.location)}${l.closes_in != null ? ' · closes in ' + l.closes_in + 'd' : ''} · fit ${'★'.repeat(l.fit || 0)}</div>
+      <div class="job-meta-grid">
+        ${l.apply_url ? `<a class="job-pill" href="${esc(l.apply_url)}" target="_blank" rel="noopener" onclick="markStep(${jsArg(l.id)},'open')">🔗 Ad (${esc(urlHost(l.apply_url) || 'link')}) ↗</a>` : ''}
+        ${l.pay ? `<span class="job-pill ok">💰 ${esc(l.pay)}</span>` : ''}
+        ${l.type ? `<span class="job-pill mut">💼 ${esc(l.type)}</span>` : ''}
+        ${l.location ? `<span class="job-pill">📍 ${esc(l.location)}</span>` : ''}
+        ${l.closes ? `<span class="job-pill ${l.closes_in != null && l.closes_in < 5 ? 'bad' : 'warn'}">⏳ Closes ${esc(l.closes)}${l.closes_in != null ? ' (' + l.closes_in + 'd)' : ''}</span>` : ''}
+        ${l.fit ? `<span class="job-pill">⭐ ${'★'.repeat(l.fit)}</span>` : ''}
+      </div>
     </div>
     <div class="item-act">
       <button type="button" class="btn pri sm" onclick="goToListing(${jsArg(l.id)})">Apply →</button>
@@ -2356,7 +2435,17 @@ function viewQueue() {
           ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
           ${l.posted ? `<span class="badge">posted ${daysAgo(l.posted)}d ago</span>` : `<span class="badge">checked ${daysAgo(l.last_verified)}d ago</span>`}
           <h3>${esc(l.company)} – ${esc(l.role)}</h3>
-          <div class="sm mut">${esc(l.pay)} · ${esc(l.type)} · ${esc(l.location)} · fit ${'★'.repeat(l.fit || 0)}${'☆'.repeat(Math.max(0, 5 - (l.fit || 0)))}</div>
+          <div class="job-meta-grid">
+            ${l.apply_url ? `<a class="job-pill" href="${esc(l.apply_url)}" target="_blank" rel="noopener" onclick="markStep(${jsArg(l.id)},'open')" title="${esc(l.apply_url)}">🔗 ${esc(l.apply_label || 'View Job Ad')} (${esc(urlHost(l.apply_url) || 'link')}) ↗</a>` : ''}
+            ${l.pay ? `<span class="job-pill ok">💰 ${esc(l.pay)}</span>` : ''}
+            ${l.type ? `<span class="job-pill">💼 ${esc(l.type)}</span>` : ''}
+            ${l.location ? `<span class="job-pill">📍 ${esc(l.location)}</span>` : ''}
+            ${l.closes ? `<span class="job-pill ${l.closes_in != null && l.closes_in < 5 ? 'bad' : 'warn'}">⏳ Closes ${esc(l.closes)}${l.closes_in != null ? ' (' + l.closes_in + 'd)' : ''}</span>` : ''}
+            <span class="job-pill">⭐ ${'★'.repeat(l.fit || 0)}${'☆'.repeat(Math.max(0, 5 - (l.fit || 0)))}</span>
+            ${l.resume_pdf ? `<span class="job-pill mut">📄 ${esc(l.resume_pdf.replace(/^Sam_Ludwig_Resume_/, '').replace(/\.pdf$/i, '').replace(/_/g, ' '))}</span>` : ''}
+            ${l.outreach_target ? `<span class="job-pill mut">👤 ${esc(l.outreach_target)}</span>` : ''}
+            ${l.last_verified ? `<span class="job-pill mut">✓ Verified ${esc(l.last_verified)}</span>` : ''}
+          </div>
         </div>
       </div>
       <div class="sm" style="margin-top:6px">${esc(l.notes)}</div>
@@ -2402,12 +2491,12 @@ function viewPipeline() {
     const nxt = NEXT_STAGE[st];
     return `<div class="k ${due ? 'due' : hot ? 'hot' : ''}" data-app-id="${esc(a.id)}" draggable="true" ondragstart="onCardDragStart(event,${jsArg(a.id)})" ondragend="onCardDragEnd(event)">
       <b>${esc(a.company)}</b><span class="sm">${esc(a.role)}</span>
-      <div class="sm mut">${a.age_days}d ago · ${esc(a.channel || '')}${due ? ' · <span style="color:var(--warn)">follow-up due</span>' : ''}</div>
-      ${a.next_action ? `<div class="sm" style="color:${due ? 'var(--warn)' : 'var(--tx)'};margin-top:3px">➜ ${esc(a.next_action)}</div>` : ''}
+      ${appAtAGlanceHtml(a, due)}
+      ${a.next_action ? `<div class="sm" style="color:${due ? 'var(--warn)' : 'var(--tx)'};margin-top:4px">➜ ${esc(a.next_action)}</div>` : ''}
       ${((a.contacts?.phones || []).length || (a.contacts?.emails || []).length)
         ? `<div class="sm contact-row">${(a.contacts?.phones || []).map(phone).join('')}${(a.contacts?.emails || []).map(mail).join('')}</div>`
         : ''}
-      <div class="sm mut" id="np-${esc(a.id)}" style="margin-top:4px">${curNote ? '📝 ' + esc(curNote.slice(0, 140)) : ''}</div>
+      <div class="sm mut" id="np-${esc(a.id)}" style="margin-top:4px">${curNote ? '📝 ' + esc(curNote.slice(0, 180)) : ''}</div>
       <textarea id="n-${esc(a.id)}" style="display:${isOpen ? 'block' : 'none'}" placeholder="Note…" oninput="onNoteInput(${jsArg(a.id)},this.value)" onchange="flushNote(${jsArg(a.id)},this.value)">${esc(curNote)}</textarea>
       <select aria-label="Move application status" onchange="setStatus(${jsArg(a.id)},this.value)">
         <option value="" disabled selected>Move to…</option>
