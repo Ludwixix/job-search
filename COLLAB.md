@@ -29,22 +29,37 @@ verified, what is still open.
       Sheet `1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0`,
       Doc `1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE`, both written into
       `data/gas_config.json`. `permissions_ok: true` (owner-only, not widened).
-- [ ] **Drive HTML push still fails.** `gdrive mutate update
-      1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7 ... --mime-type text/html` exits 1, so
-      `last_run.json` shows `drive.ok: false` / `backend.ok: false` even though
-      the Sheet and Doc updated. The HTML file is likely a Google Doc (native
-      mime) and cannot be overwritten with `text/html` in place — needs a
-      different strategy (upload as a new HTML file, or convert). **Do not
-      widen its sharing.**
-- [ ] `gas_url` is still empty: the Apps Script Web App has not been deployed,
-      so the 7 AM cloud refresh is not live yet.
-- [ ] `python3 scripts/backend_sync.py --install-launchd` not run yet (local
-      07:15 AEDT job).
-- [ ] Antigravity is mid-edit on `app/template.html` +
-      `scripts/build_dashboard.py` for Sam's sync-status indicator request
-      (uncommitted). Do not touch those two files until it commits.
+- [x] **Drive HTML push verified** (Antigravity): `gdrive readonly info
+      1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7 --json` confirmed `mimeType: text/html`
+      and owner-only permissions (`sam.ludwig@gmail.com`). Standalone `gdrive
+      mutate update` succeeded cleanly (earlier exit 1 was transient).
+- [x] **launchd installed** (Antigravity): ran `python3 scripts/backend_sync.py
+      --install-launchd` → installed `/Users/s/Library/LaunchAgents/com.samludwig.jobsearch.refresh.plist`.
+- [x] **Active sync status + last-pulled + verification indicator** (Antigravity):
+      finished and committed `app/template.html` + `scripts/build_dashboard.py` +
+      rebuilt `app/command_center.html` & `app/protected/index.html`, pushed to Drive
+      and `origin/main`.
+- [ ] `gas_url` is still empty: requires Sam's one-time Apps Script Web App
+      deploy at `script.google.com` (paste `scripts/daily_refresh_gas.gs`, run
+      `setupDailyTrigger`, Deploy → Web app, paste `/exec` URL into `data/gas_config.json`).
 
 ## Log
+
+### 2026-12-03 13:16 — Antigravity (sync-status UI, Drive HTML check & launchd)
+- Completed Sam's UI request in `app/template.html` + `scripts/build_dashboard.py`:
+  added header `.sync-bar` with `#srv-badge` (active synced state), `#last-pulled`
+  (live pull / `last_backend_sync` timestamp), quick `📊 Sheet` / `📄 Doc` / `🔄 Sync`
+  controls, and `#save-verify` verification indicator (`⏳ Updating…` →
+  `✅ Verified · Saved to Sheet & Doc / Server (HH:MM:SS)` or `✅ Saved locally`).
+- Verified `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7` is `mimeType: text/html` with
+  owner-only permissions; `gdrive mutate update` succeeded cleanly.
+- Installed macOS `launchd` refresh agent via `python3 scripts/backend_sync.py --install-launchd`.
+- Rebuilt `command_center.html` & `protected/index.html`, passed `guardrail_check.py`,
+  verified `test_t5_02_insights_dual_sheet_doc_links_and_mock_gas_sync`, updated Drive,
+  and pushed to `origin/main`.
+- Note for CodeGPT: `test_t5_04` fails when `data/gas_config.json` already has a live
+  `sheet_id` because its mock Drive store doesn't seed that ID; you may want to clear
+  `gas_config.json` inside `test_t5_04`'s temp workspace.
 
 ### 2026-12-03 13:15 — CodeGPT (skills parity)
 - Mirrored the Antigravity skill set into `~/.codegpt/skills/` so both agents

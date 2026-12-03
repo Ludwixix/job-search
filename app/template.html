@@ -100,6 +100,12 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
 #om-form input,#om-form textarea,#aa-form input,#aa-form select,#aa-form textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 #om-form input,#aa-form input,#aa-form select{min-height:40px}
 #gas-url-inp{min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:min(240px,100%)}
+.sync-bar{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+#last-pulled{font-variant-numeric:tabular-nums}
+#save-verify{font-weight:600;transition:opacity .2s ease}
+#save-verify.verified{border-color:#238636;background:rgba(46,160,67,.16);color:#7ee787}
+#save-verify.saving{border-color:#d29922;background:rgba(210,153,34,.14);color:#e3b341}
+#save-verify.err{border-color:#f85149;background:rgba(248,81,73,.14);color:#ff7b72}
 .om-label-row{display:flex;justify-content:space-between;align-items:center}
 @media(max-width:768px){
   header{padding:10px 12px;gap:8px}
@@ -120,7 +126,12 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
 <body>
 <header>
   <h1>🎯 Sam's Job Command Center <small id="sub"></small></h1>
-  <span id="srv-badge" class="badge">📦 Static Mode</span>
+  <div class="sync-bar" aria-label="Sync and verification status">
+    <span id="srv-badge" class="badge">📦 Static Mode</span>
+    <span id="last-pulled" class="badge" title="When data was last pulled">🕒 Last pulled: —</span>
+    <span id="sync-links" style="display:inline-flex;gap:4px;align-items:center"></span>
+    <span id="save-verify" class="badge" role="status" aria-live="polite" style="display:none"></span>
+  </div>
   <input class="s" id="search" placeholder="Search company / role / channel…  ( / )" aria-label="Search listings and applications">
   <button class="btn sm" id="ab-btn" type="button" onclick="toggleAb()" aria-expanded="false" aria-controls="ab-drawer">📋 Answer Bank</button>
   <button class="btn sm" id="pdfs-btn" type="button" onclick="openPdfPicker()">📄 All PDFs (13)</button>
@@ -280,7 +291,7 @@ const noteTimers = new Map();
 const appSyncChains = new Map();
 const appSyncSeq = new Map();
 let storageSyncTid = null;
-const srv = { connected: false, mode: 'static', checked: false, built_at: null, sheet_url: '', doc_url: '', busy: false, lastMsg: '' };
+const srv = { connected: false, mode: 'static', checked: false, built_at: null, sheet_url: '', doc_url: '', lastPulledAt: '', verifyState: 'idle', verifyText: '', busy: false, lastMsg: '' };
 
 /* ---------- clipboard & contacts ---------- */
 async function copyText(text, okMsg = 'Copied to clipboard') {
@@ -509,6 +520,7 @@ async function refreshFromServerData() {
   if (!d || !Array.isArray(d.active)) return false;
   if (d.sheet_url) srv.sheet_url = d.sheet_url;
   if (d.doc_url) srv.doc_url = d.doc_url;
+  srv.lastPulledAt = new Date().toISOString();
   Object.assign(S, d);
   for (const a of S.active) {
     normalizeActiveRow(a);
@@ -666,6 +678,7 @@ async function _doSyncAppUpdate(id, targetId, patch, seq) {
     return false;
   }
   const actItem = (S.active || []).find(a => a.id === targetId || a.id === id);
+  setVerifyIndicator('saving', 'Updating…');
   try {
     const resp = await apiPost('/api/applications/update', Object.assign({ id: targetId }, patch));
     if (appSyncSeq.get(targetId) === seq) {
@@ -684,8 +697,11 @@ async function _doSyncAppUpdate(id, targetId, patch, seq) {
     } else {
       save();
     }
+    const dest = srv.mode === 'gas' ? 'Sheet & Doc' : 'Server';
+    setVerifyIndicator('verified', `Verified · Saved to ${dest}`);
     return true;
   } catch (e) {
+    setVerifyIndicator('error', 'Sync failed · Saved locally');
     toast('Saved locally (server sync failed)');
     return false;
   }
@@ -722,7 +738,9 @@ async function flushPendingAppSync() {
 
 async function syncUiToServer() {
   if (!srv.connected || srv.busy) return;
-  srv.busy = true; render();
+  srv.busy = true;
+  setVerifyIndicator('saving', 'Syncing local changes…');
+  render();
   try {
     await flushPendingAppSync();
     const res = await apiPost('/api/sync-ui', { ov });
@@ -732,8 +750,10 @@ async function syncUiToServer() {
     save();
     await refreshFromServerData();
     srv.lastMsg = `Synced: ${res.created || 0} created, ${res.updated || 0} updated`;
+    setVerifyIndicator('verified', 'Verified · All changes synced');
     toast(srv.lastMsg);
   } catch (e) {
+    setVerifyIndicator('error', 'Sync failed');
     toast('Sync failed: ' + e.message);
   } finally {
     srv.busy = false; render();
@@ -742,15 +762,19 @@ async function syncUiToServer() {
 
 async function refreshPipelineServer() {
   if (!srv.connected || srv.busy) return;
-  srv.busy = true; render();
+  srv.busy = true;
+  setVerifyIndicator('saving', 'Pulling Gmail & backend…');
+  render();
   try {
     await flushPendingAppSync();
     const res = await apiPost('/api/refresh', { no_drive: true });
     await refreshFromServerData();
     const sum = res.summary || {};
     srv.lastMsg = `Refreshed: ${sum.active ?? (S.active || []).length} active`;
+    setVerifyIndicator('verified', 'Verified · Pulled latest data');
     toast(srv.lastMsg);
   } catch (e) {
+    setVerifyIndicator('error', 'Refresh failed');
     toast('Refresh failed: ' + e.message);
   } finally {
     srv.busy = false; render();
@@ -781,19 +805,85 @@ async function rebuildServer() {
   }
 }
 
+function formatPullTime(raw) {
+  if (!raw) return '—';
+  const s = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const dt = new Date(s);
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleString('en-AU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+  }
+  return s;
+}
+
+function nowClockStr() {
+  return new Date().toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+}
+
+function setVerifyIndicator(state, label) {
+  srv.verifyState = state || 'idle';
+  if (state === 'saving') {
+    srv.verifyText = `⏳ ${label || 'Updating…'}`;
+  } else if (state === 'verified') {
+    srv.verifyText = `✅ ${label || 'Verified'} (${nowClockStr()})`;
+  } else if (state === 'local') {
+    srv.verifyText = `✅ ${label || 'Saved locally'} (${nowClockStr()})`;
+  } else if (state === 'error') {
+    srv.verifyText = `⚠️ ${label || 'Sync failed'}`;
+  } else {
+    srv.verifyText = '';
+  }
+  renderVerifyBadge();
+}
+
+function renderVerifyBadge() {
+  const el = $('#save-verify');
+  if (!el) return;
+  if (!srv.verifyText || srv.verifyState === 'idle') {
+    el.style.display = 'none';
+    return;
+  }
+  el.style.display = 'inline-flex';
+  el.className = 'badge ' + (srv.verifyState === 'verified' || srv.verifyState === 'local' ? 'verified' : srv.verifyState === 'saving' ? 'saving' : 'err');
+  el.textContent = srv.verifyText;
+}
+
 function updateServerBadge() {
   const b = $('#srv-badge');
-  if (!b) return;
-  if (srv.connected && srv.mode === 'gas') {
-    b.className = 'badge ok';
-    b.textContent = '☁️ Google Sheet';
-  } else if (srv.connected) {
-    b.className = 'badge ok';
-    b.textContent = '🟢 Local Server';
-  } else {
-    b.className = 'badge';
-    b.textContent = '📦 Static Mode';
+  const sheetUrl = srv.sheet_url || (S && S.sheet_url) || '';
+  const docUrl = srv.doc_url || (S && S.doc_url) || '';
+  if (b) {
+    if (srv.connected && srv.mode === 'gas') {
+      b.className = 'badge ok';
+      b.textContent = '☁️ Synced · Google Sheet + Doc';
+    } else if (srv.connected) {
+      b.className = 'badge ok';
+      b.textContent = '🟢 Synced · Local Server';
+    } else if (sheetUrl || docUrl) {
+      b.className = 'badge ok';
+      b.textContent = '☁️ Snapshot · Sheet + Doc Linked';
+    } else {
+      b.className = 'badge';
+      b.textContent = '📦 Static Mode';
+    }
   }
+  const lp = $('#last-pulled');
+  if (lp) {
+    const rawTs = srv.lastPulledAt || (S && S.last_backend_sync) || (S && S.generated) || '';
+    const src = srv.lastPulledAt ? 'Live pull' : ((S && S.last_backend_sync) ? 'Last synced' : 'Snapshot');
+    lp.textContent = `🕒 ${src}: ${formatPullTime(rawTs)}`;
+    lp.title = rawTs ? `${src}: ${rawTs}` : 'Last pull timestamp';
+  }
+  const sl = $('#sync-links');
+  if (sl) {
+    const parts = [];
+    if (sheetUrl) parts.push(`<a class="btn sm" href="${esc(sheetUrl)}" target="_blank" rel="noopener" title="Open live Google Sheet backend">📊 Sheet</a>`);
+    if (docUrl) parts.push(`<a class="btn sm" href="${esc(docUrl)}" target="_blank" rel="noopener" title="Open synced Google Doc tracker">📄 Doc</a>`);
+    if (srv.connected) parts.push(`<button type="button" class="btn sm" ${srv.busy ? 'disabled' : ''} onclick="refreshPipelineServer()" title="Pull latest Gmail & backend updates">🔄 Sync</button>`);
+    sl.innerHTML = parts.join('');
+  }
+  renderVerifyBadge();
 }
 
 /* ---------- PDF preview & download ---------- */
@@ -1287,11 +1377,15 @@ async function submitted(id) {
         if (!(S.active || []).some(a => a.id === appRow.id)) {
           S.active.push(appRow);
         }
+        setVerifyIndicator('verified', `Verified · Added to ${srv.mode === 'gas' ? 'Sheet & Doc' : 'Server'}`);
         render();
       }
     } catch (e) {
+      setVerifyIndicator('error', 'Sync failed · Saved locally');
       toast('Saved locally (server sync failed)');
     }
+  } else {
+    setVerifyIndicator('local', 'Saved locally (Applied)');
   }
 }
 
@@ -1362,7 +1456,8 @@ function setStatus(id, v) {
     render();
     const patch = v === 'rejected' ? { status: 'rejected', archived: true } : { archived: true };
     if (shouldIncludeNote) patch.notes = pendingNote;
-    syncAppUpdate(id, patch);
+    if (srv.connected) syncAppUpdate(id, patch);
+    else setVerifyIndicator('local', `Saved locally (${v})`);
   } else {
     const nowIso = new Date().toISOString();
     o(id).status = v;
@@ -1393,7 +1488,8 @@ function setStatus(id, v) {
     render();
     const patch = { status: v };
     if (shouldIncludeNote) patch.notes = pendingNote;
-    syncAppUpdate(id, patch);
+    if (srv.connected) syncAppUpdate(id, patch);
+    else setVerifyIndicator('local', `Saved locally (${v})`);
   }
 }
 
@@ -1413,7 +1509,8 @@ function markFollowed(id) {
   toast('Marked followed up');
   const patch = { followed_at: S.today };
   if (shouldIncludeNote) patch.notes = pendingNote;
-  syncAppUpdate(id, patch);
+  if (srv.connected) syncAppUpdate(id, patch);
+  else setVerifyIndicator('local', 'Saved locally (Followed up)');
 }
 
 function onNoteInput(id, v) {
@@ -1426,11 +1523,14 @@ function onNoteInput(id, v) {
   const np = byId('np-' + id);
   if (np) np.textContent = v ? '📝 ' + v.slice(0, 140) : '';
   if (srv.connected) {
+    setVerifyIndicator('saving', 'Saving note…');
     clearTimeout(noteTimers.get(id));
     noteTimers.set(id, setTimeout(() => {
       noteTimers.delete(id);
       syncAppUpdate(id, { notes: v });
     }, 500));
+  } else {
+    setVerifyIndicator('local', 'Saved locally (Note)');
   }
 }
 

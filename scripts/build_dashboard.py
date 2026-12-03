@@ -476,6 +476,7 @@ def main() -> None:
     gas_url = ""
     sheet_url = ""
     doc_url = ""
+    last_backend_sync = ""
     if gas_cfg.exists():
         try:
             cfg_obj = json.loads(gas_cfg.read_text(encoding="utf-8"))
@@ -483,10 +484,12 @@ def main() -> None:
                 gas_url = str(cfg_obj.get("gas_url") or "").strip()
                 sheet_url = str(cfg_obj.get("sheet_url") or "").strip()
                 doc_url = str(cfg_obj.get("doc_url") or "").strip()
+                last_backend_sync = str(cfg_obj.get("last_backend_sync") or "").strip()
         except Exception:
             gas_url = ""
             sheet_url = ""
             doc_url = ""
+            last_backend_sync = ""
 
     state = {
         "today": t.isoformat(),
@@ -503,6 +506,7 @@ def main() -> None:
         "gas_url": gas_url,
         "sheet_url": sheet_url,
         "doc_url": doc_url,
+        "last_backend_sync": last_backend_sync,
     }
 
     tmpl_path = ROOT / "app" / "template.html"
