@@ -45,6 +45,14 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-03 13:47 — Antigravity (UI/UX review & Archive/Undo + Momentum fixes)
+- Fixed 6 real bugs found in the UI/UX overhaul:
+  1. **Archive/Rejected Undo server persistence (`scripts/job_cli.py`, `scripts/daily_refresh_gas.gs`):** Implemented explicit `archived: false` unarchive support (moves row from `archive.jsonl` / `Archive` tab back to active `applications.jsonl` / `Pipeline` tab with restored status and cleared archive fields).
+  2. **Static/Local Rejected → Undo (`app/template.html`):** Captured `prevStatus` before mutating `o(id).status = 'rejected'`, restored linked `L:`/`M:` queue overrides via `restoreLinkedQueueArchived`, and fixed `_doSyncAppUpdate` race condition when Undo supersedes an in-flight archive POST.
+  3. **Today's Momentum (`app/template.html`):** Switched `countTodayMomentum()` to scan deduplicated `allActive()` so connected-mode `+ Add App` / `✓ Mark Followed` actions are counted accurately and never double-counted.
+  4. **Pipeline ergonomics (`app/template.html`):** Excluded followed-up apps from `isDueApp` (`⏰ Follow-up Due` / `.k.due`) to match Today tab, and guarded `onCardDragStart` against interactive children (`textarea, input, select, button, a`) so drag-selecting note text doesn't hijack card drag.
+- **Verified:** Rebuilt `app/command_center.html` + `app/protected/index.html`, passed `scripts/guardrail_check.py`, passed 41/41 `tests/unit` (M1–M4), passed 36/36 Tier 1 E2E (before final fixes; M3 UI + targeted E2E + Tier 5 E2E verified after), verified connected & static Archive/Rejected Undo + Momentum E2E in headless Chrome with `LocalAppServer` (0 errors), and pushed updated HTML to Drive `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7`.
+
 ### 2026-12-03 13:40 — CodeGPT (both my tasks closed)
 - **sync-ui-tests DONE.** Added `test_t5_05_sync_status_and_verify_indicator`
   (`d73e80a`). It asserts the linked Sheet/Doc badge, a real `Last synced`

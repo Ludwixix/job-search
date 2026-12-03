@@ -256,6 +256,37 @@ def update_application(
                     break
             if arch_idx is not None:
                 arch_rec = archive[arch_idx]
+                if payload.get("archived") is False and new_status != "archive":
+                    ts = now_iso()
+                    restored = archive.pop(arch_idx)
+                    restored.pop("archived", None)
+                    restored.pop("archived_on", None)
+                    restored.pop("archive_reason", None)
+                    if new_status:
+                        restored["status"] = new_status
+                        if new_status in STAGE_ORDER:
+                            prev_rank = STAGE_ORDER.get(restored.get("highest_stage", "saved"), 0)
+                            if STAGE_ORDER[new_status] > prev_rank:
+                                restored["highest_stage"] = new_status
+                    elif restored.get("status") in ("rejected", "withdrawn"):
+                        restored["status"] = "applied"
+                    has_notes = "notes" in payload or "note" in payload
+                    raw_notes = payload.get("notes") if "notes" in payload else payload.get("note")
+                    if has_notes and raw_notes is not None:
+                        restored["notes"] = str(raw_notes)
+                    if payload.get("followed_at"):
+                        restored["followed_at"] = str(payload["followed_at"])
+                    elif payload.get("followed"):
+                        restored["followed_at"] = today_iso()
+                    restored["updated_at"] = ts
+                    restored.setdefault("history", []).append(
+                        {"status": restored.get("status", "applied"), "at": ts, "note": "Restored in UI"}
+                    )
+                    apps = [a for a in apps if a.get("id") != restored.get("id")]
+                    apps.append(restored)
+                    atomic_write_jsonl(apps_path, apps)
+                    atomic_write_jsonl(archive_path, archive)
+                    return restored
                 if not new_status or new_status == "archive" or new_status == arch_rec.get("status"):
                     ts = now_iso()
                     archive_requested = bool(payload.get("archived")) or (new_status == "archive")

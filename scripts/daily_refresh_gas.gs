@@ -597,8 +597,41 @@ function doPost(e) {
         if (archIdx === -1) {
           return jsonOut_({ ok: false, error: 'Application not found' });
         }
-        const archRec = archiveRows[archIdx];
+        const archRec = Object.assign({}, archiveRows[archIdx]);
         const reqStatus = body.status ? String(body.status).trim() : '';
+        if (body.archived === false && reqStatus !== 'archive') {
+          if (reqStatus && VALID_STATUSES[reqStatus]) {
+            archRec.status = reqStatus;
+            if (STAGE_ORDER[reqStatus] !== undefined && STAGE_ORDER[reqStatus] > (STAGE_ORDER[archRec.highest_stage] || 0)) {
+              archRec.highest_stage = reqStatus;
+            }
+          } else if (archRec.status === 'rejected' || archRec.status === 'withdrawn') {
+            archRec.status = 'applied';
+          }
+          if (body.notes !== undefined || body.note !== undefined) {
+            archRec.notes = String(body.notes !== undefined ? body.notes : body.note);
+          }
+          if (body.followed_at) archRec.followed_at = String(body.followed_at);
+          else if (body.followed) archRec.followed_at = todayIso;
+          archRec.archived = false;
+          archRec.archived_on = '';
+          archRec.archive_reason = '';
+          archRec.updated_at = nowIso;
+          archiveRows.splice(archIdx, 1);
+          enrichRow_(archRec, todayMs);
+          sheetRows = sheetRows.filter(a => a.id !== archRec.id);
+          sheetRows.push(archRec);
+          writeSheetRows_(sheet, sheetRows, PIPELINE_COLS);
+          writeSheetRows_(archiveSheet, archiveRows, ARCHIVE_COLS);
+          rebuildStateFromSheets_(ctx, sheetRows, archiveRows, ss, doc, 'restore');
+          writeSummaryTab_(summarySheet, ctx.state, ss.getId(), doc.getId(), 'restore');
+          return jsonOut_({
+            ok: true,
+            application: Object.assign({}, archRec),
+            sheet_url: ss.getUrl(),
+            doc_url: doc.getUrl()
+          });
+        }
         if (reqStatus && reqStatus !== 'archive' && reqStatus !== archRec.status) {
           return jsonOut_({ ok: false, error: 'Cannot change status on archived application' });
         }

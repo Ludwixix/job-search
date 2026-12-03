@@ -5,137 +5,411 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sam's Job Command Center</title>
 <style>
-:root{--bg:#0f1420;--panel:#171e2e;--panel2:#1d2639;--line:#2a3550;--tx:#e8edf7;--mut:#8b97b3;--acc:#5b9dff;--ok:#3ecf8e;--warn:#f5b84b;--bad:#ff6b6b;--vio:#a78bfa}
+:root{
+  --bg:#0b0f19;
+  --panel:#121928;
+  --panel2:#182135;
+  --panel3:#202c44;
+  --line:rgba(148,163,184,.16);
+  --line-hi:rgba(91,157,255,.48);
+  --tx:#edf2fc;
+  --mut:#8e9bb8;
+  --acc:#5b9dff;
+  --acc-soft:rgba(91,157,255,.12);
+  --ok:#3ecf8e;
+  --ok-soft:rgba(62,207,142,.12);
+  --warn:#f5b84b;
+  --warn-soft:rgba(245,184,75,.12);
+  --bad:#ff6b6b;
+  --bad-soft:rgba(255,107,107,.12);
+  --vio:#a78bfa;
+  --vio-soft:rgba(167,139,250,.14);
+  --shadow-sm:0 2px 8px rgba(0,0,0,.22);
+  --shadow-md:0 8px 24px rgba(0,0,0,.32);
+  --shadow-modal:0 24px 64px rgba(0,0,0,.58);
+  --r-sm:8px;
+  --r-md:12px;
+  --r-lg:16px;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--bg);
+  background-image:radial-gradient(ellipse 85% 40% at 50% -8%,rgba(91,157,255,.11),transparent 70%);
+  background-attachment:fixed;
+  color:var(--tx);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,system-ui,sans-serif;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
 a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+a.btn:hover,a.chip:hover,a.ilink:hover{text-decoration:none}
 button,select,input,textarea{font:inherit;color:inherit}
-header{position:sticky;top:0;z-index:5;background:rgba(15,20,32,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-h1{font-size:17px;margin:0;line-height:1.25}
-h1 small{display:block;color:var(--mut);font-weight:400;font-size:11px;margin-top:2px}
-nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
-nav button{background:none;border:1px solid transparent;color:var(--mut);padding:6px 12px;border-radius:8px;cursor:pointer;min-height:40px;display:inline-flex;align-items:center;gap:4px}
-nav button.on{background:var(--panel2);border-color:var(--line);color:var(--tx)}
-nav .n{background:var(--acc);color:#07101f;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px;font-weight:700}
-main{max-width:1200px;margin:0 auto;padding:16px}
-.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:40px;line-height:1.2;white-space:nowrap}
-.btn.sm{font-size:12px;padding:6px 10px;min-height:40px}
-.btn:hover{border-color:var(--acc)}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.btn.pri{background:var(--acc);color:#07101f;border-color:var(--acc);font-weight:600}
-.btn.ok{background:var(--ok);color:#06180f;border-color:var(--ok);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(148,163,184,.24);border-radius:99px}
+::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.4)}
+
+/* ---------- Header ---------- */
+header{
+  position:sticky;top:0;z-index:10;
+  background:rgba(11,15,25,.88);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+  padding:10px 16px;
+}
+.hdr-inner{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.hdr-top,.hdr-sub{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hdr-brand{display:flex;align-items:center;gap:10px;min-width:0;margin-right:auto}
+h1{font-size:17px;font-weight:700;letter-spacing:-.015em;margin:0;line-height:1.25}
+h1 small{display:block;color:var(--mut);font-weight:400;font-size:11px;margin-top:2px;font-variant-numeric:tabular-nums}
+.hdr-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+
+nav{
+  display:flex;gap:4px;flex-wrap:wrap;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:3px;
+}
+nav button{
+  background:transparent;border:1px solid transparent;color:var(--mut);
+  padding:6px 13px;border-radius:8px;cursor:pointer;min-height:40px;
+  display:inline-flex;align-items:center;gap:5px;font-weight:500;
+  transition:background .15s ease,color .15s ease,border-color .15s ease,box-shadow .15s ease;
+}
+nav button:hover{color:var(--tx);background:rgba(255,255,255,.04)}
+nav button.on{
+  background:var(--panel3);border-color:rgba(91,157,255,.35);
+  color:#fff;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.28);
+}
+nav .n{
+  background:var(--acc);color:#061121;border-radius:99px;
+  padding:1px 7px;font-size:11px;margin-left:3px;font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+
+.search-wrap{position:relative;display:flex;align-items:center;flex:1 1 240px;max-width:420px;margin-left:auto}
+.search-ico{position:absolute;left:11px;color:var(--mut);pointer-events:none;font-size:13px}
+input.s{
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  padding:6px 38px 6px 32px;width:100%;min-width:200px;min-height:40px;
+  transition:border-color .15s ease,box-shadow .15s ease,background .15s ease;
+}
+input.s:focus{border-color:var(--acc);background:var(--panel2);box-shadow:0 0 0 3px rgba(91,157,255,.15);outline:none}
+#ab-filter{padding:6px 12px;width:auto;flex:1 1 220px}
+.search-clr{
+  position:absolute;right:4px;background:transparent;border:0;color:var(--mut);
+  width:34px;min-height:34px;border-radius:8px;cursor:pointer;
+  display:none;align-items:center;justify-content:center;font-size:15px;
+}
+.search-clr.on{display:inline-flex}
+.search-clr:hover{color:var(--tx);background:rgba(255,255,255,.08)}
+
+main{max-width:1240px;margin:0 auto;padding:18px 16px 40px}
+
+/* ---------- Buttons & Badges ---------- */
+.btn{
+  background:var(--panel2);border:1px solid var(--line);border-radius:9px;
+  padding:6px 12px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;
+  justify-content:center;min-height:40px;line-height:1.2;white-space:nowrap;
+  font-weight:500;transition:background .15s ease,border-color .15s ease,transform .08s ease,box-shadow .15s ease;
+}
+.btn.sm{font-size:12px;padding:6px 11px;min-height:40px}
+.btn:hover{border-color:var(--line-hi);background:var(--panel3)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.48;cursor:not-allowed;transform:none}
+.btn.pri{background:linear-gradient(180deg,#6aa7ff,#4b8ff7);color:#061121;border-color:#6aa7ff;font-weight:600;box-shadow:0 2px 10px rgba(91,157,255,.22)}
+.btn.pri:hover{background:linear-gradient(180deg,#7ab2ff,#5b9dff);border-color:#88baff}
+.btn.ok{background:linear-gradient(180deg,#48db9a,#32be80);color:#051910;border-color:#48db9a;font-weight:600;box-shadow:0 2px 10px rgba(62,207,142,.2)}
+.btn.ok:hover{background:linear-gradient(180deg,#59e4a6,#3ecf8e);border-color:#6aeab1}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--mut)}
+.btn.ghost:hover{background:rgba(255,255,255,.06);color:var(--tx);border-color:var(--line)}
 .btn.done{opacity:.55}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0;overflow-wrap:anywhere}
+
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);
+  padding:15px;min-width:0;overflow-wrap:anywhere;box-shadow:var(--shadow-sm);
+  transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease;
+}
 .grid{display:grid;gap:12px}
 .g3{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
-.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);margin-right:4px;margin-bottom:3px;line-height:1.3}
+.g4{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+
+.kpi-card{position:relative;overflow:hidden;padding:15px 16px}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--kpi-acc,var(--acc));opacity:.85}
+.kpi-card.clickable{cursor:pointer}
+.kpi-card.clickable:hover{border-color:var(--line-hi);transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.kpi-val{font-size:30px;font-weight:750;letter-spacing:-.02em;line-height:1.15;margin:4px 0;font-variant-numeric:tabular-nums}
+.kpi-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:600}
+
+.prog-track{height:6px;background:rgba(148,163,184,.16);border-radius:99px;overflow:hidden;margin-top:8px}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--ok));border-radius:99px;transition:width .3s ease}
+
+.funnel-bar{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px;
+}
+.funnel-seg{
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  padding:10px 12px;cursor:pointer;text-align:left;min-height:40px;
+  display:flex;flex-direction:column;gap:4px;
+  transition:border-color .15s ease,background .15s ease,transform .12s ease;
+}
+.funnel-seg:hover{border-color:var(--line-hi);background:var(--panel2);transform:translateY(-1px)}
+.funnel-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);font-weight:600}
+.funnel-num{font-size:18px;font-weight:700;color:var(--tx);font-variant-numeric:tabular-nums}
+.funnel-mini{height:4px;border-radius:99px;background:rgba(148,163,184,.16);overflow:hidden}
+.funnel-mini span{display:block;height:100%;border-radius:99px}
+
+.badge{
+  display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;
+  padding:3px 9px;border-radius:99px;border:1px solid var(--line);
+  background:rgba(255,255,255,.03);color:var(--mut);
+  margin-right:4px;margin-bottom:3px;line-height:1.3;
+}
 .badge.new{background:var(--vio);color:#12062e;border-color:var(--vio);font-weight:700}
-.badge.warn{color:var(--warn);border-color:var(--warn);background:rgba(245,184,75,.08)}
-.badge.ok{color:var(--ok);border-color:var(--ok);background:rgba(62,207,142,.08)}
-.badge.bad{color:var(--bad);border-color:var(--bad);background:rgba(255,107,107,.08)}
-.badge.A{color:var(--acc);border-color:var(--acc)}
-.badge.B{color:var(--ok);border-color:var(--ok)}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:20px 0 8px}
-.today .item{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.badge.warn{color:var(--warn);border-color:rgba(245,184,75,.45);background:var(--warn-soft)}
+.badge.ok{color:var(--ok);border-color:rgba(62,207,142,.45);background:var(--ok-soft)}
+.badge.bad{color:var(--bad);border-color:rgba(255,107,107,.45);background:var(--bad-soft)}
+.badge.A{color:var(--acc);border-color:rgba(91,157,255,.45);background:var(--acc-soft)}
+.badge.B{color:var(--ok);border-color:rgba(62,207,142,.45);background:var(--ok-soft)}
+
+.pulse-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--ok);
+  box-shadow:0 0 0 0 rgba(62,207,142,.7);
+  animation:pulseGlow 2.2s infinite;flex-shrink:0;
+}
+@keyframes pulseGlow{
+  0%{box-shadow:0 0 0 0 rgba(62,207,142,.65)}
+  70%{box-shadow:0 0 0 6px rgba(62,207,142,0)}
+  100%{box-shadow:0 0 0 0 rgba(62,207,142,0)}
+}
+@keyframes verifyPop{
+  0%{transform:scale(.92);opacity:.4}
+  60%{transform:scale(1.03);opacity:1}
+  100%{transform:scale(1);opacity:1}
+}
+@keyframes modalIn{
+  from{opacity:0;transform:translateY(8px) scale(.98)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);font-weight:700;margin:22px 0 9px;display:flex;align-items:center;gap:6px}
+.today .item{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;padding:12px 6px;border-top:1px solid var(--line);border-radius:8px;transition:background .12s ease}
+.today .item:hover{background:rgba(255,255,255,.025)}
 .today .item:first-child{border-top:0}
 .today .item-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.ico{font-size:18px;width:26px;text-align:center;flex-shrink:0}
+.ico{font-size:18px;width:28px;height:28px;border-radius:8px;background:var(--panel2);display:grid;place-items:center;flex-shrink:0}
 .mut{color:var(--mut)}.sm{font-size:12px}
-.q{margin-bottom:12px;border-left:3px solid var(--acc)}
+
+/* ---------- Apply Queue ---------- */
+.q-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+.q-filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.q-sort-wrap{display:flex;align-items:center;gap:6px}
+#q-sort{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:6px 10px;min-height:40px;font-size:12px;cursor:pointer}
+#q-sort:hover{border-color:var(--line-hi)}
+
+.q{margin-bottom:14px;border-left:4px solid var(--acc);cursor:pointer}
+.q:hover{border-color:rgba(148,163,184,.28);border-left-color:var(--acc);box-shadow:var(--shadow-md)}
 .q.B{border-left-color:var(--ok)}
-.q.tier1{border-left-width:4px;box-shadow:inset 0 0 0 1px rgba(62,207,142,.22)}
+.q.B:hover{border-left-color:var(--ok)}
+.q.tier1{border-left-width:4px;box-shadow:inset 0 0 0 1px rgba(62,207,142,.22),var(--shadow-sm)}
 .q.tier3{border-left-color:var(--warn)}
-.q.sel{outline:2px solid var(--acc)}
-.q h3{margin:2px 0 3px;font-size:15px}
+.q.tier3:hover{border-left-color:var(--warn)}
+.q.sel{outline:2px solid var(--acc);outline-offset:1px;background:linear-gradient(180deg,rgba(91,157,255,.06),var(--panel) 40%)}
+.q h3{margin:4px 0 4px;font-size:16px;font-weight:700;letter-spacing:-.01em}
+
+.q-prog-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.q-prog{flex:1;height:5px;border-radius:99px;background:rgba(148,163,184,.15);overflow:hidden}
+.q-prog-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--ok));transition:width .25s ease}
+
 .steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.step{display:flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px;flex-wrap:wrap}
-.step b{width:20px;height:20px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:11px;flex-shrink:0}
-.step.d b{background:var(--ok);color:#06180f}
-.poolwarn{background:rgba(245,184,75,.1);border:1px solid rgba(245,184,75,.45);border-radius:8px;padding:7px 10px;color:var(--warn);margin-top:8px}
-.kobox{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.5);border-radius:8px;padding:7px 10px;color:#ffb4b4;margin-top:8px}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.chip{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:6px 11px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;min-height:40px;color:var(--tx)}
-.chip:hover{border-color:var(--acc);color:#fff}
+.step{
+  display:flex;gap:7px;align-items:center;background:var(--panel2);
+  border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 10px;
+  flex-wrap:wrap;transition:border-color .15s ease,background .15s ease;
+}
+.step.d{border-color:rgba(62,207,142,.42);background:rgba(62,207,142,.07)}
+.step b{width:22px;height:22px;border-radius:50%;background:var(--panel3);display:grid;place-items:center;font-size:11px;flex-shrink:0}
+.step.d b{background:var(--ok);color:#051910}
+
+.poolwarn{background:var(--warn-soft);border:1px solid rgba(245,184,75,.45);border-radius:9px;padding:8px 11px;color:var(--warn);margin-top:9px}
+.kobox{background:var(--bad-soft);border:1px solid rgba(255,107,107,.5);border-radius:9px;padding:8px 11px;color:#ffb4b4;margin-top:9px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+.chip{
+  background:var(--panel2);border:1px solid var(--line);border-radius:99px;
+  padding:6px 11px;font-size:12px;cursor:pointer;display:inline-flex;
+  align-items:center;gap:5px;min-height:40px;color:var(--tx);
+  transition:border-color .15s ease,background .15s ease,color .15s ease;
+}
+.chip:hover{border-color:var(--acc);background:var(--panel3);color:#fff}
+.chip.copied{border-color:var(--ok)!important;background:var(--ok-soft)!important;color:var(--ok)!important}
 .hotlead{border-left:4px solid var(--ok);padding-left:10px}
-.kan{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;overflow-x:auto}
+
+/* ---------- Pipeline Kanban ---------- */
+.kan{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:12px;overflow-x:auto;align-items:start}
 .kan.list-view{grid-template-columns:1fr;overflow-x:visible}
-.col{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:100px;min-width:0}
-.col h4{margin:4px 6px 8px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;display:flex;justify-content:space-between}
-.k{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;min-width:0;overflow-wrap:anywhere}
-.k.due{border-color:var(--warn)}.k.hot{border-color:var(--ok)}
-.k b{display:block}
-.k select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:6px;width:100%;min-height:40px}
-.k textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:6px;min-height:64px;display:none}
-.k-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.contact-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
-.ilink{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px;border-radius:8px;background:rgba(91,157,255,.08);border:1px solid rgba(91,157,255,.25);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.col{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);
+  padding:10px;min-height:140px;min-width:0;
+  transition:border-color .15s ease,background .15s ease,box-shadow .15s ease;
+}
+.col.drag-over{
+  border-color:var(--acc);background:rgba(91,157,255,.08);
+  box-shadow:inset 0 0 0 1px rgba(91,157,255,.4);
+}
+.col h4{
+  margin:2px 4px 10px;font-size:12px;color:var(--mut);text-transform:uppercase;
+  letter-spacing:.07em;display:flex;justify-content:space-between;align-items:center;
+}
+.col-title{display:inline-flex;align-items:center;gap:7px}
+.col-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.col-cnt{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:1px 8px;font-size:11px;color:var(--tx);font-variant-numeric:tabular-nums}
+
+.k{
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  padding:11px;margin-bottom:9px;min-width:0;overflow-wrap:anywhere;
+  cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.18);
+  transition:border-color .15s ease,transform .12s ease,box-shadow .15s ease,opacity .15s ease;
+}
+.k:hover{border-color:rgba(148,163,184,.34);box-shadow:var(--shadow-sm)}
+.k:active{cursor:grabbing}
+.k.dragging{opacity:.45;transform:scale(.98)}
+.k.due{border-color:rgba(245,184,75,.6);border-left:3px solid var(--warn)}
+.k.hot{border-color:rgba(62,207,142,.55);border-left:3px solid var(--ok)}
+.k b{display:block;font-size:14px}
+.k select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-top:7px;width:100%;min-height:40px;cursor:pointer}
+.k textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:7px;min-height:68px;display:none}
+.k-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.contact-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
+.ilink{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px;border-radius:8px;background:rgba(91,157,255,.09);border:1px solid rgba(91,157,255,.28);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.ilink:hover{background:rgba(91,157,255,.16);border-color:var(--acc)}
 .pipe-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.bar{height:8px;border-radius:4px;background:var(--acc);margin-top:3px}
+.pipe-filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+
+.bar{height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--ok));margin-top:4px}
 table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}th{color:var(--mut);font-weight:500}
-input.s{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:210px;min-height:40px}
-.warnbox{background:rgba(245,184,75,.1);border:1px solid var(--warn);border-radius:10px;padding:8px 12px;color:var(--warn);font-size:12px;margin-bottom:10px}
-.cli-code{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;margin:6px 0}
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ok);color:#06180f;padding:9px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;font-weight:600;z-index:40;max-width:92vw;text-align:center}
-#toast.on{opacity:1}
-kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
-.ab-drawer{background:var(--panel);border-bottom:1px solid var(--line);padding:14px 16px;display:none}
-.ab-drawer.on{display:block}
-.ab-wrap{max-width:1200px;margin:0 auto}
-.ab-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.warnbox{background:var(--warn-soft);border:1px solid rgba(245,184,75,.5);border-radius:10px;padding:8px 12px;color:var(--warn);font-size:12px;margin-bottom:10px}
+.cli-code{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;margin:6px 0}
+
+/* ---------- Toast ---------- */
+#toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(8px);
+  background:#152b22;border:1px solid rgba(62,207,142,.6);color:#d7ffeb;
+  padding:8px 14px;border-radius:12px;opacity:0;transition:opacity .2s ease,transform .2s ease;
+  pointer-events:none;font-weight:600;z-index:40;max-width:92vw;
+  display:inline-flex;align-items:center;gap:10px;box-shadow:var(--shadow-md);
+}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+.toast-act{
+  background:var(--ok);color:#051910;border:0;border-radius:8px;
+  padding:4px 10px;min-height:32px;font-size:12px;font-weight:700;cursor:pointer;
+}
+.toast-act:hover{filter:brightness(1.08)}
+
+kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* ---------- Answer Bank Drawer ---------- */
+.ab-drawer{background:var(--panel);border-bottom:1px solid var(--line);padding:16px;display:none;box-shadow:var(--shadow-md)}
+.ab-drawer.on{display:block;animation:modalIn .16s ease}
+.ab-wrap{max-width:1240px;margin:0 auto}
+.ab-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .ab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px}
-.ab-sec{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
-.ab-sec h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
-#pdfmodal,#outreachmodal,#addappmodal{position:fixed;inset:0;background:rgba(7,10,18,.82);z-index:25;display:none;align-items:center;justify-content:center;padding:16px}
-#pdfmodal.on,#outreachmodal.on,#addappmodal.on{display:flex}
-#pdfbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(940px,100%);height:min(88vh,860px);display:flex;flex-direction:column;overflow:hidden}
+.ab-sec{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px}
+.ab-sec h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+
+/* ---------- Modals ---------- */
+#pdfmodal,#outreachmodal,#addappmodal,#kbdmodal{
+  position:fixed;inset:0;background:rgba(5,8,16,.78);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  z-index:25;display:none;align-items:center;justify-content:center;padding:16px;
+}
+#pdfmodal.on,#outreachmodal.on,#addappmodal.on,#kbdmodal.on{display:flex}
+#pdfbox,#om-box,#aa-box,#kbd-box{
+  background:var(--panel);border:1px solid rgba(148,163,184,.24);border-radius:var(--r-lg);
+  box-shadow:var(--shadow-modal);animation:modalIn .16s ease;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#pdfbox{width:min(960px,100%);height:min(88vh,860px)}
 #pdfbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
 #pdfbar select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:40px;max-width:100%;min-width:0;flex:1 1 220px}
 #pdf-fallback{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #pdfframe{flex:1;width:100%;border:0;background:#fff}
-#om-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
-#aa-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(560px,100%);max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
-#om-bar,#om-foot,#aa-bar,#aa-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel2)}
+#om-box{width:min(720px,100%);max-height:90vh}
+#aa-box{width:min(560px,100%);max-height:90vh}
+#kbd-box{width:min(580px,100%);max-height:88vh}
+#om-bar,#om-foot,#aa-bar,#aa-foot,#kbd-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:11px 15px;border-bottom:1px solid var(--line);background:var(--panel2)}
 #om-foot,#aa-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
-#om-form,#aa-form{padding:14px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
-#om-form input,#om-form textarea,#aa-form input,#aa-form select,#aa-form textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#om-form,#aa-form,#kbd-body{padding:15px;display:flex;flex-direction:column;gap:9px;overflow-y:auto}
+#om-form input,#om-form textarea,#aa-form input,#aa-form select,#aa-form textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
 #om-form input,#aa-form input,#aa-form select{min-height:40px}
-#gas-url-inp{min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:min(240px,100%)}
+.kbd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}
+.kbd-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+.kbd-row:last-child{border-bottom:0}
+
+#gas-url-inp{min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 10px;min-width:min(240px,100%)}
 .sync-bar{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
 #last-pulled{font-variant-numeric:tabular-nums}
 #save-verify{font-weight:600;transition:opacity .2s ease}
-#save-verify.verified{border-color:#238636;background:rgba(46,160,67,.16);color:#7ee787}
-#save-verify.saving{border-color:#d29922;background:rgba(210,153,34,.14);color:#e3b341}
-#save-verify.err{border-color:#f85149;background:rgba(248,81,73,.14);color:#ff7b72}
+#save-verify.verified{border-color:#238636;background:rgba(46,160,67,.18);color:#7ee787;animation:verifyPop .24s ease}
+#save-verify.saving{border-color:#d29922;background:rgba(210,153,34,.16);color:#e3b341}
+#save-verify.err{border-color:#f85149;background:rgba(248,81,73,.16);color:#ff7b72}
 .om-label-row{display:flex;justify-content:space-between;align-items:center}
+
 @media(max-width:768px){
-  header{padding:10px 12px;gap:8px}
-  h1{flex:1 1 100%}
-  input.s{width:100%;min-width:0;flex:1 1 100%}
+  header{padding:10px 12px}
+  .hdr-top,.hdr-sub{gap:8px}
+  .hdr-brand{flex:1 1 100%}
+  .hdr-actions{width:100%}
+  .hdr-actions .btn{flex:1 1 auto}
+  .search-wrap{width:100%;max-width:none;flex:1 1 100%;margin-left:0}
+  input.s{min-width:0}
   nav{width:100%;margin-left:0}
-  nav button{flex:1 1 auto;justify-content:center}
-  main{padding:12px}
+  nav button{flex:1 1 auto;justify-content:center;padding:6px 8px}
+  main{padding:12px 12px 32px}
+  .funnel-bar{grid-template-columns:repeat(2,1fr)}
   .steps{flex-direction:column;align-items:stretch}
   .step{justify-content:space-between}
   .kan:not(.list-view){grid-template-columns:repeat(4,240px)}
-  #pdfmodal,#outreachmodal,#addappmodal{padding:8px}
+  #pdfmodal,#outreachmodal,#addappmodal,#kbdmodal{padding:8px}
   #pdfbox,#om-box{height:92vh;max-height:92vh}
-  #aa-box{max-height:92vh}
+  #aa-box,#kbd-box{max-height:92vh}
 }
 </style>
 </head>
 <body>
 <header>
-  <h1>🎯 Sam's Job Command Center <small id="sub"></small></h1>
-  <div class="sync-bar" aria-label="Sync and verification status">
-    <span id="srv-badge" class="badge">📦 Static Mode</span>
-    <span id="last-pulled" class="badge" title="When data was last pulled">🕒 Last pulled: —</span>
-    <span id="sync-links" style="display:inline-flex;gap:4px;align-items:center"></span>
-    <span id="save-verify" class="badge" role="status" aria-live="polite" style="display:none"></span>
+  <div class="hdr-inner">
+    <div class="hdr-top">
+      <div class="hdr-brand">
+        <h1>🎯 Sam's Job Command Center <small id="sub"></small></h1>
+      </div>
+      <div class="sync-bar" aria-label="Sync and verification status">
+        <span id="srv-badge" class="badge">📦 Static Mode</span>
+        <span id="last-pulled" class="badge" title="When data was last pulled">🕒 Last pulled: —</span>
+        <span id="sync-links" style="display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap"></span>
+        <span id="save-verify" class="badge" role="status" aria-live="polite" style="display:none"></span>
+      </div>
+      <div class="hdr-actions">
+        <button class="btn ok sm" id="hdr-add-btn" type="button" onclick="openAddApp()" title="Add application (n)">+ Add App</button>
+        <button class="btn sm" id="ab-btn" type="button" onclick="toggleAb()" aria-expanded="false" aria-controls="ab-drawer" title="Quick-Fill Answer Bank (b)">📋 Answer Bank</button>
+        <button class="btn sm" id="pdfs-btn" type="button" onclick="openPdfPicker()">📄 All PDFs (13)</button>
+        <button class="btn sm ghost" id="kbd-btn" type="button" onclick="openKbdModal()" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">⌨️</button>
+      </div>
+    </div>
+    <div class="hdr-sub">
+      <nav id="nav" aria-label="Command Center Tabs"></nav>
+      <div class="search-wrap">
+        <span class="search-ico" aria-hidden="true">🔍</span>
+        <input class="s" id="search" placeholder="Search company, role, channel…  ( / )" aria-label="Search listings and applications">
+        <button class="search-clr" id="search-clear" type="button" onclick="clearSearch()" aria-label="Clear search">✕</button>
+      </div>
+    </div>
   </div>
-  <input class="s" id="search" placeholder="Search company / role / channel…  ( / )" aria-label="Search listings and applications">
-  <button class="btn sm" id="ab-btn" type="button" onclick="toggleAb()" aria-expanded="false" aria-controls="ab-drawer">📋 Answer Bank</button>
-  <button class="btn sm" id="pdfs-btn" type="button" onclick="openPdfPicker()">📄 All PDFs (13)</button>
-  <nav id="nav" aria-label="Command Center Tabs"></nav>
 </header>
 <section id="ab-drawer" class="ab-drawer" aria-label="Quick-Fill Answer Bank" hidden>
   <div class="ab-wrap">
@@ -248,6 +522,41 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padd
   </form>
 </div>
 
+<div id="kbdmodal" role="dialog" aria-modal="true" aria-labelledby="kbd-title" aria-hidden="true" onclick="if(event.target===this)closeKbdModal()">
+  <div id="kbd-box">
+    <div id="kbd-bar">
+      <div style="margin-right:auto">
+        <div class="sm mut" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Power Workflow</div>
+        <b id="kbd-title" style="font-size:15px">⌨️ Keyboard Shortcuts</b>
+      </div>
+      <button class="btn sm" id="kbd-close" type="button" onclick="closeKbdModal()" aria-label="Close keyboard shortcuts">✕ Close</button>
+    </div>
+    <div id="kbd-body">
+      <div class="kbd-grid">
+        <div>
+          <div class="sm mut" style="text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;font-weight:700">Global Navigation</div>
+          <div class="kbd-row"><span>Switch tabs (Today → Insights)</span><span><kbd>1</kbd> – <kbd>4</kbd></span></div>
+          <div class="kbd-row"><span>Focus global search</span><span><kbd>/</kbd></span></div>
+          <div class="kbd-row"><span>Toggle Answer Bank</span><span><kbd>b</kbd></span></div>
+          <div class="kbd-row"><span>Add new application</span><span><kbd>n</kbd></span></div>
+          <div class="kbd-row"><span>Show shortcuts</span><span><kbd>?</kbd></span></div>
+          <div class="kbd-row"><span>Close modal / drawer</span><span><kbd>Esc</kbd></span></div>
+        </div>
+        <div>
+          <div class="sm mut" style="text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;font-weight:700">Apply Queue Flow</div>
+          <div class="kbd-row"><span>Next / previous job card</span><span><kbd>j</kbd> / <kbd>k</kbd></span></div>
+          <div class="kbd-row"><span>Open job posting</span><span><kbd>o</kbd></span></div>
+          <div class="kbd-row"><span>Download tailored Resume PDF</span><span><kbd>r</kbd></span></div>
+          <div class="kbd-row"><span>Copy cover letter / pitch</span><span><kbd>c</kbd></span></div>
+          <div class="kbd-row"><span>Open Outreach Composer</span><span><kbd>e</kbd></span></div>
+          <div class="kbd-row"><span>Mark submitted → Pipeline</span><span><kbd>a</kbd></span></div>
+        </div>
+      </div>
+      <div class="sm mut" style="margin-top:4px">Tip: On the Pipeline board, drag any card between columns or use the 1-click stage advance button.</div>
+    </div>
+  </div>
+</div>
+
 <script>
 const S = /*__STATE_START__*/null/*__STATE_END__*/;
 const PDFS = /*__PDFS__*/{};
@@ -276,11 +585,39 @@ const $ = (s, r = document) => r.querySelector(s);
 const byId = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const jsArg = s => esc(JSON.stringify(String(s ?? '')));
-const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast._tid); toast._tid = setTimeout(() => t.classList.remove('on'), 2600); };
+let toastActionFn = null;
+const toast = (m, opts) => {
+  const t = $('#toast');
+  if (!t) return;
+  toastActionFn = opts && typeof opts.onAction === 'function' ? opts.onAction : null;
+  if (opts && opts.actionLabel && toastActionFn) {
+    t.innerHTML = `<span>${esc(m)}</span><button type="button" class="toast-act" onclick="runToastAction()">${esc(opts.actionLabel)}</button>`;
+  } else {
+    t.textContent = m;
+  }
+  t.classList.add('on');
+  clearTimeout(toast._tid);
+  toast._tid = setTimeout(() => { t.classList.remove('on'); toastActionFn = null; }, (opts && opts.duration) || 2800);
+};
+function runToastAction() {
+  const fn = toastActionFn;
+  toastActionFn = null;
+  const t = $('#toast');
+  if (t) t.classList.remove('on');
+  if (typeof fn === 'function') fn();
+}
+function flashCopied(el) {
+  if (!el || !el.classList) return;
+  el.classList.add('copied');
+  clearTimeout(el._cpTid);
+  el._cpTid = setTimeout(() => el.classList.remove('copied'), 900);
+}
 const today = new Date((S && S.today ? S.today : new Date().toISOString().slice(0, 10)) + 'T00:00:00');
 const daysAgo = d => d ? Math.max(0, Math.floor((today - new Date(String(d).slice(0, 10) + 'T00:00:00')) / 864e5)) : 0;
 
-let tab = 'today', sel = 0, qf = 'all';
+let tab = 'today', sel = 0, qf = 'all', qSort = 'priority';
+let pipeFilter = 'all';
+let dragAppId = null;
 let abOpen = false, abFilter = '';
 let pipeMode = window.innerWidth < 768 ? 'list' : 'kanban';
 let activePdfUrl = null;
@@ -443,12 +780,22 @@ const hit = a => !q() || (
   (a.gaps || '')
 ).toLowerCase().includes(q());
 
-const qList = () => queue().filter(hit).filter(l => {
-  if (qf === 'all') return true;
-  if (qf === 'direct') return isDirectCh(l);
-  if (qf === 'near') return !!l.near;
-  return l.track === qf;
-});
+const qList = () => {
+  const arr = queue().filter(hit).filter(l => {
+    if (qf === 'all') return true;
+    if (qf === 'direct') return isDirectCh(l);
+    if (qf === 'near') return !!l.near;
+    return l.track === qf;
+  });
+  if (qSort === 'closes') {
+    arr.sort((a, b) => ((a.closes_in == null ? 9999 : a.closes_in) - (b.closes_in == null ? 9999 : b.closes_in)) || (queueScore(b) - queueScore(a)));
+  } else if (qSort === 'fit') {
+    arr.sort((a, b) => ((Number(b.fit) || 0) - (Number(a.fit) || 0)) || (queueScore(b) - queueScore(a)));
+  } else if (qSort === 'near') {
+    arr.sort((a, b) => (Number(Boolean(b.near)) - Number(Boolean(a.near))) || (queueScore(b) - queueScore(a)));
+  }
+  return arr;
+};
 
 /* ---------- local server sync ---------- */
 const isFramed = () => { try { return window.self !== window.top; } catch (e) { return true; } };
@@ -672,28 +1019,65 @@ function markLinkedQueueArchived(id, targetId, actItem, statusVal, dirtyFlag) {
   }
 }
 
+function restoreLinkedQueueArchived(id, targetId, actItem, statusVal, dirtyFlag) {
+  const pair = actItem ? normKey(actItem.company, actItem.role) : '';
+  const nowIso = new Date().toISOString();
+  for (const k of Object.keys(ov)) {
+    if (!k.startsWith('L:') && !k.startsWith('M:')) continue;
+    const entry = ov[k];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    let matches = (k === id || k === targetId || (entry.server_id && (entry.server_id === id || entry.server_id === targetId)));
+    if (!matches && pair) {
+      if (entry.company && entry.role && normKey(entry.company, entry.role) === pair) {
+        matches = true;
+      } else {
+        const lid = k.slice(2);
+        const l = (S.listings || []).find(x => x.id === lid);
+        if (l && normKey(l.company, l.role) === pair) matches = true;
+      }
+    }
+    if (matches) {
+      delete entry.archived;
+      if (statusVal) entry.status = statusVal;
+      entry.dirty = dirtyFlag;
+      entry.updated_at = nowIso;
+    }
+  }
+}
+
 async function _doSyncAppUpdate(id, targetId, patch, seq) {
   if (!srv.connected) return false;
-  if (!(patch && patch.archived) && ((ov[id] && ov[id].archived) || (ov[targetId] && ov[targetId].archived))) {
+  if (!(patch && (patch.archived === true || patch.archived === false)) && ((ov[id] && ov[id].archived) || (ov[targetId] && ov[targetId].archived))) {
     return false;
   }
   const actItem = (S.active || []).find(a => a.id === targetId || a.id === id);
   setVerifyIndicator('saving', 'Updating…');
   try {
     const resp = await apiPost('/api/applications/update', Object.assign({ id: targetId }, patch));
-    if (appSyncSeq.get(targetId) === seq) {
+    const isLatest = appSyncSeq.get(targetId) === seq;
+    if (isLatest) {
       if (ov[id] && typeof ov[id] === 'object') ov[id].dirty = false;
       if (ov[targetId] && typeof ov[targetId] === 'object') ov[targetId].dirty = false;
     }
     if (patch && patch.archived) {
-      markLinkedQueueArchived(id, targetId, actItem, patch.status || null, false);
-      S.active = (S.active || []).filter(a => a.id !== targetId && a.id !== id);
-      save();
-      render();
+      if (isLatest) {
+        markLinkedQueueArchived(id, targetId, actItem, patch.status || null, false);
+        S.active = (S.active || []).filter(a => a.id !== targetId && a.id !== id);
+        save();
+        render();
+      } else {
+        save();
+      }
     } else if (resp && resp.application) {
       save();
       const idx = (S.active || []).findIndex(a => a.id === targetId);
-      if (idx >= 0) S.active[idx] = normalizeActiveRow(Object.assign({}, S.active[idx], resp.application));
+      if (idx >= 0) {
+        S.active[idx] = normalizeActiveRow(Object.assign({}, S.active[idx], resp.application));
+      } else if (patch && patch.archived === false) {
+        S.active = S.active || [];
+        S.active.push(normalizeActiveRow(Object.assign({}, resp.application)));
+        render();
+      }
     } else {
       save();
     }
@@ -856,10 +1240,10 @@ function updateServerBadge() {
   if (b) {
     if (srv.connected && srv.mode === 'gas') {
       b.className = 'badge ok';
-      b.textContent = '☁️ Synced · Google Sheet + Doc';
+      b.innerHTML = '<span class="pulse-dot" aria-hidden="true"></span>☁️ Synced · Google Sheet + Doc';
     } else if (srv.connected) {
       b.className = 'badge ok';
-      b.textContent = '🟢 Synced · Local Server';
+      b.innerHTML = '<span class="pulse-dot" aria-hidden="true"></span>🟢 Synced · Local Server';
     } else if (sheetUrl || docUrl) {
       b.className = 'badge ok';
       b.textContent = '☁️ Snapshot · Sheet + Doc Linked';
@@ -880,7 +1264,7 @@ function updateServerBadge() {
     const parts = [];
     if (sheetUrl) parts.push(`<a class="btn sm" href="${esc(sheetUrl)}" target="_blank" rel="noopener" title="Open live Google Sheet backend">📊 Sheet</a>`);
     if (docUrl) parts.push(`<a class="btn sm" href="${esc(docUrl)}" target="_blank" rel="noopener" title="Open synced Google Doc tracker">📄 Doc</a>`);
-    if (srv.connected) parts.push(`<button type="button" class="btn sm" ${srv.busy ? 'disabled' : ''} onclick="refreshPipelineServer()" title="Pull latest Gmail & backend updates">🔄 Sync</button>`);
+    if (srv.connected) parts.push(`<button type="button" class="btn sm" ${srv.busy ? 'disabled' : ''} onclick="refreshPipelineServer()" title="Pull latest Gmail & backend updates">${srv.busy ? '⏳ Syncing…' : '🔄 Sync'}</button>`);
     sl.innerHTML = parts.join('');
   }
   renderVerifyBadge();
@@ -1022,7 +1406,7 @@ function abMatch(label, val) {
 
 function abChipHtml(label, val, msg) {
   if (!abMatch(label, val)) return '';
-  return `<button type="button" class="chip" data-ab-copy="1" onclick="copyText(${jsArg(val)}, ${jsArg(msg || (label + ' copied'))})">📋 <b>${esc(label)}:</b> <span>${esc(val)}</span></button>`;
+  return `<button type="button" class="chip" data-ab-copy="1" onclick="flashCopied(this);copyText(${jsArg(val)}, ${jsArg(msg || (label + ' copied'))})">📋 <b>${esc(label)}:</b> <span>${esc(val)}</span></button>`;
 }
 
 function renderAb() {
@@ -1151,7 +1535,7 @@ function cardQuickChips(l) {
     chips.push(['casual_floor', 'Casual Floor'], ['star', 'STAR: Rollouts/Logistics', 5]);
   }
   return `<div class="chips">${chips.map(([k, lbl, ex]) =>
-    `<button type="button" class="chip" onclick="copyAbChip(${jsArg(k)}, ${ex ?? 0})">⚡ ${esc(lbl)}</button>`
+    `<button type="button" class="chip" onclick="event.stopPropagation();flashCopied(this);copyAbChip(${jsArg(k)}, ${ex ?? 0})">⚡ ${esc(lbl)}</button>`
   ).join('')}</div>`;
 }
 
@@ -1437,6 +1821,9 @@ function setStatus(id, v) {
     if (o(id).note === undefined) o(id).note = pendingNote;
   }
   if (v === 'archive' || v === 'rejected') {
+    const rawPrev = (ov[id] && ov[id].status) || (ov[targetId] && ov[targetId].status) || (actItem && actItem.status) || 'applied';
+    const prevStatus = (rawPrev && rawPrev !== 'rejected' && rawPrev !== 'archive') ? rawPrev : 'applied';
+    const actSnap = actItem ? Object.assign({}, actItem, { status: prevStatus }) : null;
     openNotes.delete(id);
     openNotes.delete(targetId);
     const nowIso = new Date().toISOString();
@@ -1458,6 +1845,35 @@ function setStatus(id, v) {
     if (shouldIncludeNote) patch.notes = pendingNote;
     if (srv.connected) syncAppUpdate(id, patch);
     else setVerifyIndicator('local', `Saved locally (${v})`);
+    toast(v === 'rejected' ? 'Marked rejected & archived' : 'Archived application', {
+      actionLabel: 'Undo',
+      duration: 5000,
+      onAction: () => {
+        const restoreIso = new Date().toISOString();
+        delete o(id).archived;
+        o(id).status = prevStatus;
+        o(id).dirty = true;
+        o(id).updated_at = restoreIso;
+        if (targetId !== id) {
+          delete o(targetId).archived;
+          o(targetId).status = prevStatus;
+          o(targetId).dirty = true;
+          o(targetId).updated_at = restoreIso;
+        }
+        restoreLinkedQueueArchived(id, targetId, actSnap || actItem, prevStatus, true);
+        if (actSnap && !(S.active || []).some(x => x.id === actSnap.id)) {
+          actSnap.status = prevStatus;
+          S.active.push(actSnap);
+        } else if (actItem) {
+          actItem.status = prevStatus;
+        }
+        save();
+        render();
+        if (srv.connected) syncAppUpdate(id, { status: prevStatus, archived: false });
+        else setVerifyIndicator('local', 'Restored locally');
+        toast('Application restored');
+      }
+    });
   } else {
     const nowIso = new Date().toISOString();
     o(id).status = v;
@@ -1605,6 +2021,7 @@ async function submitAddApp(ev) {
     render();
   };
   if (srv.connected) {
+    setVerifyIndicator('saving', 'Adding application…');
     try {
       const resp = await apiPost('/api/applications', {
         company,
@@ -1621,17 +2038,20 @@ async function submitAddApp(ev) {
         }
         save();
         closeAddApp();
+        setVerifyIndicator('verified', `Verified · Added to ${srv.mode === 'gas' ? 'Sheet & Doc' : 'Server'}`);
         render();
         toast('Application added to pipeline');
         return;
       }
     } catch (e) {
       saveStaticEntry();
+      setVerifyIndicator('error', 'Sync failed · Saved locally');
       toast('Saved locally (server sync failed)');
       return;
     }
   }
   saveStaticEntry();
+  setVerifyIndicator('local', 'Saved locally (Added)');
   toast('Application added to pipeline');
 }
 
@@ -1695,14 +2115,125 @@ function channelBadge(l) {
   return '<span class="badge warn">⚠️ SEEK Search · &gt;100-Pool Risk</span>';
 }
 
+function openKbdModal() {
+  lastFocus = document.activeElement;
+  const modal = $('#kbdmodal');
+  if (!modal) return;
+  modal.classList.add('on');
+  modal.setAttribute('aria-hidden', 'false');
+  setTimeout(() => byId('kbd-close')?.focus(), 0);
+}
+
+function closeKbdModal() {
+  const modal = $('#kbdmodal');
+  if (!modal) return;
+  modal.classList.remove('on');
+  modal.setAttribute('aria-hidden', 'true');
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+  lastFocus = null;
+}
+
+function clearSearch() {
+  const inp = $('#search');
+  if (!inp) return;
+  inp.value = '';
+  sel = 0;
+  syncSearchClear();
+  render();
+  inp.focus();
+}
+
+function syncSearchClear() {
+  const btn = $('#search-clear');
+  const inp = $('#search');
+  if (btn && inp) btn.classList.toggle('on', Boolean(inp.value));
+}
+
+const NEXT_STAGE = { applied: ['screen', 'Screening'], screen: ['technical', 'Interview'], technical: ['offer', 'Offer'], final: ['offer', 'Offer'] };
+const COL_COLORS = { applied: 'var(--acc)', screen: 'var(--vio)', technical: 'var(--warn)', offer: 'var(--ok)' };
+
+function onCardDragStart(ev, id) {
+  if (ev.target && ev.target.closest('textarea, input, select, button, a')) {
+    ev.preventDefault();
+    return;
+  }
+  dragAppId = id;
+  if (ev.dataTransfer) {
+    ev.dataTransfer.effectAllowed = 'move';
+    try { ev.dataTransfer.setData('text/plain', id); } catch (e) {}
+  }
+  ev.currentTarget.classList.add('dragging');
+}
+
+function onCardDragEnd(ev) {
+  dragAppId = null;
+  ev.currentTarget.classList.remove('dragging');
+  document.querySelectorAll('.col.drag-over').forEach(el => el.classList.remove('drag-over'));
+}
+
+function onColDragOver(ev) {
+  ev.preventDefault();
+  if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+  ev.currentTarget.classList.add('drag-over');
+}
+
+function onColDragLeave(ev) {
+  if (!ev.currentTarget.contains(ev.relatedTarget)) {
+    ev.currentTarget.classList.remove('drag-over');
+  }
+}
+
+function onColDrop(ev, colKey) {
+  ev.preventDefault();
+  ev.currentTarget.classList.remove('drag-over');
+  const id = dragAppId || (ev.dataTransfer && ev.dataTransfer.getData('text/plain'));
+  dragAppId = null;
+  if (!id) return;
+  const a = allActive().find(x => x.id === id);
+  if (!a || colOf(stat(a)) === colKey) return;
+  setStatus(id, colKey);
+  const lbl = (COLS.find(c => c[0] === colKey) || ['', colKey])[1];
+  toast(`Moved ${a.company} → ${lbl}`);
+}
+
+function selectQueueCard(i, ev) {
+  if (ev && ev.target && ev.target.closest('button, a, select, input, textarea')) return;
+  if (sel === i) return;
+  sel = i;
+  render();
+}
+
+function countTodayMomentum() {
+  const td = S && S.today ? S.today : new Date().toISOString().slice(0, 10);
+  let appliedToday = 0, followedToday = 0;
+  for (const a of allActive()) {
+    const createdDay = String(a.created_at || a.applied_at || '').slice(0, 10);
+    if (createdDay === td) appliedToday++;
+    const folDay = String((ov[a.id] && ov[a.id].followed_at) || a.followed_at || '').slice(0, 10);
+    if (folDay === td) followedToday++;
+  }
+  return { appliedToday, followedToday, total: appliedToday + followedToday };
+}
+
 function viewToday() {
   const act = allActive().filter(hit);
   const hot = act.filter(a => ['screen', 'technical', 'final', 'offer'].includes(stat(a)) || /ACTION|Call|reschedule|interview/i.test((a.next_action || '') + ' ' + (a.notes || '')));
   const due = act.filter(a => stat(a) === 'applied' && (a.age_days >= 7) && !hot.includes(a) && !(ov[a.id] && (ov[a.id].followed || ov[a.id].followed_at)) && !a.followed_at);
   const qq = queue().filter(hit);
+  const mom = countTodayMomentum();
+  const momPct = Math.min(100, Math.round((mom.total / 3) * 100));
+
+  const stageCounts = COLS.map(([key, label]) => ({
+    key,
+    label,
+    n: act.filter(a => colOf(stat(a)) === key).length,
+    color: COL_COLORS[key] || 'var(--acc)'
+  }));
+  const maxStage = Math.max(...stageCounts.map(s => s.n), 1);
 
   const hotRow = a => {
     const isFollowed = Boolean((ov[a.id] && (ov[a.id].followed || ov[a.id].followed_at)) || a.followed_at);
+    const nxt = NEXT_STAGE[stat(a)];
     return `<div class="item hotlead" data-app-id="${esc(a.id)}">
       <div class="ico">🔥</div>
       <div style="flex:1;min-width:220px">
@@ -1714,6 +2245,7 @@ function viewToday() {
       </div>
       <div class="item-act">
         <button type="button" class="btn pri sm" onclick="openOutreach('active',${jsArg(a.id)})">✉ Draft Follow-Up</button>
+        ${nxt ? `<button type="button" class="btn sm" onclick="setStatus(${jsArg(a.id)},${jsArg(nxt[0])})" title="Advance stage">→ ${esc(nxt[1])}</button>` : ''}
         ${isFollowed ? '' : `<button type="button" class="btn sm" onclick="markFollowed(${jsArg(a.id)})">✓ Mark Followed</button>`}
       </div>
     </div>`;
@@ -1735,21 +2267,48 @@ function viewToday() {
     <div class="ico">${l.track === 'B' ? '💵' : '🚀'}</div>
     <div style="flex:1;min-width:220px">
       ${channelBadge(l)}<b>${esc(l.company)}</b> – ${esc(l.role)} ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
-      <div class="sm mut">${esc(l.pay)} · ${esc(l.location)}${l.closes_in != null ? ' · closes in ' + l.closes_in + 'd' : ''}</div>
+      <div class="sm mut">${esc(l.pay)} · ${esc(l.location)}${l.closes_in != null ? ' · closes in ' + l.closes_in + 'd' : ''} · fit ${'★'.repeat(l.fit || 0)}</div>
     </div>
     <div class="item-act">
       <button type="button" class="btn pri sm" onclick="goToListing(${jsArg(l.id)})">Apply →</button>
+      <button type="button" class="btn sm" onclick="openJob(${jsArg(l.id)})">Open ↗</button>
     </div>
   </div>`;
 
   const m = (S.metrics && S.metrics.overall) || { rate: 0, screens: 0, n: 0 };
-  return `<div class="grid g3">
-    <div class="card"><div class="mut sm">ACTIVE PIPELINE</div><div style="font-size:30px;font-weight:700">${act.length}</div><div class="sm mut">recent &amp; live only · ${S.archived || 0} archived</div></div>
-    <div class="card"><div class="mut sm">NEEDS ACTION TODAY</div><div style="font-size:30px;font-weight:700;color:var(--warn)">${hot.length + due.length + qq.length}</div><div class="sm mut">${hot.length} live leads · ${due.length} follow-ups · ${qq.length} to apply</div></div>
-    <div class="card"><div class="mut sm">ALL-TIME SCREEN RATE</div><div style="font-size:30px;font-weight:700">${m.rate}%</div><div class="sm mut">${m.screens} of ${m.n} applications reached a screen</div></div></div>
-    <h2>⚡ Immediate Action Leads (${hot.length})</h2><div class="card today">${hot.map(hotRow).join('') || '<div class="mut">Nothing live. Apply to something below.</div>'}</div>
-    <h2>⏰ Follow-ups due (${due.length})</h2><div class="card today">${due.map(dueRow).join('') || '<div class="mut">No follow-ups due.</div>'}</div>
-    <h2>🚀 Next to apply (${qq.length})</h2><div class="card today">${qq.map(qRow).join('') || '<div class="mut">Queue clear – run a listing refresh.</div>'}</div>`;
+  return `<div class="grid g3 g4">
+    <div class="card kpi-card clickable" style="--kpi-acc:var(--acc)" onclick="go('pipeline')" title="Open Pipeline Board">
+      <div class="kpi-lbl">ACTIVE PIPELINE</div>
+      <div class="kpi-val">${act.length}</div>
+      <div class="sm mut">recent &amp; live only · ${S.archived || 0} archived</div>
+    </div>
+    <div class="card kpi-card clickable" style="--kpi-acc:var(--warn)" onclick="byId('today-urgent')?.scrollIntoView({behavior:'smooth'})">
+      <div class="kpi-lbl">NEEDS ACTION TODAY</div>
+      <div class="kpi-val" style="color:var(--warn)">${hot.length + due.length + qq.length}</div>
+      <div class="sm mut">${hot.length} live leads · ${due.length} follow-ups · ${qq.length} to apply</div>
+    </div>
+    <div class="card kpi-card" style="--kpi-acc:var(--ok)">
+      <div class="kpi-lbl">TODAY'S MOMENTUM</div>
+      <div class="kpi-val" style="color:var(--ok)">${mom.total}<span class="sm mut" style="font-weight:500"> / 3</span></div>
+      <div class="sm mut">${mom.appliedToday} applied · ${mom.followedToday} followed up today</div>
+      <div class="prog-track"><div class="prog-fill" style="width:${momPct}%"></div></div>
+    </div>
+    <div class="card kpi-card clickable" style="--kpi-acc:var(--vio)" onclick="go('insights')" title="Open Insights & Sync">
+      <div class="kpi-lbl">ALL-TIME SCREEN RATE</div>
+      <div class="kpi-val">${m.rate}%</div>
+      <div class="sm mut">${m.screens} of ${m.n} applications reached a screen</div>
+    </div>
+  </div>
+  <div class="funnel-bar" aria-label="Pipeline stage summary">
+    ${stageCounts.map(s => `<button type="button" class="funnel-seg" onclick="pipeFilter='all';go('pipeline')">
+      <div class="funnel-top"><span>${esc(s.label)}</span><span class="col-dot" style="background:${s.color}"></span></div>
+      <div class="funnel-num">${s.n}</div>
+      <div class="funnel-mini"><span style="width:${Math.max(s.n ? 12 : 0, Math.round(s.n / maxStage * 100))}%;background:${s.color}"></span></div>
+    </button>`).join('')}
+  </div>
+  <h2 id="today-urgent">⚡ Immediate Action Leads (${hot.length})</h2><div class="card today">${hot.map(hotRow).join('') || '<div class="mut">Nothing live. Apply to something below.</div>'}</div>
+  <h2>⏰ Follow-ups due (${due.length})</h2><div class="card today">${due.map(dueRow).join('') || '<div class="mut">No follow-ups due.</div>'}</div>
+  <h2>🚀 Next to apply (${qq.length})</h2><div class="card today">${qq.map(qRow).join('') || '<div class="mut">Queue clear – run a listing refresh.</div>'}</div>`;
 }
 
 function viewQueue() {
@@ -1764,16 +2323,30 @@ function viewQueue() {
     ['A', `Track A (${allq.filter(l => l.track === 'A').length})`],
     ['B', `Track B (${allq.filter(l => l.track === 'B').length})`]
   ];
-  const fbar = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">${pills.map(([k, lbl]) =>
-    `<button type="button" class="btn sm ${qf === k ? 'pri' : ''}" data-qf="${esc(k)}" onclick="qf=${jsArg(k)};sel=0;render()">${esc(lbl)}</button>`
-  ).join('')}</div>`;
+  const fbar = `<div class="q-toolbar">
+    <div class="q-filters">${pills.map(([k, lbl]) =>
+      `<button type="button" class="btn sm ${qf === k ? 'pri' : ''}" data-qf="${esc(k)}" onclick="qf=${jsArg(k)};sel=0;render()">${esc(lbl)}</button>`
+    ).join('')}</div>
+    <div class="q-sort-wrap">
+      <label class="sm mut" for="q-sort">Sort:</label>
+      <select id="q-sort" aria-label="Sort apply queue" onchange="qSort=this.value;sel=0;render()">
+        <option value="priority"${qSort === 'priority' ? ' selected' : ''}>Priority (Recommended)</option>
+        <option value="closes"${qSort === 'closes' ? ' selected' : ''}>Closing Soonest</option>
+        <option value="fit"${qSort === 'fit' ? ' selected' : ''}>Highest Fit</option>
+        <option value="near"${qSort === 'near' ? ' selected' : ''}>Closest First</option>
+      </select>
+    </div>
+  </div>`;
 
   const card = (l, i) => {
     const st = (ov['L:' + l.id] || { steps: {} }).steps || {};
     const tierCls = isDirectCh(l) ? 'tier1' : (inferChannel(l) === 'seek_search' ? 'tier3' : '');
     const hasCover = Boolean(l.cover_text && l.cover_text.trim());
     const hasStep3 = hasCover || Boolean(l.quick_pitch);
-    return `<div class="card q ${esc(l.track)} ${tierCls} ${i === sel ? 'sel' : ''}" id="q${i}" data-listing-id="${esc(l.id)}">
+    const totalSteps = hasStep3 ? 4 : 3;
+    const doneSteps = (st.open ? 1 : 0) + (st.resume ? 1 : 0) + (hasStep3 && st.cover ? 1 : 0) + (st.outreach ? 1 : 0);
+    const pct = Math.round((doneSteps / totalSteps) * 100);
+    return `<div class="card q ${esc(l.track)} ${tierCls} ${i === sel ? 'sel' : ''}" id="q${i}" data-listing-id="${esc(l.id)}" onclick="selectQueueCard(${i}, event)">
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between">
         <div style="min-width:0;flex:1">
           ${channelBadge(l)}
@@ -1791,31 +2364,46 @@ function viewQueue() {
       ${l.knockout_warning ? `<div class="kobox sm">🚫 <b>Knockout Guard:</b> ${esc(l.knockout_warning)}</div>` : ''}
       ${l.pool_warning ? `<div class="poolwarn sm">⚠️ <b>Pool Warning:</b> ${esc(l.pool_warning)} — <b>Pair with Direct Outreach</b>${l.outreach_hint ? ` · ${esc(l.outreach_hint)}` : ''}</div>` : ''}
       ${cardQuickChips(l)}
+      <div class="q-prog-row">
+        <div class="q-prog"><div class="q-prog-fill" style="width:${pct}%"></div></div>
+        <span class="sm mut" style="font-variant-numeric:tabular-nums">${doneSteps}/${totalSteps} prep steps</span>
+      </div>
       <div class="steps">
-        <div class="step ${st.open ? 'd' : ''}"><b>1</b>Open job <button type="button" class="btn pri sm" onclick="openJob(${jsArg(l.id)})">Open ↗</button></div>
-        <div class="step ${st.resume ? 'd' : ''}"><b>2</b>${esc((l.resume_pdf || '').replace('Sam_Ludwig_Resume_', '').replace('.pdf', ''))} <button type="button" class="btn sm" onclick="getResume(${jsArg(l.id)})">⬇ Resume PDF</button><button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})" title="Preview PDF">👁 Preview</button></div>
-        ${hasStep3 ? `<div class="step ${st.cover ? 'd' : ''}"><b>3</b>${hasCover ? 'Cover letter' : 'Quick pitch'} <button type="button" class="btn sm" data-action="copy-cover" onclick="copyCover(${jsArg(l.id)})">📋 ${hasCover ? 'Copy Cover' : 'Copy Pitch'}</button>${l.cover_letter_pdf ? `<button type="button" class="btn sm" onclick="getCoverPdf(${jsArg(l.id)})">⬇ PDF</button>` : ''}</div>` : ''}
-        <div class="step ${st.outreach ? 'd' : ''}"><b>✉</b>Outreach <button type="button" class="btn sm" data-action="outreach" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Composer</button></div>
+        <div class="step ${st.open ? 'd' : ''}"><b>${st.open ? '✓' : '1'}</b>Open job <button type="button" class="btn pri sm" onclick="openJob(${jsArg(l.id)})">Open ↗</button></div>
+        <div class="step ${st.resume ? 'd' : ''}"><b>${st.resume ? '✓' : '2'}</b>${esc((l.resume_pdf || '').replace('Sam_Ludwig_Resume_', '').replace('.pdf', ''))} <button type="button" class="btn sm" onclick="getResume(${jsArg(l.id)})">⬇ Resume PDF</button><button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})" title="Preview PDF">👁 Preview</button></div>
+        ${hasStep3 ? `<div class="step ${st.cover ? 'd' : ''}"><b>${st.cover ? '✓' : '3'}</b>${hasCover ? 'Cover letter' : 'Quick pitch'} <button type="button" class="btn sm" data-action="copy-cover" onclick="copyCover(${jsArg(l.id)})">📋 ${hasCover ? 'Copy Cover' : 'Copy Pitch'}</button>${l.cover_letter_pdf ? `<button type="button" class="btn sm" onclick="getCoverPdf(${jsArg(l.id)})">⬇ PDF</button>` : ''}</div>` : ''}
+        <div class="step ${st.outreach ? 'd' : ''}"><b>${st.outreach ? '✓' : '✉'}</b>Outreach <button type="button" class="btn sm" data-action="outreach" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Composer</button></div>
         <div class="step"><b>✓</b><button type="button" class="btn ok sm" onclick="submitted(${jsArg(l.id)})">I submitted it</button></div>
       </div>
     </div>`;
   };
 
-  return `<div class="sm mut" style="margin-bottom:8px">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> select · <kbd>o</kbd> open job · <kbd>r</kbd> resume PDF · <kbd>c</kbd> copy cover/pitch · <kbd>a</kbd> mark submitted · <kbd>/</kbd> search</div>${fbar}
+  return `<div class="sm mut" style="margin-bottom:8px">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> select · <kbd>o</kbd> open job · <kbd>r</kbd> resume PDF · <kbd>c</kbd> copy cover/pitch · <kbd>e</kbd> outreach · <kbd>a</kbd> mark submitted · <kbd>/</kbd> search · <kbd>?</kbd> all</div>${fbar}
     ${qq.map(card).join('') || '<div class="card mut">No jobs match this filter.</div>'}
     ${done.length ? '<h2>Submitted via this page</h2>' + done.map(l => `<div class="card sm" style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">✅ ${esc(l.company)} – ${esc(l.role)} <span class="mut">${esc(l.created_at)} · ${esc(l.channel)}</span> <button type="button" class="btn sm" onclick="undo(${jsArg(l.id.slice(2))})">undo</button></div>`).join('') : ''}`;
 }
 
 function viewPipeline() {
-  const act = allActive().filter(hit);
+  const baseAct = allActive().filter(hit);
+  const isHotApp = a => ['screen', 'technical', 'final', 'offer'].includes(stat(a));
+  const isDueApp = a => stat(a) === 'applied' && a.age_days >= 7 && !(ov[a.id] && (ov[a.id].followed || ov[a.id].followed_at)) && !a.followed_at;
+  const isDirectApp = a => ['direct', 'warm', 'recruiter'].includes((a.channel || '').toLowerCase());
+  const act = baseAct.filter(a => {
+    if (pipeFilter === 'hot') return isHotApp(a);
+    if (pipeFilter === 'due') return isDueApp(a);
+    if (pipeFilter === 'direct') return isDirectApp(a);
+    return true;
+  });
+
   const k = a => {
-    const st = stat(a), due = st === 'applied' && a.age_days >= 7, hot = ['screen', 'technical', 'final', 'offer'].includes(st);
+    const st = stat(a), due = isDueApp(a), hot = isHotApp(a);
     const curNote = (ov[a.id] && ov[a.id].note !== undefined) ? ov[a.id].note : (a.notes || '');
     const isOpen = openNotes.has(a.id);
-    return `<div class="k ${due ? 'due' : hot ? 'hot' : ''}" data-app-id="${esc(a.id)}">
+    const nxt = NEXT_STAGE[st];
+    return `<div class="k ${due ? 'due' : hot ? 'hot' : ''}" data-app-id="${esc(a.id)}" draggable="true" ondragstart="onCardDragStart(event,${jsArg(a.id)})" ondragend="onCardDragEnd(event)">
       <b>${esc(a.company)}</b><span class="sm">${esc(a.role)}</span>
-      <div class="sm mut">${a.age_days}d ago · ${esc(a.channel || '')}</div>
-      ${a.next_action ? `<div class="sm" style="color:${due ? 'var(--warn)' : 'var(--tx)'}">➜ ${esc(a.next_action)}</div>` : ''}
+      <div class="sm mut">${a.age_days}d ago · ${esc(a.channel || '')}${due ? ' · <span style="color:var(--warn)">follow-up due</span>' : ''}</div>
+      ${a.next_action ? `<div class="sm" style="color:${due ? 'var(--warn)' : 'var(--tx)'};margin-top:3px">➜ ${esc(a.next_action)}</div>` : ''}
       ${((a.contacts?.phones || []).length || (a.contacts?.emails || []).length)
         ? `<div class="sm contact-row">${(a.contacts?.phones || []).map(phone).join('')}${(a.contacts?.emails || []).map(mail).join('')}</div>`
         : ''}
@@ -1828,6 +2416,7 @@ function viewPipeline() {
         <option value="archive">Archive (closed/ghosted)</option>
       </select>
       <div class="k-acts">
+        ${nxt ? `<button type="button" class="btn pri sm" onclick="setStatus(${jsArg(a.id)},${jsArg(nxt[0])})" title="Advance to ${esc(nxt[1])}">→ ${esc(nxt[1])}</button>` : ''}
         <button type="button" class="btn sm" onclick="tgl(${jsArg(a.id)})">📝 note</button>
         <button type="button" class="btn sm" onclick="openOutreach('active',${jsArg(a.id)})">✉ Follow-up</button>
       </div>
@@ -1835,16 +2424,28 @@ function viewPipeline() {
   };
   const cols = COLS.map(([key, label]) => {
     const xs = act.filter(a => colOf(stat(a)) === key);
-    return `<div class="col"><h4>${label}<span>${xs.length}</span></h4>${xs.map(k).join('') || '<div class="sm mut" style="padding:4px 6px">Empty</div>'}</div>`;
+    const dotColor = COL_COLORS[key] || 'var(--acc)';
+    return `<div class="col" data-col="${esc(key)}" ondragover="onColDragOver(event)" ondragleave="onColDragLeave(event)" ondrop="onColDrop(event,${jsArg(key)})"><h4><span class="col-title"><span class="col-dot" style="background:${dotColor}"></span>${label}</span><span class="col-cnt">${xs.length}</span></h4>${xs.map(k).join('') || '<div class="sm mut" style="padding:8px 6px;border:1px dashed var(--line);border-radius:8px;text-align:center">Drop card here</div>'}</div>`;
   }).join('');
+
+  const pFilters = [
+    ['all', `All (${baseAct.length})`],
+    ['hot', `🔥 Active (${baseAct.filter(isHotApp).length})`],
+    ['due', `⏰ Follow-up Due (${baseAct.filter(isDueApp).length})`],
+    ['direct', `🎯 Direct / Warm (${baseAct.filter(isDirectApp).length})`]
+  ];
+
   return `<div class="pipe-bar">
-      <div class="sm mut">Only recent &amp; live applications (applied ≤30 d, interviews ≤45 d). Everything else auto-archives on refresh.</div>
+      <div class="sm mut">Drag cards between columns or click <b>→ Stage</b>. Auto-syncs &amp; verifies every move.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button type="button" class="btn ok sm" id="pipe-add-btn" onclick="openAddApp()">+ Add Application</button>
         <button type="button" class="btn sm ${pipeMode === 'list' ? 'pri' : ''}" id="pipe-list-btn" onclick="pipeMode='list';render()">☰ Stacked List</button>
         <button type="button" class="btn sm ${pipeMode === 'kanban' ? 'pri' : ''}" id="pipe-kan-btn" onclick="pipeMode='kanban';render()">▦ Kanban</button>
       </div>
     </div>
+    <div class="pipe-filters">${pFilters.map(([fk, flbl]) =>
+      `<button type="button" class="btn sm ${pipeFilter === fk ? 'pri' : ''}" data-pf="${esc(fk)}" onclick="pipeFilter=${jsArg(fk)};render()">${esc(flbl)}</button>`
+    ).join('')}</div>
     <div class="kan ${pipeMode === 'list' ? 'list-view' : ''}">${cols}</div>`;
 }
 
@@ -1975,14 +2576,16 @@ function render() {
   if (abOpen) renderAb();
 }
 
-$('#search').addEventListener('input', () => { sel = 0; render(); });
+$('#search').addEventListener('input', () => { sel = 0; syncSearchClear(); render(); });
 
 document.addEventListener('keydown', e => {
+  const kbdOpen = $('#kbdmodal')?.classList.contains('on');
   const addOpen = $('#addappmodal')?.classList.contains('on');
   const outOpen = $('#outreachmodal')?.classList.contains('on');
   const pdfOpen = $('#pdfmodal')?.classList.contains('on');
   const abDrawerOpen = abOpen || $('#ab-drawer')?.classList.contains('on');
   if (e.key === 'Escape') {
+    if (kbdOpen) { e.preventDefault(); closeKbdModal(); return; }
     if (addOpen) { e.preventDefault(); closeAddApp(); return; }
     if (outOpen) { e.preventDefault(); closeOutreach(); return; }
     if (pdfOpen) { e.preventDefault(); closePdf(); return; }
@@ -1990,9 +2593,12 @@ document.addEventListener('keydown', e => {
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) e.target.blur();
     return;
   }
-  if (addOpen || outOpen || pdfOpen || abDrawerOpen) return;
+  if (kbdOpen || addOpen || outOpen || pdfOpen || abDrawerOpen) return;
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '?') { e.preventDefault(); openKbdModal(); return; }
+  if (e.key === 'b') { e.preventDefault(); toggleAb(); return; }
+  if (e.key === 'n') { e.preventDefault(); openAddApp(); return; }
   if (e.key === '/') { e.preventDefault(); $('#search').focus(); return; }
   if (e.key >= '1' && e.key <= '4') return go(['today', 'queue', 'pipeline', 'insights'][+e.key - 1]);
   if (tab !== 'queue') return;
@@ -2006,6 +2612,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'o') openJob(l.id);
   if (e.key === 'r') getResume(l.id);
   if (e.key === 'c' && (l.cover_text || l.quick_pitch)) copyCover(l.id);
+  if (e.key === 'e') openOutreach('listing', l.id);
   if (e.key === 'a') submitted(l.id);
 });
 
