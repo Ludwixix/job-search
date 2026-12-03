@@ -22,6 +22,33 @@ export default async (req: Request, context: Context) => {
     });
   }
 
+  if (req.method === "GET" && route === "/bespoke/status") {
+    const { store } = await loadPipelineState(context);
+    const docs = ((await store.get("bespoke_docs", { type: "json" })) as Record<string, any>) || {};
+    return Response.json({ ok: true, docs });
+  }
+
+  if (req.method === "GET" && route === "/bespoke/file") {
+    const lid = String(url.searchParams.get("listing_id") || "").trim();
+    const kind = String(url.searchParams.get("kind") || "resume").trim();
+    if (!lid || (kind !== "resume" && kind !== "cover_letter")) {
+      return Response.json({ ok: false, error: "bad params" }, { status: 400 });
+    }
+    const { store } = await loadPipelineState(context);
+    const buf = await store.get(`bespoke_pdf:${lid}:${kind}`, { type: "arrayBuffer" });
+    if (!buf) {
+      return Response.json({ ok: false, error: "PDF not found in Netlify Blobs" }, { status: 404 });
+    }
+    const fname = `Sam_Ludwig_${kind === "cover_letter" ? "Cover_Letter" : "Resume"}_${lid}.pdf`;
+    return new Response(buf, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${fname}"`
+      }
+    });
+  }
+
   if (req.method === "GET" && route === "/data") {
     const { active, listings, lastRun, gasCfg } = await loadPipelineState(context);
     return Response.json({

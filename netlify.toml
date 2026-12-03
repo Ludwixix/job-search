@@ -13,7 +13,9 @@
     "data/applications.jsonl",
     "data/listings.json",
     "data/last_run.json",
-    "data/gas_config.json"
+    "data/gas_config.json",
+    "profile/master_profile.md",
+    "profile/fact_inventory.json"
   ]
 
 [[headers]]

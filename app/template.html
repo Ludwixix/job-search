@@ -2977,8 +2977,7 @@ function announceTransitions(prev, next) {
 }
 
 async function loadBespokeState() {
-  // file:// or the protected copy: there is no API to talk to.
-  if (!shouldProbeApi()) return;
+  if (!srv.connected || (srv.mode !== 'local' && srv.mode !== 'netlify')) return;
   try {
     const r = await fetch('/api/bespoke/status');
     if (!r.ok) return;
@@ -3028,7 +3027,9 @@ async function makeBespoke(id, force) {
       body: JSON.stringify({ listing_id: String(id), force: !!force }),
     });
     const ct = (r.headers.get('content-type') || '').toLowerCase();
-    const d = ct.includes('application/json') ? await r.json() : { ok: false, error: `HTTP ${r.status}` };
+    const d = r.status === 202
+      ? { ok: true }
+      : (ct.includes('application/json') ? await r.json() : { ok: false, error: `HTTP ${r.status}` });
     if (!r.ok || !d.ok) {
       bespokeState[String(id)] = { status: 'failed', error: d.error || `HTTP ${r.status}` };
       if (typeof render === 'function') render();
