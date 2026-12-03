@@ -625,7 +625,7 @@ Write 280-340 words in four paragraphs. Return the JSON object only."""
         [{"role": "system", "content": COVER_SYSTEM},
          {"role": "user", "content": user}],
         model=letter_model, json_mode=True, max_tokens=6000,
-        temperature=0.5, reasoning_effort="low",
+        temperature=0.5, reasoning_effort="low", key=api_key,
     )
     try:
         data = json.loads(out["text"])
@@ -641,7 +641,7 @@ Write 280-340 words in four paragraphs. Return the JSON object only."""
 
 
 def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
-             upload: bool = True) -> dict:
+             upload: bool = True, api_key: str = "") -> dict:
     import openrouter_client as orc
 
     state = load_state()
@@ -674,12 +674,12 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
     save_state(state)
 
     try:
-        model = orc.pick_model()
+        model = orc.pick_model(api_key)
         result = orc.chat(
             [{"role": "system", "content": SYSTEM_PROMPT},
              {"role": "user", "content": build_prompt(listing, profile)}],
             model=model["id"], json_mode=True, max_tokens=12000, temperature=0.35,
-            reasoning_effort="low",
+            reasoning_effort="low", key=api_key,
         )
         try:
             docs = json.loads(result["text"])
@@ -712,7 +712,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                  {"role": "assistant", "content": result["text"]},
                  {"role": "user", "content": fix}],
                 model=model["id"], json_mode=True, max_tokens=12000, temperature=0.25,
-                reasoning_effort="low",
+                reasoning_effort="low", key=api_key,
             )
             try:
                 docs = json.loads(result["text"])
@@ -734,7 +734,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             import recruiter_agent as ra
             verdict = ra.review_docs(listing, docs.get("resume_markdown", ""),
                                      docs.get("cover_letter_markdown", ""),
-                                     model_id=None)
+                                     model_id=None, api_key=api_key)
             recruiter = {"verdict": verdict["verdict"], "score": verdict["score"],
                          "blockers": verdict["blockers"], "warnings": verdict["warnings"]}
             reviews = ra.load_reviews()
@@ -768,14 +768,14 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                          {"role": "assistant", "content": json.dumps(docs)},
                          {"role": "user", "content": fix}],
                         model=model["id"], json_mode=True, max_tokens=12000,
-                        temperature=0.25, reasoning_effort="low",
+                        temperature=0.25, reasoning_effort="low", key=api_key,
                     )
                     docs = json.loads(result["text"])
                     if validate(docs):
                         raise BespokeError("post-rejection rewrite failed validation")
                     verdict = ra.review_docs(listing, docs.get("resume_markdown", ""),
                                              docs.get("cover_letter_markdown", ""),
-                                             model_id=None)
+                                             model_id=None, api_key=api_key)
                     recruiter = {"verdict": verdict["verdict"], "score": verdict["score"],
                                  "blockers": verdict["blockers"], "warnings": verdict["warnings"],
                                  "retried": True}
