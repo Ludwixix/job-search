@@ -2838,7 +2838,7 @@ function bespokeFileUrl(lid, b, kind) {
   const fid = kind === 'cover_letter' ? ids.cover_letter : ids.resume;
   if (fid) return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}`;
   const hasLocal = kind === 'cover_letter' ? Boolean(b && b.cover_pdf) : Boolean(b && b.resume_pdf);
-  if (hasLocal && srv.connected && srv.mode === 'local') {
+  if (hasLocal && srv.connected && (srv.mode === 'local' || srv.mode === 'netlify')) {
     return `/api/bespoke/file?listing_id=${encodeURIComponent(lid)}&kind=${encodeURIComponent(kind)}`;
   }
   return '';
@@ -3007,8 +3007,9 @@ function repaintCurrentView() {
 }
 
 async function makeBespoke(id, force) {
-  // Bespoke generation runs on the local Python server (app/server.py), not GitHub Pages or file://.
-  if (!srv.connected || srv.mode !== 'local') {
+  // Bespoke generation runs on the local Python server (app/server.py) or the
+  // Netlify backend (which proxies to the home server); not on static hosting.
+  if (!srv.connected || (srv.mode !== 'local' && srv.mode !== 'netlify')) {
     bespokeState[String(id)] = {
       status: 'failed',
       error: 'Bespoke Docs generation needs the local server (python3 app/server.py). Existing bespoke PDFs uploaded to Drive remain downloadable online.',

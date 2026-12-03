@@ -44,6 +44,46 @@ export default async (req: Request, context: Context) => {
     const today = todayMelbourne();
     const nowIso = nowMelbourneIso();
 
+    if (route === "/bespoke/generate") {
+      // Proxy bespoke generation to the home server (the only place the
+      // master resume, fact inventory and PDF renderer live).
+      const home = String(Netlify.env.get("HOME_SERVER_URL") || "").trim();
+      if (!home) return Response.json({ ok: false, error: "HOME_SERVER_URL not configured" }, { status: 503 });
+      const target = `${home.replace(/\/$/, "")}/api/bespoke`;
+      try {
+        const upstream = await fetch(target, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(30_000),
+        });
+        const payload = await upstream.json().catch(() => ({}));
+        return Response.json(payload, { status: upstream.status });
+      } catch (err: any) {
+        return Response.json({ ok: false, error: `home server unreachable: ${String(err?.message || err).slice(0, 200)}` }, { status: 502 });
+      }
+    }
+    if (route.startsWith("/bespoke/")) {
+      // Proxy bespoke file/status reads to the home server as well.
+      const home = String(Netlify.env.get("HOME_SERVER_URL") || "").trim();
+      if (!home) return Response.json({ ok: false, error: "HOME_SERVER_URL not configured" }, { status: 503 });
+      const qs = url.search || "";
+      const target = `${home.replace(/\/$/, "")}/api${route}${qs}`;
+      try {
+        const upstream = await fetch(target, { signal: AbortSignal.timeout(15_000) });
+        if (route === "/bespoke/file") {
+          const buf = await upstream.arrayBuffer();
+          return new Response(buf, {
+            status: upstream.status,
+            headers: { "Content-Type": upstream.headers.get("content-type") || "application/pdf" },
+          });
+        }
+        const payload = await upstream.json().catch(() => ({}));
+        return Response.json(payload, { status: upstream.status });
+      } catch (err: any) {
+        return Response.json({ ok: false, error: `home server unreachable: ${String(err?.message || err).slice(0, 200)}` }, { status: 502 });
+      }
+    }
     if (route === "/applications") {
       const id = String(body.id || `n${Date.now().toString(36)}`);
       const row = {
