@@ -290,6 +290,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut)
 .job-pill.mut{color:var(--mut)}
 .job-pill.warn{border-color:rgba(210,153,34,.45);background:rgba(210,153,34,.1);color:#e3b341}
 .job-pill.bad{border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.1);color:#ff7b72}
+.ver-badge{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:8px;background:linear-gradient(135deg,rgba(88,166,255,.18),rgba(163,113,247,.18));border:1px solid rgba(88,166,255,.4);color:#79b8ff;vertical-align:middle;margin-left:6px;letter-spacing:.5px}
 .job-pill.ok{border-color:rgba(46,160,67,.45);background:rgba(46,160,67,.12);color:#7ee787}
 a.job-pill{text-decoration:none;color:var(--acc);border-color:rgba(88,166,255,.4);background:rgba(88,166,255,.08)}
 a.job-pill:hover{background:rgba(88,166,255,.16);text-decoration:underline}
@@ -419,7 +420,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
   <div class="hdr-inner">
     <div class="hdr-top">
       <div class="hdr-brand">
-        <h1>🎯 Sam's Job Command Center <small id="sub"></small></h1>
+        <h1>🎯 Sam's Job Command Center <span class="ver-badge" title="Command Center v2.0 — SEEK scraper, recruiter gate, outcome tracking">v2.0</span> <small id="sub"></small></h1>
       </div>
       <div class="sync-bar" aria-label="Sync and verification status">
         <span id="srv-badge" class="badge">📦 Static Mode</span>
@@ -3274,13 +3275,52 @@ function viewInsights() {
 /* ---------- shell & focus-preserving render ---------- */
 const go = t => { tab = t; sel = 0; render(); window.scrollTo(0, 0); };
 
+function viewSources() {
+  const st = S.seekStatus || {};
+  const lr = st.last_run || {};
+  const running = !!st.running;
+  const lastResult = lr.code === 0 ? 'ok' : (lr.code ? 'failed' : '');
+  return `
+  <section class="card">
+    <h2>📡 SEEK Scraper</h2>
+    <p class="sm mut">Pulls full job ads from SEEK's public API into the pipeline (search + ad body, backoff + polite pacing, idempotent merge).</p>
+    <div class="step">
+      <b>${running ? '⏳' : lastResult === 'ok' ? '✓' : lastResult === 'failed' ? '!' : '·'}</b>
+      <span class="sm">${running ? 'Scrape running…'
+        : st.seek_listings != null
+          ? `${st.seek_listings} SEEK listings · ${st.seek_with_ads} with full ad text · ${st.total_listings} total`
+          : 'No SEEK data yet — run a scrape.'}</span>
+    </div>
+    ${lr.started ? `<div class="sm mut">last run: ${esc(lr.started)}${lr.finished ? ` → ${esc(lr.finished)}` : ' (running)'}${lr.error ? ` · <span style="color:var(--warn)">${esc(lr.error.slice(0, 120))}</span>` : ''}</div>` : ''}
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button type="button" class="btn" onclick="runSeek()" ${running ? 'disabled' : ''}>${running ? 'Running…' : '▶ Run SEEK scrape'}</button>
+      <button type="button" class="btn ghost" onclick="refreshSeekStatus()">↻ Refresh status</button>
+    </div>
+    ${lr.output ? `<details style="margin-top:10px"><summary class="sm mut">Last run output</summary><pre class="sm mut" style="white-space:pre-wrap;max-height:240px;overflow:auto">${esc(lr.output)}</pre></details>` : ''}
+  </section>`;
+}
+async function runSeek() {
+  try {
+    const r = await fetch('/api/seek/run', { method: 'POST' });
+    const j = await r.json();
+    if (j.ok) { toast('SEEK scrape started'); refreshSeekStatus(); }
+    else toast('Could not start scrape: ' + (j.error || 'unknown'));
+  } catch (e) { toast('Local server required for SEEK scrape'); }
+}
+async function refreshSeekStatus() {
+  try {
+    const r = await fetch('/api/seek/status');
+    const j = await r.json();
+    if (j.ok) { S.seekStatus = j; render(); if (j.running) setTimeout(refreshSeekStatus, 4000); }
+  } catch (e) { /* offline: static mode */ }
+}
 function render() {
   const nq = queue().length, na = allActive().length;
   updateServerBadge();
   const pdfCount = Object.keys(S.pdfs_meta || PDFS || {}).length;
   if ($('#pdfs-btn')) $('#pdfs-btn').textContent = `📄 All PDFs (${pdfCount})`;
   $('#sub').textContent = `${S.generated} · ${na} active · ${nq} to apply`;
-  $('#nav').innerHTML = [['today', 'Today'], ['queue', 'Apply queue'], ['pipeline', 'Pipeline'], ['insights', 'Insights']].map(([k, l]) =>
+  $('#nav').innerHTML = [['today', 'Today'], ['queue', 'Apply queue'], ['pipeline', 'Pipeline'], ['insights', 'Insights'], ['sources', 'Sources']].map(([k, l]) =>
     `<button type="button" class="${tab === k ? 'on' : ''}" onclick="go(${jsArg(k)})">${l}${k === 'queue' ? `<span class="n">${nq}</span>` : k === 'pipeline' ? `<span class="n">${na}</span>` : ''}</button>`).join('');
 
   const main = $('#main');
@@ -3293,7 +3333,7 @@ function render() {
       se: typeof ae.selectionEnd === 'number' ? ae.selectionEnd : null
     };
   }
-  main.innerHTML = { today: viewToday, queue: viewQueue, pipeline: viewPipeline, insights: viewInsights }[tab]();
+  main.innerHTML = { today: viewToday, queue: viewQueue, pipeline: viewPipeline, insights: viewInsights, sources: viewSources }[tab]();
   if (focusSnap) {
     const el = byId(focusSnap.id);
     if (el) {
@@ -3330,7 +3370,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'b') { e.preventDefault(); toggleAb(); return; }
   if (e.key === 'n') { e.preventDefault(); openAddApp(); return; }
   if (e.key === '/') { e.preventDefault(); $('#search').focus(); return; }
-  if (e.key >= '1' && e.key <= '4') return go(['today', 'queue', 'pipeline', 'insights'][+e.key - 1]);
+  if (e.key >= '1' && e.key <= '5') return go(['today', 'queue', 'pipeline', 'insights', 'sources'][+e.key - 1]);
   if (tab !== 'queue') return;
   const qq = qList();
   if (!qq.length) return;

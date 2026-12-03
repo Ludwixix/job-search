@@ -32,6 +32,10 @@ from scripts import bespoke_docs, build_dashboard, guardrail_check, job_cli, ref
 # In-flight bespoke generation threads, keyed by listing id.
 _BESPOKE_JOBS: dict[str, threading.Thread] = {}
 _BESPOKE_LOCK = threading.Lock()
+# SEEK scraper background job + last-run summary.
+_SEEK_JOB: threading.Thread | None = None
+_SEEK_LOCK = threading.Lock()
+_SEEK_LAST: dict[str, Any] = {}
 
 STAGE_ORDER = job_cli.STAGE_ORDER
 _DEFAULT_LOCK = threading.RLock()
@@ -350,6 +354,24 @@ class Handler(BaseHTTPRequestHandler):
                     return
             self._send_bytes(cc_path.read_bytes(), "text/html; charset=utf-8", status=HTTPStatus.OK)
             return
+        if path == "/api/seek/status":
+            try:
+                import seek_scraper
+                listings = seek_scraper.load_listings()
+                seek_rows = [l for l in listings if str(l.get("id_hint", "")).startswith("L-seek-")]
+                with_desc = [l for l in seek_rows if l.get("description")]
+                running = bool(_SEEK_JOB and _SEEK_JOB.is_alive())
+                self._send_json({
+                    "ok": True,
+                    "running": running,
+                    "total_listings": len(listings),
+                    "seek_listings": len(seek_rows),
+                    "seek_with_ads": len(with_desc),
+                    "last_run": dict(_SEEK_LAST),
+                })
+            except Exception as exc:  # noqa: BLE001
+                self._send_json({"ok": False, "error": str(exc)[:300]}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
 
         if path == "/protected/index.html":
             prot_path = base_dir / "app" / "protected" / "index.html"
@@ -537,6 +559,35 @@ class Handler(BaseHTTPRequestHandler):
             res = run_build(base_dir, lock=self._lock())
             status = HTTPStatus.OK if res.get("ok") else HTTPStatus.INTERNAL_SERVER_ERROR
             self._send_json(res, status=status)
+            return
+        if path == "/api/seek/run":
+            # Run the SEEK scraper in the background; poll via /api/seek/status.
+            global _SEEK_JOB
+            with _SEEK_LOCK:
+                if _SEEK_JOB and _SEEK_JOB.is_alive():
+                    self._send_json({"ok": True, "status": "running"})
+                    return
+                def _seek_worker() -> None:
+                    try:
+                        import seek_scraper
+                        proc = subprocess.run(
+                            [sys.executable, str(REPO_ROOT / "scripts" / "seek_scraper.py"),
+                             "--pages", "1", "--max-ads", "10"],
+                            capture_output=True, text=True, timeout=540)
+                        _SEEK_LAST["output"] = (proc.stdout or "")[-2000:]
+                        _SEEK_LAST["error"] = (proc.stderr or "")[-500:]
+                        _SEEK_LAST["code"] = proc.returncode
+                    except Exception as exc:  # noqa: BLE001
+                        _SEEK_LAST["error"] = str(exc)[:500]
+                        _SEEK_LAST["code"] = 1
+                    finally:
+                        _SEEK_LAST["finished"] = datetime.now().isoformat(timespec="seconds")
+                _SEEK_LAST["started"] = datetime.now().isoformat(timespec="seconds")
+                _SEEK_LAST["finished"] = ""
+                _SEEK_LAST["code"] = None
+                _SEEK_JOB = threading.Thread(target=_seek_worker, daemon=True)
+                _SEEK_JOB.start()
+            self._send_json({"ok": True, "status": "started"})
             return
         if path == "/api/bespoke":
             # Kick off bespoke resume + cover letter generation in the

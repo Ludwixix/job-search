@@ -208,6 +208,18 @@ def create_application(
     }
     if listing_id:
         record["listing_id"] = listing_id
+    # V2.0 tracking: carry the recruiter-reviewer verdict and the bespoke
+    # generation model onto the application record so outcomes can be
+    # correlated with doc quality and model choice later.
+    if listing is not None:
+        for src_key, dst_key in (
+            ("recruiter_verdict", "recruiter_verdict"),
+            ("recruiter_score", "recruiter_score"),
+            ("model", "generated_model"),
+            ("track_hint", "track"),
+        ):
+            if listing.get(src_key) is not None:
+                record[dst_key] = listing[src_key]
 
     apps = read_jsonl(apps_path)
     apps.append(record)
