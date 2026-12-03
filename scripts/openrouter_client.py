@@ -27,12 +27,17 @@ KEY_FILE = ROOT / "data" / ".openrouter_key"
 USER_KEY_FILE = Path.home() / ".config" / "openrouter" / "api_key"
 
 # Models known to be weak at structured long-form writing; never auto-pick.
-_DENY_SUBSTR = ("free", ":online", "vision", "embed", "guard", "moderation", ":batch")
+_DENY_SUBSTR = ("free", ":online", "vision", "embed", "guard", "moderation", ":batch",
+                "mistral-small", "mistral-nemo", "gpt-oss-20b")
 MIN_CONTEXT = 32_000
 # A resume + cover letter is ~6k output tokens of careful prose. Tiny models
 # drift, invent metrics and break the ATS structure, so a cheap model is only
 # "affordable" if it can actually do the job.
 MIN_PARAMS_B = 20.0
+# Quality floor: Sam pays ~5-10c per generated resume set. Cheapest-capable
+# alone picks mistral-small (~2c) which under-writes and fabricates; anything
+# past ~10c/resume is overpaying for this task. Set via BESPOKE_MAX_COST.
+MAX_COST_PER_1M = float(os.environ.get("BESPOKE_MAX_COST") or 1.00)  # USD blended /1M tokens
 # Names that reliably signal a small/distilled model even when the id carries
 # no parameter count (solar-mini, nova-micro, *-flash, *-lightning, ...).
 _SMALL_SUBSTR = ("mini", "micro", "nano", "tiny", "small", "flash", "lightning",
@@ -117,8 +122,14 @@ def list_models(key: str = "") -> list[dict]:
     return data.get("data") or []
 
 
-def pick_model(key: str = "", *, min_context: int = MIN_CONTEXT) -> dict:
-    """Return the cheapest model that meets the capability floor."""
+def pick_model(key: str = "", *, min_context: int = MIN_CONTEXT,
+               exclude: set[str] | None = None) -> dict:
+    """Return the cheapest model that meets the capability floor.
+
+    exclude: model ids to skip (e.g. ones that just returned 429). Falls back
+    to progressively pricier candidates instead of retrying a dead provider.
+    """
+    exclude = exclude or set()
     override = (os.environ.get("OPENROUTER_MODEL") or "").strip()
     models = list_models(key)
     if not models:
@@ -131,7 +142,9 @@ def pick_model(key: str = "", *, min_context: int = MIN_CONTEXT) -> dict:
     candidates = []
     for m in models:
         mid = str(m.get("id") or "")
-        if not mid or any(s in mid.lower() for s in _DENY_SUBSTR):
+        if not mid or mid in exclude:
+            continue
+        if any(s in mid.lower() for s in _DENY_SUBSTR):
             continue
         ctx = m.get("context_length") or 0
         if ctx and ctx < min_context:
@@ -147,6 +160,11 @@ def pick_model(key: str = "", *, min_context: int = MIN_CONTEXT) -> dict:
             continue
         price = _price(m)
         if price == float("inf") or price <= 0:
+            continue
+        # Quality ceiling: skip bargain-bin models that fail on structured
+        # long-form prose. price is blended $/1M; the ceiling keeps us in the
+        # ~5-10c-per-resume band Sam approved.
+        if price > MAX_COST_PER_1M:
             continue
         # Only apply the size floor when the id actually states a size; many
         # frontier models do not, and we must not exclude them.
@@ -193,6 +211,7 @@ def chat(
         payload["reasoning"] = {"effort": reasoning_effort}
     body = json.dumps(payload).encode("utf-8")
     last_err = ""
+    tried: set[str] = set()
     for attempt in range(retries + 1):
         req = urllib.request.Request(
             f"{API_BASE}/chat/completions",
@@ -224,6 +243,21 @@ def chat(
             except Exception:
                 pass
             last_err = f"HTTP {exc.code}: {detail}"
+            if exc.code == 429:
+                # The provider for this model is rate-limited. Rotating to the
+                # next-cheapest capable model beats sleeping and retrying the
+                # same saturated provider.
+                tried.add(model)
+                try:
+                    alt = pick_model(key, exclude=tried)["id"]
+                except OpenRouterError:
+                    alt = ""
+                if alt and attempt < retries + 2:
+                    payload["model"] = alt
+                    model = alt
+                    body = json.dumps(payload).encode("utf-8")
+                    time.sleep(1)
+                    continue
             if exc.code in (429, 500, 502, 503, 504) and attempt < retries:
                 time.sleep(2 * (attempt + 1))
                 continue
