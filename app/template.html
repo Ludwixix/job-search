@@ -2834,7 +2834,10 @@ function bespokePill(l) {
     return `<span class="job-pill warn" title="Generating bespoke docs">⏳ Bespoke docs…</span>`;
   }
   if (st === 'failed') {
-    return `<button type="button" class="job-pill bad" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="${esc((b.error || '').slice(0, 180))}">⚠ Bespoke failed — retry</button>`;
+    const why = b.error || '';
+    const offline = /local server/i.test(why);
+    const label = offline ? '⚠ Needs local server' : '⚠ Bespoke failed — retry';
+    return `<button type="button" class="job-pill bad" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="${esc(why.slice(0, 220))}">${label}</button>`;
   }
   if (st === 'ready') {
     const ids = b.drive_file_ids || {};
@@ -2872,7 +2875,8 @@ function bespokeStepHtml(l) {
 }
 
 async function loadBespokeState() {
-  if (!srv.connected || srv.mode !== 'local') return;
+  // file:// or the protected copy: there is no API to talk to.
+  if (!shouldProbeApi()) return;
   try {
     const r = await fetch('/api/bespoke/status');
     if (!r.ok) return;
@@ -2896,6 +2900,16 @@ function repaintCurrentView() {
 }
 
 async function makeBespoke(id, force) {
+  // Bespoke generation needs the local server. A file:// page cannot reach
+  // /api/*, so fail with a clear instruction instead of an opaque CORS error.
+  if (!shouldProbeApi()) {
+    bespokeState[String(id)] = {
+      status: 'failed',
+      error: 'Bespoke Docs needs the local server. Start it with: python3 app/server.py, then reload the page from the server address it prints.',
+    };
+    if (typeof render === 'function') render();
+    return;
+  }
   bespokeState[String(id)] = { status: 'generating' };
   if (typeof render === 'function') render();
   try {

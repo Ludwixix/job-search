@@ -465,8 +465,8 @@ def _clean_letter(text: str) -> str:
             stripped = re.sub(r"^(paragraph|para|hook|proof(?: point)?|close)\s*\d+\s*[:.\-–—]\s*",
                               "", stripped, flags=re.I)
         out.append(stripped)
-    text = "\n\n".join(p for p in "\n".join(out).split("\n\n") if p.strip())
-    return text.strip()
+    paras = [p.strip() for p in "\n".join(out).split("\n\n") if p.strip()]
+    return "\n\n".join(paras)
 
 
 def _write_cover_letter(orc, model_id: str, listing: dict, profile: str,

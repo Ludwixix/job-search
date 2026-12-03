@@ -15,3 +15,7 @@ venv/
 # OpenRouter API key (never commit)
 data/.openrouter_key
 data/refresh_launchd.log
+
+# Generated bespoke documents and per-run state (rebuild, never commit)
+resumes/bespoke/
+data/bespoke_docs.json
