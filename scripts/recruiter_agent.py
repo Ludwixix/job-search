@@ -220,7 +220,10 @@ def review_listing(listing_id: str) -> dict:
     """Review the generated docs for a listing and gate its 'ready' status."""
     state = json.loads(STATE_FILE.read_text(encoding="utf-8")) if STATE_FILE.exists() else {}
     entry = state.get(str(listing_id))
-    if not entry or entry.get("status") not in ("ready", "pending_approval"):
+    # 'validated' = deterministic checks passed but recruiter not yet run
+    # (e.g. the recruiter pass was skipped by an outage). Reviewing it is
+    # exactly the recovery path - don't refuse.
+    if not entry or entry.get("status") not in ("ready", "pending_approval", "validated"):
         raise bd.BespokeError(f"listing {listing_id} has no generated docs to review")
 
     doc_dir = BESPOKE_DIR / str(listing_id)
