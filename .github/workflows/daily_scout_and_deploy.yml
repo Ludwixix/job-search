@@ -64,6 +64,21 @@ jobs:
           python3 scripts/multi_scraper.py --source all --max-ads 15 || true
           python3 scripts/multi_scraper.py --expire || true
 
+      - name: Gmail job-alert parser (LinkedIn/SEEK/Indeed alerts -> listings)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GCLI_TOKEN: ${{ secrets.GCLI_TOKEN }}
+        run: |
+          # Parses job-alert emails into listings (sanctioned: Sam's own alerts).
+          # Needs the gcli OAuth token materialised; skips if secret not set.
+          if [ -n "${GCLI_TOKEN:-}" ]; then
+            mkdir -p ~/.gemini/antigravity/plugin_data/gmail
+            echo "$GCLI_TOKEN" > ~/.gemini/antigravity/plugin_data/gmail/token.json
+            python3 scripts/alert_parser.py || true
+          else
+            echo "GCLI_TOKEN not set; skipping alert parser (local runs still work)."
+          fi
+
       - name: Apply freshness rule - archive active listings older than 7 days
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
