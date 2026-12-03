@@ -806,7 +806,17 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
             listings_data = []
         for idx, item in enumerate(listings_data):
             lid = item.get("id", f"index-{idx}")
-            _scan_forbidden(json.dumps(item, ensure_ascii=False), f"data/listings.json[{lid}]", violations)
+            # Scan the listing's OWN fields (company, role, notes, pay) for
+            # forbidden tokens. The ad BODY (description) is third-party
+            # content: a school ad legitimately says "must hold WWCC" — that
+            # is a knockout criterion for the role, not a claim Sam makes.
+            # Scanning it would flag every education-sector ad as a violation.
+            own_fields = " ".join(
+                str(item.get(k, "") or "")
+                for k in ("company", "role", "title", "notes", "pay", "type",
+                          "location", "apply_url", "apply_label", "channel_type")
+            )
+            _scan_forbidden(own_fields, f"data/listings.json[{lid}]", violations)
             _scan_hospitality(
                 " ".join(str(item.get(k, "") or "") for k in ("company", "role", "notes", "gaps")),
                 f"data/listings.json[{lid}]",
