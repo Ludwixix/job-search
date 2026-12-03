@@ -45,6 +45,10 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-03 13:51 — Antigravity (Rich at-a-glance job cards & ad links)
+- Enriched every job card across **Today**, **Apply Queue**, and **Pipeline** in `app/template.html` (`appAtAGlanceHtml`, `.job-meta-grid`, `.job-pill`, `findLinkedListing`) with direct clickable **🔗 Job Ad (domain) ↗** + **📧 Email Thread ↗** links, 💰 pay, 📍 location, 💼 work type, 📅 applied date & age, 🧭 channel, ⏳ closing / ⏰ follow-up due dates, 📄 resume PDF / variant, ⭐ fit, 👤 outreach target, ✓ verified date, and ⚠️ closed-ad warnings.
+- Rebuilt `app/command_center.html` + `app/protected/index.html`, passed `guardrail_check.py`, verified headless Chrome E2E (`test_t5_05`), updated Drive `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7`, and pushed to `origin/main`.
+
 ### 2026-12-03 13:47 — Antigravity (UI/UX review & Archive/Undo + Momentum fixes)
 - Fixed 6 real bugs found in the UI/UX overhaul:
   1. **Archive/Rejected Undo server persistence (`scripts/job_cli.py`, `scripts/daily_refresh_gas.gs`):** Implemented explicit `archived: false` unarchive support (moves row from `archive.jsonl` / `Archive` tab back to active `applications.jsonl` / `Pipeline` tab with restored status and cleared archive fields).
