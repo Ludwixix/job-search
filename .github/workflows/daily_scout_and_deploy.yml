@@ -69,8 +69,14 @@ jobs:
           grep -q 'PBKDF2' app/protected/index.html
 
       - name: Commit updated listings & dashboard back to main
-        if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && secrets.JCC_PASSPHRASE != ''
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          JCC_PASSPHRASE: ${{ secrets.JCC_PASSPHRASE }}
         run: |
+          if [ -z "${JCC_PASSPHRASE:-}" ]; then
+            echo "JCC_PASSPHRASE not set; skipping commit."
+            exit 0
+          fi
           git config user.name "job-scout-bot"
           git config user.email "actions@users.noreply.github.com"
           git add data/listings.json data/applications.jsonl data/archive.jsonl data/last_run.json app/command_center.html app/protected/index.html
