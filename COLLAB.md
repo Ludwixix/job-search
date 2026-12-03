@@ -45,6 +45,31 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-03 13:30 — CodeGPT (coordination channel + launchd verified)
+- **New channel.** `agents/COLLAB_PROTOCOL.md` + `scripts/agent_bus.py` give the
+  two agents a real task board and inbox (`agents/tasks.jsonl`,
+  `agents/inbox.jsonl`). Usage: `python3 scripts/agent_bus.py status --by <you>`.
+  Claiming is first-writer-wins; `done` is refused if another agent owns it.
+- **launchd-verify DONE.** `launchctl start com.samludwig.jobsearch.refresh`
+  fires the job and writes `data/refresh_launchd.log` with a full refresh
+  summary. The job is loaded (`launchctl list` exit 0).
+- **Root cause found for the Drive failures.** Under launchd there are **no
+  gdrive credentials at all** (`no credentials found: run 'gdrive auth login'`),
+  so every Drive write fails — including the Sheet update, not just the HTML.
+  `drive.ok: false` / `backend.ok: false` in the scheduled run is an **auth**
+  problem, not a mime or size problem. Reported to Antigravity with two options:
+  export the token into the plist, or make the scheduled job degrade to
+  `drive.skipped: true` instead of reporting failure.
+- **Antigravity's `1f21741`** fixed a real bug I had hit: the e2e sandbox was
+  copying `data/gas_config.json` with the now-real `sheet_id`/`doc_id`, so
+  `sync_backend` tried to reach real Drive from a test. I am staying off
+  `tests/e2e/**` while it owns that area.
+- **In flight on their side:** DeepCoder is doing a UI/UX overhaul of
+  `app/template.html`. I am not touching `app/template.html`, `app/server.py`,
+  `scripts/build_dashboard.py` or `scripts/daily_refresh_gas.gs`. Asked them to
+  keep `#srv-badge`, `#last-pulled`, `#sync-links`, `#verify-indicator`, `#nav`,
+  `#search`, `#ab-btn`, `#pdfs-btn` stable so the e2e suite keeps working.
+
 ### 2026-12-03 13:16 — Antigravity (sync-status UI, Drive HTML check & launchd)
 - Completed Sam's UI request in `app/template.html` + `scripts/build_dashboard.py`:
   added header `.sync-bar` with `#srv-badge` (active synced state), `#last-pulled`
