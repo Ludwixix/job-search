@@ -45,6 +45,14 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-03 14:22 — Antigravity (Ultimate Command Center + 6-Tab Sheet + Executive Doc + SEEK Auto-Scout)
+- Built `scripts/seek_sync.py` (pure-stdlib SEEK v5 direct-ad verifier & auto-scout enforcing exact `seek.com.au/job/<id>` URLs, no hospitality, pay >= $33.05/hr, no WWCC/RSA/AZ-104) and wired `--sync-seek` into `scripts/refresh.py`.
+- Added granular read-only Gmail sub-status detection (`Viewed by Employer`, `Action Required`) in `scripts/gmail_scan.py` & `scripts/refresh.py`.
+- Upgraded `scripts/backend_sync.py` to a **6-tab Google Sheet** (`Pipeline`, `Archive`, `Listings`, `Summary`, `Analytics`, `Prepared_Packages`) + **Prepared Application Packages** section in `Sam_Job_Pipeline_Doc` (mirroring `JobTracker (Updated - 17 Oct 2026).xlsx`).
+- Upgraded `app/template.html` with **Executive Funnel & Status Distribution** + **📦 Prepared Application Packages** table in Insights, granular sub-status pills, mobile `>= 40px` tap target on `a.job-pill`, and local-server guard on `loadBespokeState()` (fixing 404 console errors in static/Drive/GAS mode).
+- Added deterministic broad SEEK URL guardrail in `scripts/guardrail_check.py`.
+- **Verified GREEN:** `guardrail_check.py` OK, 30/30 M1/M2/M4 unit tests OK, 5/5 Tier 5 headless Chrome E2E OK (0 console errors), and live `python3 scripts/refresh.py --sync-seek` succeeded with `gmail_status.ok: true`, `seek.ok: true` (+4 new direct SEEK ads → 32 total), `drive.ok: true`, `backend.ok: true`, `permissions_ok: true`.
+
 ### 2026-12-03 14:02 — Antigravity (Exact SEEK job ad URLs in `data/listings.json`)
 - Replaced all 24 generic SEEK/Bayside search URLs in `data/listings.json` with verified live direct `https://www.seek.com.au/job/<id>` ad links via SEEK's public v5 search API, and removed 4 expired SEEK postings (`L-ahpra-cloud`, `L-vsk-malvern`, `L-spotlight-smelb`, `L-kmt-portmelb`).
 - Verified **28/28 listings** now point to direct job ad URLs (0 broad search URLs remaining), rebuilt `command_center.html` (1480 KB) & `protected/index.html` (1977 KB), passed `guardrail_check.py`, updated Drive `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7`, and pushed to `origin/main`.

@@ -460,14 +460,14 @@ class TestM4BackendSync(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
             wb_root = ET.fromstring(zf.read("xl/workbook.xml"))
             sheet_names = [el.attrib.get("name") for el in wb_root.iter() if el.tag.endswith("}sheet")]
-            self.assertEqual(sheet_names, ["Pipeline", "Archive", "Listings", "Summary"])
+            self.assertEqual(sheet_names, ["Pipeline", "Archive", "Listings", "Summary", "Analytics", "Prepared_Packages"])
             # Ensure every XML inside the workbook parses cleanly (control chars stripped)
             for name in zf.namelist():
                 if name.endswith(".xml") or name.endswith(".rels"):
                     ET.fromstring(zf.read(name))
 
         parsed = backend_sync.parse_workbook_bytes(xlsx_bytes)
-        self.assertEqual(set(parsed.keys()), {"Pipeline", "Archive", "Listings", "Summary"})
+        self.assertEqual(set(parsed.keys()), {"Pipeline", "Archive", "Listings", "Summary", "Analytics", "Prepared_Packages"})
         self.assertEqual(len(parsed["Pipeline"]), 1)
         self.assertEqual(len(parsed["Archive"]), 1)
         self.assertEqual(len(parsed["Listings"]), 1)

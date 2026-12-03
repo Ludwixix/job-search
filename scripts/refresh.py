@@ -128,8 +128,21 @@ def sync_gmail(apps, archive, t, dry, status_out: dict[str, Any] | None = None):
             continue
         elif k == "interview" and ORDER.get(row["status"], 0) < 2 and ORDER.get(row["status"], 0) >= 0:
             row["status"] = row["highest_stage"] = "screen"
+            row["sub_status"] = "Interview / Assessment"
             row["last_activity"] = dt; row["notes"] = (row.get("notes", "") + f" | Interview email {dt}: {it['subject'][:60]}").strip(" |")
             add_hist(row, "screen", dt, it["subject"][:70]); log["updated"].append(f"{row['company']} → screen")
+        elif k == "action_required" and row in apps and ORDER.get(row["status"], 0) >= 0:
+            if row.get("sub_status") != "Action Required":
+                row["sub_status"] = "Action Required"
+                row["last_activity"] = dt
+                add_hist(row, row["status"], dt, "Action Required: " + it["subject"][:60])
+                log["updated"].append(f"{row['company']} → Action Required")
+        elif k == "viewed" and row in apps and ORDER.get(row["status"], 0) == 1:
+            if not row.get("sub_status"):
+                row["sub_status"] = "Viewed by Employer"
+                row["last_activity"] = dt
+                add_hist(row, row["status"], dt, "Employer viewed on SEEK")
+                log["updated"].append(f"{row['company']} → Viewed by Employer")
         elif k == "rejected" and row["status"] != "rejected":
             row["status"] = "rejected"; add_hist(row, "rejected", dt, it["subject"][:70]); log["rejected"].append(row["company"])
         elif k == "closed" and row in apps:
@@ -179,6 +192,7 @@ def run_refresh(
     no_drive: bool = True,
     dry_run: bool = False,
     rebuild: bool = True,
+    sync_seek: bool = False,
 ) -> dict[str, Any]:
     active_root = (root or ROOT).resolve()
     data_dir = active_root / "data"
@@ -291,6 +305,19 @@ def run_refresh(
 
     write(apps_path, keep)
     write(arch_path, archive)
+
+    if sync_seek:
+        try:
+            seek_mod = sys.modules.get("scripts.seek_sync") or sys.modules.get("seek_sync")
+            if seek_mod is None:
+                if __package__:
+                    from . import seek_sync as seek_mod  # type: ignore[no-redef]
+                else:
+                    import seek_sync as seek_mod  # type: ignore[no-redef]
+            summary["seek"] = seek_mod.sync_seek_listings(root=active_root, dry_run=False)
+        except Exception as exc:
+            summary["seek"] = {"ok": False, "error": str(exc)}
+
     atomic_write_text(last_run_path, json.dumps(summary, indent=1, ensure_ascii=False))
 
     if rebuild and build_script.exists():
@@ -393,6 +420,7 @@ def main():
     ap.add_argument("--no-drive", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--sync-seek", action="store_true")
     ap.add_argument("--root", type=Path, default=None)
     a = ap.parse_args()
     summary = run_refresh(
@@ -401,6 +429,7 @@ def main():
         no_drive=a.no_drive,
         dry_run=a.dry_run,
         rebuild=not a.no_build,
+        sync_seek=a.sync_seek,
     )
     print(json.dumps(summary, indent=1, ensure_ascii=False))
 

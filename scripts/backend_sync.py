@@ -387,11 +387,57 @@ def build_workbook_bytes(
     a_str_cols = {i for i, c in enumerate(ARCHIVE_COLS) if c not in NUM_COLS and c not in BOOL_COLS}
     l_str_cols = {i for i, c in enumerate(LISTINGS_COLS) if c not in NUM_COLS and c not in BOOL_COLS}
 
+    analytics_cols = ["metric", "count", "share_pct", "classification"]
+    total_all = len(active) + len(archive)
+    pct = lambda n: f"{round(100.0 * n / total_all, 1)}%" if total_all else "0.0%"
+    interviews_n = sum(1 for r in (active + archive) if STAGE_ORDER.get(str(r.get("highest_stage") or r.get("status") or ""), 0) >= 2)
+    active_screen_n = sum(1 for r in active if STAGE_ORDER.get(str(r.get("status") or ""), 0) >= 2)
+    action_req_n = sum(1 for r in active if r.get("sub_status") == "Action Required" or "ACTION REQUIRED" in str(r.get("notes") or "").upper())
+    viewed_n = sum(1 for r in active if r.get("sub_status") == "Viewed by Employer")
+    applied_n = sum(1 for r in active if r.get("status") == "applied")
+    rejected_n = sum(1 for r in archive if r.get("status") == "rejected" or r.get("archive_reason") == "rejected")
+    closed_n = sum(1 for r in archive if "closed" in str(r.get("archive_reason") or "").lower())
+    analytics_rows: list[list[Any]] = [
+        ["Total Lifetime Applications", total_all, "100.0%", "All Submissions"],
+        ["Active Pipeline", len(active), pct(len(active)), "Under Active Consideration"],
+        ["Interviews & Assessments (All-Time)", interviews_n, pct(interviews_n), "Progression / Screen Rate"],
+        ["Active Interviews / Screens", active_screen_n, pct(active_screen_n), "High-Priority Milestones"],
+        ["Action Required", action_req_n, pct(action_req_n), "Pending Candidate Action"],
+        ["Viewed by Employer", viewed_n, pct(viewed_n), "Profile Inspected"],
+        ["Active Applied (Awaiting Reply)", applied_n, pct(applied_n), "Acknowledged Submissions"],
+        ["Prepared Packages Ready", sum(1 for l in sorted_listings if l.get("resume_pdf")), "-", "Ready-to-Apply Direct Ads"],
+        ["Closed / Expired (Archived)", closed_n, pct(closed_n), "Historical Archive"],
+        ["Rejected (Archived)", rejected_n, pct(rejected_n), "Historical Archive"],
+    ]
+
+    packages_cols = [
+        "date_verified", "company", "role", "track", "pay",
+        "apply_url", "resume_pdf", "cover_letter_pdf", "closes", "notes",
+    ]
+    packages_rows: list[list[Any]] = [
+        [
+            str(l.get("last_verified") or l.get("first_seen") or ""),
+            str(l.get("company") or ""),
+            str(l.get("role") or ""),
+            f"Track {l.get('track', '')}".strip(),
+            str(l.get("pay") or ""),
+            str(l.get("apply_url") or ""),
+            str(l.get("resume_pdf") or ""),
+            str(l.get("cover_letter_pdf") or ""),
+            str(l.get("closes") or ""),
+            str(l.get("notes") or "")[:240],
+        ]
+        for l in sorted_listings
+        if l.get("resume_pdf")
+    ]
+
     sheet_specs = [
         ("Pipeline", PIPELINE_COLS, pipeline_rows, p_str_cols),
         ("Archive", ARCHIVE_COLS, archive_rows, a_str_cols),
         ("Listings", LISTINGS_COLS, listing_rows, l_str_cols),
         ("Summary", SUMMARY_COLS, summary_rows, {0, 1}),
+        ("Analytics", analytics_cols, analytics_rows, {0, 2, 3}),
+        ("Prepared_Packages", packages_cols, packages_rows, set(range(len(packages_cols)))),
     ]
 
     content_types = (
@@ -997,6 +1043,32 @@ def render_pipeline_doc_html(state_or_data: dict[str, Any], cfg: dict[str, Any] 
                 "</tr>"
             )
         parts.append("</tbody></table>")
+
+    # 6b. Prepared Application Packages
+    pkg_listings = [l for l in listings if l.get("resume_pdf")]
+    parts.append("<h2>Prepared Application Packages</h2>")
+    if pkg_listings:
+        parts.append(
+            "<table><thead><tr>"
+            "<th>Company</th><th>Role</th><th>Track</th><th>Pay</th><th>Resume PDF</th><th>Direct Ad</th>"
+            "</tr></thead><tbody>"
+        )
+        for l in pkg_listings[:20]:
+            u = str(l.get("apply_url") or "")
+            link_html = f'<a href="{html_lib.escape(u)}">Open Ad</a>' if u else ""
+            parts.append(
+                "<tr>"
+                f"<td>{html_lib.escape(str(l.get('company') or ''))}</td>"
+                f"<td>{html_lib.escape(str(l.get('role') or ''))}</td>"
+                f"<td>Track {html_lib.escape(str(l.get('track') or ''))}</td>"
+                f"<td>{html_lib.escape(str(l.get('pay') or ''))}</td>"
+                f"<td>{html_lib.escape(str(l.get('resume_pdf') or ''))}</td>"
+                f"<td>{link_html}</td>"
+                "</tr>"
+            )
+        parts.append("</tbody></table>")
+    else:
+        parts.append("<p>No prepared application packages.</p>")
 
     # 7. Archive Summary
     parts.append("<h2>Archive Summary</h2>")

@@ -293,6 +293,7 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut)
 .job-pill.ok{border-color:rgba(46,160,67,.45);background:rgba(46,160,67,.12);color:#7ee787}
 a.job-pill{text-decoration:none;color:var(--acc);border-color:rgba(88,166,255,.4);background:rgba(88,166,255,.08)}
 a.job-pill:hover{background:rgba(88,166,255,.16);text-decoration:underline}
+@media(max-width:768px){a.job-pill{min-height:40px;padding:6px 10px}}
 .contact-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 .ilink{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px;border-radius:8px;background:rgba(91,157,255,.09);border:1px solid rgba(91,157,255,.28);max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .ilink:hover{background:rgba(91,157,255,.16);border-color:var(--acc)}
@@ -2276,6 +2277,10 @@ function appAtAGlanceHtml(a, due) {
   } else if (linked && linked.fit) {
     pills.push(`<span class="job-pill">⭐ ${'★'.repeat(linked.fit)}</span>`);
   }
+  if (a.sub_status) {
+    const isAct = /action/i.test(a.sub_status);
+    pills.push(`<span class="job-pill ${isAct ? 'warn' : 'ok'}">${isAct ? '⚡' : '👁'} ${esc(a.sub_status)}</span>`);
+  }
   if (a.close_reason) {
     pills.push(`<span class="job-pill bad">⚠️ ${esc(a.close_reason)}${a.closed_on ? ' (' + esc(String(a.closed_on).slice(0, 10)) + ')' : ''}</span>`);
   }
@@ -2445,6 +2450,7 @@ function viewQueue() {
             ${l.resume_pdf ? `<span class="job-pill mut">📄 ${esc(l.resume_pdf.replace(/^Sam_Ludwig_Resume_/, '').replace(/\.pdf$/i, '').replace(/_/g, ' '))}</span>` : ''}
             ${l.outreach_target ? `<span class="job-pill mut">👤 ${esc(l.outreach_target)}</span>` : ''}
             ${l.last_verified ? `<span class="job-pill mut">✓ Verified ${esc(l.last_verified)}</span>` : ''}
+            ${bespokePill(l)}
           </div>
         </div>
       </div>
@@ -2463,6 +2469,7 @@ function viewQueue() {
         ${hasStep3 ? `<div class="step ${st.cover ? 'd' : ''}"><b>${st.cover ? '✓' : '3'}</b>${hasCover ? 'Cover letter' : 'Quick pitch'} <button type="button" class="btn sm" data-action="copy-cover" onclick="copyCover(${jsArg(l.id)})">📋 ${hasCover ? 'Copy Cover' : 'Copy Pitch'}</button>${l.cover_letter_pdf ? `<button type="button" class="btn sm" onclick="getCoverPdf(${jsArg(l.id)})">⬇ PDF</button>` : ''}</div>` : ''}
         <div class="step ${st.outreach ? 'd' : ''}"><b>${st.outreach ? '✓' : '✉'}</b>Outreach <button type="button" class="btn sm" data-action="outreach" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Composer</button></div>
         <div class="step"><b>✓</b><button type="button" class="btn ok sm" onclick="submitted(${jsArg(l.id)})">I submitted it</button></div>
+        ${bespokeStepHtml(l)}
       </div>
     </div>`;
   };
@@ -2470,6 +2477,87 @@ function viewQueue() {
   return `<div class="sm mut" style="margin-bottom:8px">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> select · <kbd>o</kbd> open job · <kbd>r</kbd> resume PDF · <kbd>c</kbd> copy cover/pitch · <kbd>e</kbd> outreach · <kbd>a</kbd> mark submitted · <kbd>/</kbd> search · <kbd>?</kbd> all</div>${fbar}
     ${qq.map(card).join('') || '<div class="card mut">No jobs match this filter.</div>'}
     ${done.length ? '<h2>Submitted via this page</h2>' + done.map(l => `<div class="card sm" style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">✅ ${esc(l.company)} – ${esc(l.role)} <span class="mut">${esc(l.created_at)} · ${esc(l.channel)}</span> <button type="button" class="btn sm" onclick="undo(${jsArg(l.id.slice(2))})">undo</button></div>`).join('') : ''}`;
+}
+
+// ---- Bespoke docs (OpenRouter -> PDF -> Drive) -------------------------
+let bespokeState = {};
+let bespokePoll = null;
+
+function bespokePill(l) {
+  const b = bespokeState[String(l.id)];
+  const st = b && b.status;
+  if (st === 'generating' || st === 'started') {
+    return `<span class="job-pill warn" title="Generating bespoke docs">⏳ Bespoke docs…</span>`;
+  }
+  if (st === 'failed') {
+    return `<button type="button" class="job-pill bad" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="${esc((b.error || '').slice(0, 180))}">⚠ Bespoke failed — retry</button>`;
+  }
+  if (st === 'ready') {
+    const ids = b.drive_file_ids || {};
+    const first = ids.resume || ids.cover_letter || '';
+    const href = first
+      ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(first)}`
+      : '#';
+    return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter">⬇ Bespoke Docs</a>`;
+  }
+  return `<button type="button" class="job-pill" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume + cover letter for this ad">✨ Bespoke Docs</button>`;
+}
+
+function bespokeStepHtml(l) {
+  const b = bespokeState[String(l.id)];
+  if (!b) {
+    return `<div class="step"><b>✨</b>Bespoke resume + cover letter <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume and cover letter for this ad">✨ Bespoke Docs</button></div>`;
+  }
+  if (b.status === 'generating' || b.status === 'started') {
+    return `<div class="step"><b>⏳</b>Writing bespoke docs… <span class="sm mut">this takes ~30-60s</span></div>`;
+  }
+  if (b.status === 'failed') {
+    return `<div class="step"><b>!</b><span class="sm" style="color:var(--warn)">Bespoke docs failed: ${esc((b.error || 'unknown error').slice(0, 160))}</span> <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)">Retry</button></div>`;
+  }
+  if (b.status === 'ready') {
+    const ids = b.drive_file_ids || {};
+    const dl = (fid, label) => fid
+      ? `<a class="btn sm" href="https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}" target="_blank" rel="noopener">⬇ ${label}</a>`
+      : '';
+    const view = (fid, label) => fid
+      ? `<a class="btn sm" href="https://drive.google.com/file/d/${encodeURIComponent(fid)}/view" target="_blank" rel="noopener">👁 ${label}</a>`
+      : '';
+    return `<div class="step d"><b>✓</b>Bespoke docs ready ${dl(ids.resume, 'Resume PDF')}${dl(ids.cover_letter, 'Cover PDF')}${view(ids.resume, 'Preview')} <button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)}, true)" title="Regenerate">↻</button></div>`;
+  }
+  return `<div class="step"><b>✨</b><button type="button" class="btn sm" onclick="makeBespoke(${jsArg(l.id)})">✨ Bespoke Docs</button></div>`;
+}
+
+async function loadBespokeState() {
+  if (!srv.connected || srv.mode !== 'local') return;
+  try {
+    const r = await fetch('/api/bespoke/status');
+    if (!r.ok) return;
+    const d = await r.json();
+    bespokeState = d.docs || {};
+    if (typeof render === 'function') render();
+  } catch (e) { /* offline: leave as-is */ }
+}
+
+async function makeBespoke(id, force) {
+  bespokeState[String(id)] = { status: 'generating' };
+  if (typeof render === 'function') render();
+  try {
+    const r = await fetch('/api/bespoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listing_id: String(id), force: !!force }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      bespokeState[String(id)] = { status: 'failed', error: d.error || 'request rejected' };
+      if (typeof render === 'function') render();
+      return;
+    }
+    if (!bespokePoll) bespokePoll = setInterval(loadBespokeState, 4000);
+  } catch (e) {
+    bespokeState[String(id)] = { status: 'failed', error: String(e) };
+    if (typeof render === 'function') render();
+  }
 }
 
 function viewPipeline() {
@@ -2607,19 +2695,54 @@ function viewInsights() {
         <button type="button" class="btn sm" onclick="copyText(${jsArg(wf.git_push)}, 'Git Commit & Push CLI copied')">📋 Copy Git Push CLI</button>
       </div>`;
 
+  const actNow = allActive();
+  const totalAll = actNow.length + (S.archived || 0);
+  const pctStr = n => totalAll ? (Math.round(1000 * n / totalAll) / 10).toFixed(1) + '%' : '0.0%';
+  const funnelRows = [
+    ['Interviews & Assessments (Active)', actNow.filter(a => ['screen', 'technical', 'final', 'offer'].includes(stat(a))).length, 'var(--ok)'],
+    ['Action Required', actNow.filter(a => a.sub_status === 'Action Required' || /ACTION REQUIRED|reschedule/i.test((a.next_action || '') + ' ' + (a.notes || ''))).length, 'var(--warn)'],
+    ['Viewed by Employer', actNow.filter(a => a.sub_status === 'Viewed by Employer').length, 'var(--acc)'],
+    ['Active Applied (Awaiting Reply)', actNow.filter(a => stat(a) === 'applied').length, 'var(--vio)'],
+    ['Closed / Expired (Archived)', (m.reasons && m.reasons['posting closed']) || 0, 'var(--mut)'],
+    ['Rejected (Archived)', (m.reasons && m.reasons['rejected']) || 0, 'var(--bad)']
+  ];
+  const maxF = Math.max(...funnelRows.map(r => r[1]), 1);
+  const pkgList = queue().filter(l => l.resume_pdf);
+
   return `<div class="grid g3">
     <div class="card"><h2 style="margin-top:0">Screen rate by channel (all-time)</h2>
       ${ch.map(([k, v]) => `<div class="sm" style="margin-top:8px">${esc(k)} <span class="mut">${v.screens}/${v.n}</span> <b>${v.rate}%</b><div class="bar" style="width:${Math.max(3, v.rate / mx * 100)}%"></div></div>`).join('')}
       <div class="sm mut" style="margin-top:10px">Learning rule: favour direct / employer-portal applications; SEEK/LinkedIn mass-apply converts worst.</div>
     </div>
-    <div class="card"><h2 style="margin-top:0">Last refresh</h2><div class="sm">${esc(S.generated)}</div>
-      <div class="sm mut">New from Gmail: ${(g.new || []).length} · Rejections: ${(g.rejected || []).length} · Closed postings: ${(g.closed || []).length}</div>
-      <div class="sm" style="margin-top:8px">${(g.new || []).map(x => '＋ ' + esc(x)).join('<br>')}</div>
-      <div class="sm mut" style="margin-top:8px">${(g.rejected || []).map(x => '✖ ' + esc(x)).join('<br>')}</div>
+    <div class="card"><h2 style="margin-top:0">Executive Funnel (${totalAll} total)</h2>
+      ${funnelRows.map(([lbl, cnt, col]) => `<div class="sm" style="margin-top:6px"><div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(lbl)}</span><span><b>${cnt}</b> <span class="mut">(${pctStr(cnt)})</span></span></div><div class="bar" style="width:${Math.max(cnt ? 4 : 0, Math.round(cnt / maxF * 100))}%;background:${col}"></div></div>`).join('')}
     </div>
-    <div class="card"><h2 style="margin-top:0">Archive (${S.archived || 0})</h2>${Object.entries(m.reasons || {}).map(([k, v]) => `<div class="sm">${esc(k)}: <b>${v}</b></div>`).join('')}
+    <div class="card"><h2 style="margin-top:0">Last refresh &amp; Archive (${S.archived || 0})</h2><div class="sm">${esc(S.generated)}</div>
+      <div class="sm mut">New from Gmail: ${(g.new || []).length} · Rejections: ${(g.rejected || []).length} · Closed postings: ${(g.closed || []).length}</div>
+      ${Object.entries(m.reasons || {}).map(([k, v]) => `<div class="sm" style="margin-top:3px">${esc(k)}: <b>${v}</b></div>`).join('')}
       <div class="sm mut" style="margin-top:8px">Archived rows still feed the learning stats.</div>
     </div>
+  </div>
+  <h2>📦 Prepared Application Packages (${pkgList.length} ready)</h2>
+  <div class="card" style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+      <thead><tr style="text-align:left;border-bottom:1px solid var(--line);color:var(--mut)">
+        <th style="padding:6px">Company &amp; Role</th><th style="padding:6px">Track</th><th style="padding:6px">Pay</th><th style="padding:6px">Resume PDF</th><th style="padding:6px">Actions</th>
+      </tr></thead>
+      <tbody>
+        ${pkgList.map(l => `<tr style="border-bottom:1px solid rgba(255,255,255,.05)">
+          <td style="padding:6px"><b>${esc(l.company)}</b><div class="sm mut">${esc(l.role)}</div></td>
+          <td style="padding:6px"><span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span></td>
+          <td style="padding:6px">${esc(l.pay || '')}</td>
+          <td style="padding:6px" class="sm mut">${esc((l.resume_pdf || '').replace(/^Sam_Ludwig_Resume_/, '').replace(/\.pdf$/i, '').replace(/_/g, ' '))}</td>
+          <td style="padding:6px;white-space:nowrap">
+            ${l.apply_url ? `<a class="btn sm" href="${esc(l.apply_url)}" target="_blank" rel="noopener">🔗 Ad ↗</a> ` : ''}
+            <button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})">👁 PDF</button>
+            <button type="button" class="btn pri sm" onclick="goToListing(${jsArg(l.id)})">Apply →</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
   </div>
   <h2>Workflow &amp; Sync</h2>${workflowCard}
   <h2>Backup</h2>
@@ -2743,6 +2866,7 @@ function init() {
   if (!S) return;
   render();
   probeServer();
+  loadBespokeState();
 }
 init();
 </script>

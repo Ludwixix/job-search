@@ -6,7 +6,10 @@
  "gmail": {
   "new": [],
   "updated": [],
-  "closed": [],
+  "closed": [
+   "Emerging IT",
+   "Amazon Web Services (AWS) / Talent International"
+  ],
   "rejected": []
  },
  "gmail_status": {
@@ -19,20 +22,33 @@
   "screen": 2,
   "technical": 1
  },
+ "seek": {
+  "ok": true,
+  "total": 32,
+  "pruned": 0,
+  "added": 4,
+  "added_ids": [
+   "L-seek-96116847",
+   "L-seek-96211463",
+   "L-seek-96219568",
+   "L-seek-96263300"
+  ],
+  "errors": []
+ },
  "drive": {
-  "ok": false,
+  "ok": true,
   "skipped": false,
-  "reason": "Command '['gdrive', 'mutate', 'update', '1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0', '/var/folders/f4/4cmdc2xd637gt01jf2jn_yv40000gn/T/tmpgkf36nzt/Sam_Job_Pipeline_Backend.xlsx']' returned non-zero exit status 1.",
+  "reason": "",
   "file_id": "1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7"
  },
  "backend": {
-  "ok": false,
+  "ok": true,
   "skipped": false,
   "sheet_id": "1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0",
   "sheet_url": "https://docs.google.com/spreadsheets/d/1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0/edit",
   "doc_id": "1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE",
   "doc_url": "https://docs.google.com/document/d/1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE/edit",
-  "permissions_ok": false,
+  "permissions_ok": true,
   "merged": {
    "created": 0,
    "updated": 0,
@@ -40,6 +56,6 @@
    "restored": 0,
    "skipped_stale": 0
   },
-  "error": "Command '['gdrive', 'mutate', 'update', '1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0', '/var/folders/f4/4cmdc2xd637gt01jf2jn_yv40000gn/T/tmpgkf36nzt/Sam_Job_Pipeline_Backend.xlsx']' returned non-zero exit status 1."
+  "error": ""
  }
 }

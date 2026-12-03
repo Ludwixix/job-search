@@ -545,7 +545,7 @@ class TestM2ServerAndCLI(unittest.TestCase):
             with mock.patch.object(gmail_scan, "run", side_effect=fake_gmail_run) as mocked_run:
                 summary2 = refresh.run_refresh(root=troot, no_gmail=False, no_drive=True, rebuild=False)
             self.assertTrue(summary2["gmail_status"]["ok"])
-            self.assertEqual(mocked_run.call_count, 4)
+            self.assertEqual(mocked_run.call_count, len(gmail_scan.QUERIES))
             self.assertTrue(any("NewCo" in x for x in summary2["gmail"]["new"]))
             self.assertTrue(any("Acme" in x for x in summary2["gmail"]["updated"]))
 

@@ -14,11 +14,13 @@ BASE = f"newer_than:{DAYS}d -category:promotions -category:social -category:foru
 QUERIES = {
     "rejected": BASE + ' (unfortunately OR "not be progressing" OR unsuccessful OR "other candidates" OR "not been successful" OR "position has been filled") subject:(application OR role OR position OR update OR outcome)',
     "interview": BASE + ' subject:(interview OR "phone screen" OR screening OR assessment OR "references" OR "invitation:")',
+    "action_required": BASE + ' subject:("action required" OR "verify key information" OR "complete your application" OR "next step" OR "reschedule")',
+    "viewed": BASE + ' from:seek ("viewed your application" OR subject:"viewed your application")',
     "applied": BASE + ' subject:("thank you for applying" OR "thanks for applying" OR "application received" OR "your job application" OR "recent job application" OR "Indeed Application" OR "thank you for your application" OR "received your application" OR "application submitted")',
     "closed": BASE + ' from:seek subject:("has closed")',
 }
-NOISE = re.compile(r"(black friday|coupon|% off|newsletter|webinar|invoice|receipt|job alert|new jobs posted|strong applicant|verify (your|key)|recommended|digest|unsubscribe|\bsale\b|subscription|new activity|payment|donor|aliexpress|top tips|sapia)", re.I)
-JOBISH = re.compile(r"(appl|interview|screen|assess|candidate|position|role|recruit|reference|closed)", re.I)
+NOISE = re.compile(r"(black friday|coupon|% off|newsletter|webinar|invoice|receipt|job alert|new jobs posted|strong applicant|verify your (email|account)|recommended|digest|unsubscribe|\bsale\b|subscription|new activity|payment|donor|aliexpress|top tips|sapia)", re.I)
+JOBISH = re.compile(r"(appl|interview|screen|assess|candidate|position|role|recruit|reference|closed|viewed|verify key)", re.I)
 
 
 def run(query: str, n: int = 40) -> str:

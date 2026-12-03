@@ -606,6 +606,9 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
                 f"data/listings.json[{lid}]",
                 violations,
             )
+            apply_url = str(item.get("apply_url") or "").strip().lower()
+            if ("seek.com" in apply_url and not re.search(r"seek\.com(?:\.au)?/job/\d+", apply_url)) or "/jobs/search" in apply_url:
+                violations.append(f"data/listings.json[{lid}]: broad search URL disallowed ({item.get('apply_url')})")
             _scan_casual_pay(item, f"data/listings.json[{lid}]", violations)
     else:
         violations.append("data/listings.json: missing file")
