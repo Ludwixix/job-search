@@ -13,7 +13,7 @@ async function upsertBespokeDoc(store: any, listingId: string, record: Record<st
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const WRITER_MODEL = "anthropic/claude-sonnet-4.5";
-const REVIEWER_MODEL = "openai/gpt-4o-mini";
+const REVIEWER_MODEL = "anthropic/claude-sonnet-4.5";
 const FALLBACK_MODEL = "openai/gpt-4o-mini";
 
 const BANNED_RE = /\b(RSA|WWCC|Working with Children|MS-102|MD-102|SC-300|CompTIA|CCNA)\b/gi;
@@ -30,7 +30,7 @@ function readMasterProfile(): string {
 function cleanMarkdownInline(raw: string): string {
   return raw
     // Convert [label](url) -> label (strip raw markdown link syntax)
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/__(.+?)__/g, "$1")
     .replace(/`(.+?)`/g, "$1")
@@ -191,7 +191,7 @@ function deterministicCheck(resumeMd: string, coverMd: string): string[] {
   if (banned) issues.push(`Banned/unheld token(s): ${[...new Set(banned)].join(", ")}`);
   const slop = combined.match(SLOP_RE);
   if (slop) issues.push(`AI buzzword(s) found: ${[...new Set(slop)].join(", ")}`);
-  if (/\[[^\]]+\]\(https?:\/\/[^)]+\)/.test(combined)) {
+  if (/\[[^\]]+\]\([^)]+\)/.test(combined)) {
     issues.push("Contains raw Markdown link syntax [label](url) — use plain domain text like linkedin.com/in/sam-ludwig");
   }
   if (/^\s*([-*_])\1{2,}\s*$/m.test(combined)) {
@@ -303,11 +303,11 @@ export default async (req: Request, context: Context) => {
       writerModel = out.model;
       resumeMd = String(out.parsed?.resume_md || "")
         .replace(/^\s*([-*_])\1{2,}\s*$/gm, "")
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
         .trim();
       coverMd = String(out.parsed?.cover_letter_md || "")
         .replace(/^\s*([-*_])\1{2,}\s*$/gm, "")
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1")
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
         .trim();
       tailoringNotes = String(out.parsed?.tailoring_notes || "").trim();
 
@@ -331,9 +331,10 @@ export default async (req: Request, context: Context) => {
 
       // Independent Recruiter Reviewer LLM gate
       const reviewPrompt =
+        `TODAY'S DATE: ${nowMelbourneIso().slice(0, 10)}\n` +
         `TARGET JOB:\nCompany: ${listing.company}\nRole: ${listing.role}\nNotes: ${listing.notes || ""}\n\n` +
         `CANDIDATE RESUME:\n${resumeMd}\n\nCANDIDATE COVER LETTER:\n${coverMd}\n\n` +
-        `VERIFIED MASTER PROFILE:\n${profileText.slice(0, 9000)}`;
+        `VERIFIED MASTER PROFILE:\n${profileText.slice(0, 12000)}`;
 
       const revOut = await callOpenRouter(apiKey, REVIEWER_MODEL, RECRUITER_SYSTEM, reviewPrompt);
       const rp = revOut.parsed || {};
