@@ -1120,6 +1120,8 @@ async function probeServer(force = false) {
     srv.built_at = h.built_at || null;
     await refreshFromServerData();
     render();
+    // Server is confirmed local: now the bespoke state can be fetched.
+    if (typeof loadBespokeState === 'function') loadBespokeState();
     return true;
   } catch (e) {
     if (await probeGasBackend()) return true;
@@ -1606,12 +1608,24 @@ function renderAb() {
     .map(n => `<div class="sm" style="margin-top:4px">🚫 <b>${esc(n.item)}:</b> ${esc(n.knockout_guidance)}</div>`)
     .join('');
 
+  const compRows = (ab.compliance_quickref || [])
+    .filter(c => abMatch(c.topic, c.detail))
+    .map(c => `<div class="sm" style="margin-top:4px">⚖️ <b>${esc(c.topic)}:</b> <span class="mut">${esc(c.detail)}</span></div>`)
+    .join('');
+
+  const scriptChips = (ab.interview_scripts || [])
+    .filter(sc => abMatch(sc.q, sc.a))
+    .map(sc => `<button type="button" class="chip" style="border-radius:10px;text-align:left;white-space:normal" onclick="copyText(${jsArg(sc.a)}, 'Interview script copied')">🎤 <b>${esc(sc.q)}:</b> <span class="mut">${esc(sc.a)}</span></button>`)
+    .join('');
+
   const sections = [];
   if (basicChips) sections.push(`<div class="ab-sec"><h3>Verified Basics</h3><div class="chips">${basicChips}</div></div>`);
   if (roleChips) sections.push(`<div class="ab-sec"><h3>Year-Only Roles Timeline</h3><div class="chips">${roleChips}</div></div>`);
   if (certChips || licChips) sections.push(`<div class="ab-sec"><h3>Verified Certs &amp; Licences</h3><div class="chips">${certChips}${licChips}</div></div>`);
   if (payChips) sections.push(`<div class="ab-sec"><h3>Pay Expectations</h3><div class="chips">${payChips}</div></div>`);
   if (starChips) sections.push(`<div class="ab-sec" style="grid-column:1/-1"><h3>STAR / XYZ Proof Bullets</h3><div class="chips">${starChips}</div></div>`);
+  if (scriptChips) sections.push(`<div class="ab-sec" style="grid-column:1/-1"><h3>Interview High-Risk Question Scripts</h3><div class="chips">${scriptChips}</div></div>`);
+  if (compRows) sections.push(`<div class="ab-sec" style="grid-column:1/-1"><h3>2026 AU Compliance &amp; KSC Quick-Ref</h3>${compRows}</div>`);
   if (koRows) sections.push(`<div class="kobox" style="grid-column:1/-1"><b>🚫 Knockout Guard — NOT HELD (Do NOT Claim)</b>${koRows}</div>`);
 
   box.innerHTML = sections.length
@@ -2731,6 +2745,9 @@ function viewQueue() {
           ${channelBadge(l)}
           <span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span>
           <span class="badge">${CAT_ICONS[curCat] || '📂'} ${esc(curCat)}</span>
+          ${l.ats_platform ? `<span class="badge" title="${esc(l.ats_tip || '')}">🏛️ ${esc(l.ats_platform.replace(/_/g, ' '))}</span>` : ''}
+          ${l.freshness_tier === 'hot_72h' ? '<span class="badge ok">🔥 &lt;72h</span>' : (l.freshness_tier === 'stale_ghost' ? '<span class="badge warn">👻 14d+ Ghost Risk</span>' : '')}
+          ${l.is_agency ? '<span class="badge warn">📞 Agency: call &lt;4h</span>' : ''}
           ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
           ${l.near ? '<span class="badge ok">📍 Close to home</span>' : ''}
           ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
@@ -2738,6 +2755,7 @@ function viewQueue() {
           <h3>${esc(l.company)} – ${esc(l.role)}</h3>
           <div class="job-meta-grid">
             ${l.apply_url ? `<a class="job-pill" href="${esc(l.apply_url)}" target="_blank" rel="noopener" onclick="markStep(${jsArg(l.id)},'open')" title="${esc(l.apply_url)}">🔗 ${esc(l.apply_label || 'View Job Ad')} (${esc(urlHost(l.apply_url) || 'link')}) ↗</a>` : ''}
+            ${l.abn_lookup_url ? `<a class="job-pill mut" href="${esc(l.abn_lookup_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Verify company ABN on Australian Business Register (Scamwatch check)">🔍 ABN Check ↗</a>` : ''}
             ${l.pay ? `<span class="job-pill ok">💰 ${esc(l.pay)}</span>` : ''}
             ${l.type ? `<span class="job-pill">💼 ${esc(l.type)}</span>` : ''}
             ${l.location ? `<span class="job-pill">📍 ${esc(l.location)}</span>` : ''}
@@ -2753,6 +2771,8 @@ function viewQueue() {
       </div>
       <div class="sm" style="margin-top:6px">${esc(l.notes)}</div>
       <div class="sm mut">Gap: ${esc(l.gaps)}</div>
+      ${l.ats_tip ? `<div class="sm mut" style="margin-top:3px">🧭 <b>Portal Tip:</b> ${esc(l.ats_tip)}</div>` : ''}
+      ${l.work_refusal_gate ? `<div class="sm warn" style="margin-top:3px">⚖️ <b>Track B Gate (Oct 2026):</b> Confirm shift roster, Balaclava commute &amp; pay acceptability BEFORE submitting (Services Australia work-refusal rule).</div>` : ''}
       ${l.knockout_warning ? `<div class="kobox sm">🚫 <b>Knockout Guard:</b> ${esc(l.knockout_warning)}</div>` : ''}
       ${l.pool_warning ? `<div class="poolwarn sm">⚠️ <b>Pool Warning:</b> ${esc(l.pool_warning)} — <b>Pair with Direct Outreach</b>${l.outreach_hint ? ` · ${esc(l.outreach_hint)}` : ''}</div>` : ''}
       ${cardQuickChips(l)}
@@ -2817,10 +2837,13 @@ function bespokePill(l) {
   if (st === 'ready') {
     const ids = b.drive_file_ids || {};
     const first = ids.resume || ids.cover_letter || '';
-    const href = first
-      ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(first)}`
-      : '#';
-    return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter">⬇ Bespoke Docs</a>`;
+    if (first) {
+      const href = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(first)}`;
+      return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your bespoke resume + cover letter from Drive">⬇ Bespoke Docs</a>`;
+    }
+    // Generated locally but the Drive upload failed: still offer the files.
+    const why = esc((b.upload_error || 'Drive upload unavailable').slice(0, 160));
+    return `<a class="job-pill warn" href="/api/bespoke/file?listing_id=${encodeURIComponent(l.id)}&kind=resume" onclick="event.stopPropagation()" title="${why}">⬇ Bespoke Docs (local)</a>`;
   }
   return `<button type="button" class="job-pill" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)})" title="Generate a tailored resume + cover letter for this ad">✨ Bespoke Docs</button>`;
 }
@@ -2850,7 +2873,7 @@ function bespokeStepHtml(l) {
 }
 
 async function loadBespokeState() {
-  if (!srv.connected || srv.mode !== 'local') return;
+  if (!shouldProbeApi()) return;
   try {
     const r = await fetch('/api/bespoke/status');
     if (!r.ok) return;
@@ -3043,6 +3066,15 @@ function viewInsights() {
   ];
   const maxF = Math.max(...funnelRows.map(r => r[1]), 1);
   const pkgList = queue().filter(l => l.resume_pdf);
+  const pbas = S.pbas || { month: (S.today || '').slice(0, 7), target_points: 100, min_searches: 4, applications: 0, interviews: 0, total_points: 0, points_remaining: 100, searches_remaining: 4, banked_points: 0, compliant: false, entries: [] };
+  const pbasPct = Math.min(100, Math.round(100 * (pbas.total_points || 0) / Math.max(1, pbas.target_points || 100)));
+  const pbasLogText = [
+    `Workforce Australia PBAS Log (${pbas.month})`,
+    `Points: ${pbas.total_points}/${pbas.target_points} (Apps: ${pbas.applications}x5, Interviews: ${pbas.interviews}x25) | Min Searches: ${pbas.applications}/${pbas.min_searches} | Bankable Excess: ${pbas.banked_points} pts`,
+    ...(pbas.entries || []).map(e => `${e.date} | [${e.activity || 'application'}] | ${e.company} | ${e.role} | ${e.channel} | ${e.points} pts`)
+  ].join('\n');
+  const aud = S.strategy_audit || { window_days: 14, overall: { applied: 0, screens: 0, interviews: 0, screen_rate: 0, interview_rate: 0 }, ghosted_21d_active: 0, ghost_rate_active: 0, recommendations: [] };
+  const agencies = (S.answer_bank && S.answer_bank.melbourne_agencies) || [];
 
   return `<div class="grid g3">
     <div class="card"><h2 style="margin-top:0">Screen rate by channel (all-time)</h2>
@@ -3058,6 +3090,41 @@ function viewInsights() {
       <div class="sm mut" style="margin-top:8px">Archived rows still feed the learning stats.</div>
     </div>
   </div>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card" id="ins-audit-14d">
+      <h2 style="margin-top:0">📊 ${aud.window_days || 14}-Day Strategy Audit</h2>
+      <div class="sm">Recent Applied: <b>${aud.overall.applied}</b> · Screens: <b>${aud.overall.screens}</b> (${aud.overall.screen_rate}%) · Interviews: <b>${aud.overall.interviews}</b> (${aud.overall.interview_rate}% of screens)</div>
+      <div class="sm mut" style="margin-top:4px">Ghosted 21d+ (active): <b>${aud.ghosted_21d_active}</b> (${aud.ghost_rate_active}%) · Target cadence: 4–6 targeted apps/weekday (&lt;72h ads)</div>
+      <div style="margin-top:8px">${(aud.recommendations || []).map(r => `<div class="sm" style="margin-top:4px">• ${esc(r)}</div>`).join('')}</div>
+    </div>
+    <div class="card" id="ins-pbas">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2 style="margin:0">🇦🇺 Workforce Australia PBAS (${esc(pbas.month)})</h2>
+        <span class="badge ${pbas.compliant ? 'ok' : 'warn'}">${pbas.compliant ? '✓ Compliant' : `${pbas.points_remaining} pts remaining`}</span>
+      </div>
+      <div class="sm" style="margin-top:8px">Points: <b>${pbas.total_points}/${pbas.target_points}</b> <span class="mut">(Apps: ${pbas.applications}×5 · Interviews: ${pbas.interviews}×25 · Bankable excess: ${pbas.banked_points} pts)</span></div>
+      <div class="bar" style="margin-top:6px;width:${Math.max(4, pbasPct)}%;background:${pbas.compliant ? 'var(--ok)' : 'var(--acc)'}"></div>
+      <div class="sm mut" style="margin-top:6px">Min job searches: <b>${pbas.applications}/${pbas.min_searches}</b> · CLI export: <code>python3 scripts/job_cli.py pbas-report --format csv</code></div>
+      <div style="margin-top:8px"><button type="button" class="btn sm" onclick="copyText(${jsArg(pbasLogText)}, 'PBAS monthly log copied')">📋 Copy PBAS Log</button></div>
+    </div>
+  </div>
+  ${agencies.length ? `<h2 style="margin-top:16px">🏢 Melbourne Temp &amp; Labour-Hire Agency Playbook (80% Temp Placements)</h2>
+  <div class="card" id="ins-agencies" style="overflow-x:auto">
+    <div class="sm mut" style="margin-bottom:8px">Apply to a live agency ad so your profile enters JobAdder/Bullhorn CRM, then phone the local Melbourne desk within <b>4 business hours</b> confirming tickets, Full VIC Licence + vehicle, and immediate start.</div>
+    <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+      <thead><tr style="text-align:left;border-bottom:1px solid var(--line);color:var(--mut)">
+        <th style="padding:6px">Agency</th><th style="padding:6px">Track</th><th style="padding:6px">Melbourne Focus</th><th style="padding:6px">Next Action</th>
+      </tr></thead>
+      <tbody>
+        ${agencies.map(ag => `<tr style="border-bottom:1px solid rgba(255,255,255,.05)">
+          <td style="padding:6px"><b>${esc(ag.name)}</b></td>
+          <td style="padding:6px"><span class="badge ${ag.track === 'B' ? 'B' : 'A'}">Track ${esc(ag.track)}</span></td>
+          <td style="padding:6px" class="sm">${esc(ag.focus)}</td>
+          <td style="padding:6px" class="sm mut">${esc(ag.action)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>` : ''}
   <h2>📦 Prepared Application Packages (${pkgList.length} ready)</h2>
   <div class="card" style="overflow-x:auto">
     <table style="width:100%;border-collapse:collapse;font-size:12.5px">
@@ -3200,9 +3267,10 @@ window.addEventListener('storage', e => {
 function init() {
   if (!S) return;
   render();
-  // probeServer() is async and sets srv.connected; bespoke state needs the
-  // server, so wait for the probe before loading it.
-  Promise.resolve(probeServer()).then(() => loadBespokeState());
+  probeServer();
+  // Load bespoke doc state independently: it must not depend on the probe
+  // succeeding, since a slow /api/data can abort the probe entirely.
+  loadBespokeState();
 }
 init();
 </script>

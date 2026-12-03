@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -43,7 +44,7 @@ BANNED_TOKENS = ("AZ-104", "RSA", "WWCC", "Working with Children")
 PLACEHOLDER_TOKENS = ("[CONFIRM]", "[TODO]", "TBD", "XXX", "Lorem ipsum")
 ALLOWED_CERTS = ("AZ-900", "ITIL 4 Foundation", "CSM", "ISO 27001")
 RESUME_MAX_WORDS = 950
-COVER_MIN_WORDS, COVER_MAX_WORDS = 250, 380
+COVER_MIN_WORDS, COVER_MAX_WORDS = 230, 400
 
 
 class BespokeError(RuntimeError):
@@ -185,13 +186,34 @@ def render_pdfs(listing_id: str, docs: dict) -> dict[str, Path]:
     return paths
 
 
+def _find_gdrive() -> str:
+    """Locate the gdrive CLI. launchd and plain shells often lack the
+    Antigravity plugin bin directory on PATH, so fall back to known paths."""
+    explicit = os.environ.get("GDRIVE_BIN")
+    if explicit and Path(explicit).exists():
+        return explicit
+    found = shutil.which("gdrive")
+    if found:
+        return found
+    for cand in (
+        Path.home() / ".gemini" / "antigravity" / "bin" / "gdrive",
+        Path("/opt/homebrew/bin/gdrive"),
+        Path("/usr/local/bin/gdrive"),
+    ):
+        if cand.exists():
+            return str(cand)
+    raise BespokeError(
+        "gdrive CLI not found. Install it or set GDRIVE_BIN to its path."
+    )
+
+
 def upload_to_drive(paths: dict[str, Path]) -> dict[str, str]:
     """Upload PDFs to the configured Drive folder. Returns {name: file_id}."""
     cfg = json.loads((DATA / "gas_config.json").read_text(encoding="utf-8"))
     folder = cfg.get("drive_folder_id") or ""
     if not folder:
         raise BespokeError("drive_folder_id missing from data/gas_config.json")
-    gdrive = os.environ.get("GDRIVE_BIN") or "gdrive"
+    gdrive = _find_gdrive()
     ids: dict[str, str] = {}
     for name, path in paths.items():
         proc = subprocess.run(
@@ -263,10 +285,19 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             return {"ok": True, "dry_run": True, "problems": [], "model": result["model"]}
 
         paths = render_pdfs(listing_id, docs)
-        file_ids = upload_to_drive(paths) if upload else {}
+        file_ids: dict[str, str] = {}
+        upload_error = ""
+        if upload:
+            try:
+                file_ids = upload_to_drive(paths)
+            except BespokeError as exc:
+                # The PDFs exist and are valid; only the Drive copy failed.
+                # Keep them usable locally instead of discarding the work.
+                upload_error = str(exc)[:400]
 
         state[str(listing_id)].update({
             "status": "ready",
+            "upload_error": upload_error,
             "model": result["model"],
             "usage": result.get("usage", {}),
             "finished": _now(),

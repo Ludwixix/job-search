@@ -358,6 +358,26 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send_bytes(prot_path.read_bytes(), "text/html; charset=utf-8", status=HTTPStatus.OK)
             return
+        if path == "/api/bespoke/file":
+            # Serve a locally rendered PDF when the Drive upload failed.
+            from urllib.parse import parse_qs
+            qs = parse_qs(urlparse(self.path).query)
+            lid = (qs.get("listing_id") or [""])[0]
+            kind = (qs.get("kind") or ["resume"])[0]
+            if kind not in ("resume", "cover_letter"):
+                self._send_json({"ok": False, "error": "bad kind"}, status=HTTPStatus.BAD_REQUEST)
+                return
+            state = bespoke_docs.load_state()
+            row = state.get(str(lid)) or {}
+            rel = row.get(f"{'cover' if kind == 'cover_letter' else 'resume'}_pdf") or ""
+            target = (base_dir / rel).resolve() if rel else None
+            allowed_root = (base_dir / "resumes" / "bespoke").resolve()
+            if not target or not target.exists() or allowed_root not in target.parents:
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            self._send_bytes(target.read_bytes(), "application/pdf", status=HTTPStatus.OK,
+                             extra_headers={"Content-Disposition": f'attachment; filename="{target.name}"'})
+            return
         if path == "/api/bespoke/status":
             state = bespoke_docs.load_state()
             out = {}
