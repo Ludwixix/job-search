@@ -210,7 +210,7 @@ const WRITER_SYSTEM =
   "CRITICAL RULES FOR resume_md:\n" +
   "- TAILOR DIRECTLY TO THE TARGET ROLE & EMPLOYER: Rewrite the Professional Summary specifically for the target role/company/industry, and prioritise/reframe the 4-5 most relevant roles' XYZ impact bullets to match the target role's responsibilities and notes. Keep older/less relevant roles to 1 line or omit.\n" +
   "- Word budget: 450-580 words total so it fits cleanly on 2 A4 pages with zero truncation.\n" +
-  "- Australian English, year-only dates (e.g. 2021 - 2026), verified facts ONLY from the master profile.\n" +
+  "- Australian English, year-only dates, verified facts ONLY from the master profile. Exact role dates (copy verbatim, NEVER change years): Australia Post (2026); St John of God Health Care (2025 - 2026); Empired / Capgemini Australia (2021 - 2026); Knosys (2020 - 2021); Engage Squared (2018 - 2020); NBN HFC Project (2016 - 2017); PolaAir Commercial HVAC (2016 - 2018).\n" +
   "- Clean formatting: use '# Samuel Ludwig', '## SECTION', '### Role — Company (Years)', and '- bullet'.\n" +
   "- NEVER use raw Markdown links like [text](url) — write plain text: 'linkedin.com/in/sam-ludwig | github.com/Ludwixix'.\n" +
   "- NEVER use '---', '***', or '___' horizontal rule dividers anywhere.\n" +
@@ -271,6 +271,7 @@ export default async (req: Request, context: Context) => {
   try {
     const profileText = readMasterProfile();
     const baseUserPrompt =
+      `TODAY'S DATE: ${nowMelbourneIso().slice(0, 10)}\n` +
       `TARGET ROLE:\nCompany: ${listing.company}\nRole: ${listing.role}\nLocation: ${listing.location || "Melbourne VIC"}\nPay: ${listing.pay || ""}\nNotes: ${listing.notes || ""}\n\n` +
       `SAM LUDWIG VERIFIED PROFILE:\n${profileText.slice(0, 12000)}`;
 
