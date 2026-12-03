@@ -11,3 +11,6 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+
+# OpenRouter API key (never commit)
+data/.openrouter_key

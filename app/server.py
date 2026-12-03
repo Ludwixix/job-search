@@ -27,7 +27,11 @@ if str(REPO_ROOT) not in sys.path:
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from scripts import build_dashboard, guardrail_check, job_cli, refresh  # noqa: E402
+from scripts import bespoke_docs, build_dashboard, guardrail_check, job_cli, refresh  # noqa: E402
+
+# In-flight bespoke generation threads, keyed by listing id.
+_BESPOKE_JOBS: dict[str, threading.Thread] = {}
+_BESPOKE_LOCK = threading.Lock()
 
 STAGE_ORDER = job_cli.STAGE_ORDER
 _DEFAULT_LOCK = threading.RLock()
@@ -354,6 +358,22 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send_bytes(prot_path.read_bytes(), "text/html; charset=utf-8", status=HTTPStatus.OK)
             return
+        if path == "/api/bespoke/status":
+            state = bespoke_docs.load_state()
+            out = {}
+            for lid, row in state.items():
+                out[lid] = {
+                    "status": row.get("status"),
+                    "company": row.get("company", ""),
+                    "role": row.get("role", ""),
+                    "error": row.get("error", ""),
+                    "resume_pdf": row.get("resume_pdf", ""),
+                    "cover_pdf": row.get("cover_pdf", ""),
+                    "drive_file_ids": row.get("drive_file_ids", {}),
+                    "finished": row.get("finished", ""),
+                }
+            self._send_json({"ok": True, "docs": out}, status=HTTPStatus.OK)
+            return
 
         if path == "/api/health":
             cc_path = base_dir / "app" / "command_center.html"
@@ -497,6 +517,36 @@ class Handler(BaseHTTPRequestHandler):
             res = run_build(base_dir, lock=self._lock())
             status = HTTPStatus.OK if res.get("ok") else HTTPStatus.INTERNAL_SERVER_ERROR
             self._send_json(res, status=status)
+            return
+        if path == "/api/bespoke":
+            # Kick off bespoke resume + cover letter generation in the
+            # background so the button returns immediately. Progress is polled
+            # via /api/bespoke/status.
+            try:
+                body = self._read_json_body()
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            listing_id = str(body.get("listing_id") or "").strip()
+            if not listing_id:
+                self._send_json({"ok": False, "error": "listing_id required"}, status=HTTPStatus.BAD_REQUEST)
+                return
+            force = bool(body.get("force", False))
+            with _BESPOKE_LOCK:
+                if listing_id in _BESPOKE_JOBS and _BESPOKE_JOBS[listing_id].is_alive():
+                    self._send_json({"ok": True, "status": "running", "listing_id": listing_id})
+                    return
+
+                def _worker(lid: str = listing_id, f: bool = force) -> None:
+                    try:
+                        bespoke_docs.generate(lid, force=f)
+                    except Exception:  # noqa: BLE001 - state file records the reason
+                        pass
+
+                t = threading.Thread(target=_worker, name=f"bespoke-{listing_id}", daemon=True)
+                _BESPOKE_JOBS[listing_id] = t
+                t.start()
+            self._send_json({"ok": True, "status": "started", "listing_id": listing_id}, status=HTTPStatus.ACCEPTED)
             return
 
         self.send_error(HTTPStatus.NOT_FOUND)

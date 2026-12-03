@@ -2127,10 +2127,11 @@ const mail = e => `<a class="ilink" href="mailto:${esc(e)}">✉️ ${esc(e)}</a>
 
 function channelBadge(l) {
   const ch = inferChannel(l);
-  if (ch === 'direct') return '<span class="badge ok">🎯 Direct Portal</span>';
-  if (ch === 'warm') return '<span class="badge ok">🤝 Warm Lead</span>';
-  if (ch === 'recruiter') return '<span class="badge ok">📞 Recruiter Direct</span>';
-  if (ch === 'seek_direct') return '<span class="badge">SEEK Ad</span>';
+  const src = l && l.source ? ` · ${esc(l.source)}` : '';
+  if (ch === 'direct') return `<span class="badge ok">🎯 Direct Portal${src}</span>`;
+  if (ch === 'warm') return `<span class="badge ok">🤝 Warm Lead${src}</span>`;
+  if (ch === 'recruiter') return `<span class="badge ok">📞 Recruiter Direct${src}</span>`;
+  if (ch === 'seek_direct') return `<span class="badge">${l && l.source && l.source !== 'SEEK' ? esc(l.source) + ' Ad' : 'SEEK Ad'}</span>`;
   return '<span class="badge warn">⚠️ SEEK Search · &gt;100-Pool Risk</span>';
 }
 
