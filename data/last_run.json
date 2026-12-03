@@ -4,22 +4,18 @@
  "archived_now": 0,
  "archive_total": 301,
  "gmail": {
-  "new": [
-   "Ben Moffatt – (see email)"
-  ],
+  "new": [],
   "updated": [],
   "closed": [
    "Emerging IT",
    "Amazon Web Services (AWS) / Talent International"
   ],
-  "rejected": [
-   "Australia Post Careers"
-  ]
+  "rejected": []
  },
  "gmail_status": {
   "ok": true,
-  "skipped": true,
-  "reason": "--no-gmail"
+  "skipped": false,
+  "reason": ""
  },
  "by_status": {
   "applied": 11,
@@ -27,21 +23,26 @@
   "technical": 1
  },
  "drive": {
-  "ok": true,
-  "skipped": true,
-  "reason": "--no-drive",
+  "ok": false,
+  "skipped": false,
+  "reason": "Command '['gdrive', 'mutate', 'update', '1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7', '/Users/s/job-search/app/command_center.html', '--mime-type', 'text/html']' returned non-zero exit status 1.",
   "file_id": "1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7"
  },
  "backend": {
-  "ok": true,
-  "skipped": true,
-  "reason": "--no-drive",
+  "ok": false,
+  "skipped": false,
+  "sheet_id": "1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0",
+  "sheet_url": "https://docs.google.com/spreadsheets/d/1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0/edit",
+  "doc_id": "1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE",
+  "doc_url": "https://docs.google.com/document/d/1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE/edit",
+  "permissions_ok": true,
   "merged": {
    "created": 0,
    "updated": 0,
    "archived": 0,
    "restored": 0,
    "skipped_stale": 0
-  }
+  },
+  "error": "Command '['gdrive', 'mutate', 'update', '1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7', '/Users/s/job-search/app/command_center.html', '--mime-type', 'text/html']' returned non-zero exit status 1."
  }
 }
