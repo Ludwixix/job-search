@@ -45,6 +45,10 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-03 14:02 — Antigravity (Exact SEEK job ad URLs in `data/listings.json`)
+- Replaced all 24 generic SEEK/Bayside search URLs in `data/listings.json` with verified live direct `https://www.seek.com.au/job/<id>` ad links via SEEK's public v5 search API, and removed 4 expired SEEK postings (`L-ahpra-cloud`, `L-vsk-malvern`, `L-spotlight-smelb`, `L-kmt-portmelb`).
+- Verified **28/28 listings** now point to direct job ad URLs (0 broad search URLs remaining), rebuilt `command_center.html` (1480 KB) & `protected/index.html` (1977 KB), passed `guardrail_check.py`, updated Drive `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7`, and pushed to `origin/main`.
+
 ### 2026-12-03 13:51 — Antigravity (Rich at-a-glance job cards & ad links)
 - Enriched every job card across **Today**, **Apply Queue**, and **Pipeline** in `app/template.html` (`appAtAGlanceHtml`, `.job-meta-grid`, `.job-pill`, `findLinkedListing`) with direct clickable **🔗 Job Ad (domain) ↗** + **📧 Email Thread ↗** links, 💰 pay, 📍 location, 💼 work type, 📅 applied date & age, 🧭 channel, ⏳ closing / ⏰ follow-up due dates, 📄 resume PDF / variant, ⭐ fit, 👤 outreach target, ✓ verified date, and ⚠️ closed-ad warnings.
 - Rebuilt `app/command_center.html` + `app/protected/index.html`, passed `guardrail_check.py`, verified headless Chrome E2E (`test_t5_05`), updated Drive `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7`, and pushed to `origin/main`.
