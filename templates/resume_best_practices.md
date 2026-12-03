@@ -38,7 +38,7 @@ Every application passes two gates:
 
 ## 3. Australian Conventions
 - **Length:**
-  - **Track A (IT / Cloud / Systems / Engineering):** **2 A4 pages** cleanly filled (6+ years experience; never pad to 3 unless senior exec/extensive government pitch).
+  - **Track A (IT / Cloud / Systems / Engineering):** **2 A4 pages** cleanly filled (8+ years experience; never pad to 3 unless senior exec/extensive government pitch).
   - **Track B (Fast-start casual / logistics / field / retail / labour):** **1–2 A4 pages** (front-load tickets, licence, availability, and safety/reliability on Page 1).
 - **Language:** Australian English (`organise`, `optimise`, `standardised`, `licences`, `centre`), direct and plain tone — avoid US hyperbole.
 - **Work Rights Line:** Always state explicitly near contact info: `Australian Citizen (Full, Unrestricted Work Rights)`.

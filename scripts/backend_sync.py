@@ -151,12 +151,10 @@ XML_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 # Fallback R3 patterns if guardrail_check is unavailable in an isolated import context
 _FALLBACK_FORBIDDEN: list[tuple[str, re.Pattern[str]]] = [
-    ("AZ-104", re.compile(r"\bA[Z]-104\b", re.I)),
     ("RSA", re.compile(r"\bR[S]A\b")),
     ("WWCC", re.compile(r"\bW[W]CC\b", re.I)),
     ("[CONFIRM]", re.compile(r"\[CON[F]IRM\]", re.I)),
     ("over 8 years", re.compile(r"\bover\s+8\s+yea" + r"rs\b", re.I)),
-    ("8+ years", re.compile(r"\b8\+\s*yea" + r"rs\b", re.I)),
 ]
 _FALLBACK_HOSPITALITY_RE = re.compile(
     r"\b(hospit" + r"ality|entrec[ôo]te|barista|bart" + r"ender|waiter|waitress|"

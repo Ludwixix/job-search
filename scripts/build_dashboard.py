@@ -46,7 +46,7 @@ ANSWER_BANK = {
         "location": "Balaclava VIC 3183",
         "commute_base": "Balaclava VIC 3183 (<=15 km inner-south/bayside)",
         "work_rights": "Australian Citizen — full unrestricted work rights",
-        "experience_years": "6+ years",
+        "experience_years": "8+ years",
         "notice_period": "Immediate / 1-2 weeks",
     },
     "roles_timeline": [
@@ -77,6 +77,7 @@ ANSWER_BANK = {
     ],
     "certs_held": [
         "AZ-900",
+        "AZ-104",
         "ITIL 4 Foundation",
         "CSM",
         "ISO 27001",
@@ -87,10 +88,6 @@ ANSWER_BANK = {
         "ACMA Open Cabler Registration",
     ],
     "not_held": [
-        {
-            "item": "Azure Administrator Associate certification",
-            "knockout_guidance": "Not held — answer No if mandatory; AZ-900 and 6+ years hands-on Azure/Entra ID experience held.",
-        },
         {
             "item": "Working With Children Check (employee check)",
             "knockout_guidance": "Not currently held — verify before applying whether obtaining on appointment is accepted.",
@@ -156,7 +153,7 @@ ANSWER_BANK = {
     "interview_scripts": [
         {
             "q": "Track A: How do your cloud/IT and field/cabler backgrounds connect?",
-            "a": "I treat them as one end-to-end infrastructure stack. Across 6+ years with Capgemini (Dept. of Education VIC 660k-user M365/Entra ID tenancy), St John of God Windows 11 rollouts, and Australia Post MyITHub, plus my ACMA Open Cabler registration and White Card, I can trace a fault from the physical site layer straight through to Intune, Entra ID, and M365.",
+            "a": "I treat them as one end-to-end infrastructure stack. Across 8+ years with Capgemini (Dept. of Education VIC 660k-user M365/Entra ID tenancy), St John of God Windows 11 rollouts, and Australia Post MyITHub, plus my ACMA Open Cabler registration and White Card, I can trace a fault from the physical site layer straight through to Intune, Entra ID, and M365.",
         },
         {
             "q": "Track B: Aren't you overqualified for a warehouse / hands-on role?",
@@ -335,7 +332,7 @@ def _pitch_profile(l: dict) -> dict[str, str]:
                 "99.9% availability and built PowerShell 7/Graph API automations saving 15+ hours weekly"
             ),
             "pitch": (
-                "Australian Citizen with 6+ years in enterprise M365, Azure/Entra ID, and Essential 8 "
+                "Australian Citizen with 8+ years in enterprise M365, Azure/Entra ID, and Essential 8 "
                 "governance. At Capgemini (Dept. of Education VIC), I maintained 99.9% uptime for 660,000+ "
                 "users, resolved 40+ concurrent L2/L3 escalations (>90% SLA), and saved 15+ hrs/week via "
                 "PowerShell 7/Graph API automation."
@@ -349,7 +346,7 @@ def _pitch_profile(l: dict) -> dict[str, str]:
                 "cut Autopilot builds by 35%, and delivered Windows 11 clinical rollouts at St John of God"
             ),
             "pitch": (
-                "Australian Citizen based in Balaclava VIC with 6+ years of L2/L3 support across M365, "
+                "Australian Citizen based in Balaclava VIC with 8+ years of L2/L3 support across M365, "
                 "Intune, Windows 11, and ServiceNow, plus full VIC licence and vehicle. Proven across "
                 "Capgemini (DoE VIC, >90% SLA), St John of God clinical rollouts, and Australia Post MyITHub."
             ),
@@ -364,7 +361,7 @@ def _pitch_profile(l: dict) -> dict[str, str]:
             "pitch": (
                 "Available immediately from Balaclava VIC with ACMA Open Cabler Registration, White Card "
                 "(CPCCWHS101), and Full VIC Manual/Auto Licence + own vehicle. Proven in St John of God "
-                "clinical hardware rollouts, Australia Post MyITHub asset tracking, and 6+ years systems support."
+                "clinical hardware rollouts, Australia Post MyITHub asset tracking, and 8+ years systems support."
             ),
         }
     return {
@@ -439,7 +436,7 @@ def build_outreach(l: dict, profile: dict[str, str]) -> dict[str, str]:
 
 
 _DEFAULT_PROFILE_TEXT = (
-    "Samuel Ludwig Australian Citizen Balaclava VIC 3183 6+ years experience "
+    "Samuel Ludwig Australian Citizen Balaclava VIC 3183 8+ years experience "
     "Microsoft 365 M365 Entra ID Azure AD Intune PowerShell 7 ServiceNow ITIL 4 Foundation "
     "AZ-900 CSM ISO 27001 White Card CPCCWHS101 ACMA Open Cabler Full VIC Driver Licence "
     "Capgemini Department of Education VIC 660,000+ users >90% SLA St John of God Windows 11 "
@@ -612,7 +609,7 @@ def build_followup(r: dict) -> dict[str, str] | None:
         body = (
             f"Hi Hiring Team,\n\n"
             f"I applied for {role} at {company} {age} days ago and wanted to briefly reiterate "
-            f"my strong interest. With 6+ years of Australian experience and immediate availability "
+            f"my strong interest. With 8+ years of Australian experience and immediate availability "
             f"in Melbourne, I'd welcome a quick chat if the role is still open.\n\n"
             f"Best,\nSamuel (Sam) Ludwig\n0405 993 245"
         )

@@ -118,12 +118,17 @@ head -20 /Users/s/job-search/.cline/workflows/daily-refresh.md
 
 ## 8. Known gaps / follow-ups (not fixed here)
 
-1. **Credential/experience conflict between sources.** `AGENTS.md` §3 says *6+ years* and
-   **AZ-104 not held**, while `memory/user_preferences.json` says *8+ years* and lists
-   **AZ-104** as held — and `scripts/upgrade_prompt.py` injects the JSON values into every
-   prompt. The imported skills follow AGENTS.md (never claim AZ-104). Until Sam confirms
-   which is true, treat **AZ-104 as not held** (the safe, non-fabricating reading) and fix
-   `user_preferences.json` — that file is edited only with Sam's approval.
+1. **RESOLVED 2026-12-04 — Sam confirmed: 8+ years, AZ-104 held.**
+   `memory/user_preferences.json` and `profile/fact_inventory.json` were already correct;
+   the stale "6+ years / AZ-104 not held" text lived in `HANDOFF.md`,
+   `agents/subagent_specs.md`, `templates/*`, the imported skills and the
+   scouting/matching guardrails (`job_scout`, `seek_sync`, `semantic_matcher`,
+   `backend_sync` fallback, dashboard answer bank). All aligned on the same day.
+2. **Pre-existing (not caused by this setup): scraped ad text can trip the guardrail.**
+   A live ad in `data/listings.json` contains the literal "WWCC" in its description, so
+   `app/command_center.html` fails `guardrail_check.validate_all` ("forbidden token
+   'WWCC'"). Fix at the source: redact forbidden tokens from ad text in
+   `scripts/build_dashboard.py` before embedding it, or stop embedding full descriptions.
 2. **`references/` does not exist.** `AGENTS.md` §3A and the skills point at
    `/Users/s/job-search/references/job_search_reference.md`; only `templates/` and
    `docs/` exist locally. Restore it from Drive/`job-search-1` or amend §3A.

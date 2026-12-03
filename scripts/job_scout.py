@@ -15,7 +15,7 @@ Standing guardrails enforced on every candidate:
   - Home base Balaclava VIC 3183 (<=15 km inner-south/bayside/CBD prioritized)
   - Zero hospitality roles
   - Casual hourly pay floor >= $33.05/hr (both low and high bounds checked)
-  - Zero unheld credentials (AZ-104, RSA, WWCC, forklift/HR/MC/HC licence required)
+  - Zero unheld credentials (RSA, WWCC, forklift/HR/MC/HC licence required)
   - 100% direct canonical job ad URLs (zero broad category/search URLs)
   - Automatic expiry pruning & cross-source deduplication (direct portals preferred)
 
@@ -81,7 +81,7 @@ MELBOURNE_AGENCY_RE = re.compile(
 
 # Guardrail regexes (aligned with scripts/guardrail_check.py)
 FORBIDDEN_RE = re.compile(
-    r"(\bAZ-104\b|\bRSA\b|\bWWCC\b|\[CONFIRM\]|\bover\s+8\s+years\b|\b8\+\s*years\b)",
+    r"(\bRSA\b|\bWWCC\b|\[CONFIRM\])",
     re.I,
 )
 HOSPITALITY_RE = re.compile(
@@ -91,7 +91,7 @@ HOSPITALITY_RE = re.compile(
     re.I,
 )
 DISALLOWED_RE = re.compile(
-    r"\b(wwcc|working with children|working with children'?s check|rsa\b|az-104|"
+    r"\b(wwcc|working with children|working with children'?s check|rsa\b|"
     r"government\s+schools|victorian\s+schools|christian\s+education|"
     r"independent\s+school|primary\s+school|secondary\s+school|catholic\s+school|grammar\s+school|"
     r"k-?12\s+school|oshc|outside\s+school\s+hours|junior\s+adventures|early\s+learning|"

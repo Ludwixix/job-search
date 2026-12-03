@@ -5,7 +5,7 @@ Ensures every SEEK listing in data/listings.json points to a canonical, live
 `https://www.seek.com.au/job/<id>` URL (never a broad category search URL),
 prunes expired listings, and discovers fresh Melbourne inner-south/CBD roles
 matching Sam's guardrails (no hospitality, pay >= $33.05/hr casual, no
-AZ-104/RSA/WWCC requirements).
+RSA/WWCC requirements).
 
 Usage:
     python3 scripts/seek_sync.py                # verify existing + discover up to 4 new live roles
@@ -37,7 +37,7 @@ HOSPITALITY_RE = re.compile(
     re.I,
 )
 DISALLOWED_RE = re.compile(
-    r"\b(wwcc|working with children|working with children's check|rsa|az-104|forklift licence required|hr licence|mc licence|hc licence)\b",
+    r"\b(wwcc|working with children|working with children's check|rsa|forklift licence required|hr licence|mc licence|hc licence)\b",
     re.I,
 )
 NEAR_SUBURBS = (

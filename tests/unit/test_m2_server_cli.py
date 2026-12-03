@@ -627,7 +627,7 @@ class TestM2ServerAndCLI(unittest.TestCase):
 
     def test_forbidden_literals_absent_in_m2_server_and_index(self) -> None:
         forbidden_re = re.compile(
-            r"(AZ-104|\bRSA\b|\bWWCC\b|\[CONFIRM\]|over 8 years|8\+ years|hospitality|bartender|sommelier)",
+            r"(\bRSA\b|\bWWCC\b|\[CONFIRM\]|over 8 years|hospitality|bartender|sommelier)",
             re.I,
         )
         for rel in ("app/index.html", "app/server.py"):

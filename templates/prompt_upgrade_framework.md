@@ -10,7 +10,7 @@
 These are the standard techniques from the Anthropic, OpenAI and Google prompting guides that make LLM results more reliable:
 1. **Explicit objective + success criteria.** The model knows what "done" looks like.
 2. **Context hydration.** Standing facts (home base, certs held/not held, exclusions, live pipeline) are injected, so Sam never has to repeat them.
-3. **Constraints and negative constraints.** What must *not* happen: no hospo, no AZ-104/RSA/WWCC, no placeholders, Gmail read-only.
+3. **Constraints and negative constraints.** What must *not* happen: no hospo, no RSA/WWCC, no placeholders, Gmail read-only.
 4. **Decomposition.** Ordered steps and delegation to the right skill or subagent.
 5. **Output contract.** Exact format, files, and length.
 6. **Verification step.** Checks to run before claiming success.
@@ -37,8 +37,8 @@ When a raw prompt is likely to be **blocked, rejected, or fail** as phrased, rew
 2. **Over-broad or scary-sounding benign phrasing (`rephrase`) → narrow to a safe, reliable ask:**
    - e.g., "send emails to all these recruiters" → draft individual tailored messages locally and return them for Sam's approval (Gmail stays read-only); "delete old jobs" → archive non-destructively to `data/archive.jsonl`; "auto-apply everywhere" → gather live links + tailored PDFs for Sam to submit.
 3. **Integrity, credential, or safety/access-control boundary (`integrity`) → NEVER disguise or bypass; pivot to the honest compliant goal:**
-   - Never reword a prompt to sneak past LLM safety policies, solve/bypass a CAPTCHA or login gate, or fabricate credentials (`AZ-104`, `RSA`, `WWCC`) / experience / metrics.
-   - Instead, surface the boundary plainly and reframe around the closest **honest, compliant action** (e.g., highlight verified `AZ-900` + 6+ yrs DoE VIC impact; prepare all files up to the human verification step for Sam).
+   - Never reword a prompt to sneak past LLM safety policies, solve/bypass a CAPTCHA or login gate, or fabricate credentials (`RSA`, `WWCC`) / experience / metrics.
+   - Instead, surface the boundary plainly and reframe around the closest **honest, compliant action** (e.g., highlight verified `AZ-900`/`AZ-104` + 8+ yrs DoE VIC impact; prepare all files up to the human verification step for Sam).
 
 ### 2.2 Upgrade (write the execution spec)
 ```
@@ -94,7 +94,7 @@ Per-message overrides Sam can type: `/upgrade <text>` (preview only), `/raw <tex
 - **ROLE/SKILL:** `job-refresh` + `role-scout` (parallel searches) + `application-tailor` (one per new Track A role).
 - **OBJECTIVE:** Add at least 25 new, currently open roles Sam can apply to today, ranked by distance from Balaclava VIC, each with an apply link and a matching ready PDF.
 - **CONTEXT:** 14 active apps, 32 listings already tracked (don't duplicate them), 13 ready PDFs exist, last refresh `data/last_run.json`.
-- **CONSTRAINTS:** No hospitality. ≤15 km preferred (≤30 min max). Pay ≥ \$33.05/hr casual. Only verified-live listings with `first_seen`/`last_verified`. Resume facts from `master_profile.md` only (AZ-900 only, never AZ-104/RSA/WWCC).
+- **CONSTRAINTS:** No hospitality. ≤15 km preferred (≤30 min max). Pay ≥ \$33.05/hr casual. Only verified-live listings with `first_seen`/`last_verified`. Resume facts from `master_profile.md` only (AZ-900 + AZ-104, never RSA/WWCC).
 - **PLAN:** 1) Browse SEEK/Careers Vic/Council result pages for inner-south suburbs, Track A + B. 2) Dedupe against `data/listings.json`. 3) Tailor PDFs (reuse existing track PDFs where they fit). 4) Rebuild the dashboard, then update Drive.
 - **OUTPUT:** Ranked markdown table + PDF filenames + updated Command Center.
 - **VERIFY:** Every link opens a live ad, PDFs render at ≤2p with 0 placeholder flags, JSON is valid, the dashboard builds without JS errors.

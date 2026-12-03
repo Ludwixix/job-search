@@ -100,7 +100,6 @@ CONCEPT_GROUPS: dict[str, tuple[str, ...]] = {
 
 # Verified credentials / knockouts for Sam Ludwig (strictly aligned with master_profile.md).
 UNHELD_KNOCKOUT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("AZ-104 required", re.compile(r"\bAZ[- ]?104\b", re.I)),
     ("WWCC / Working With Children Check", re.compile(r"\b(?:WWCC|working\s+with\s+children)\b", re.I)),
     ("RSA required", re.compile(r"\b(?:RSA|responsible\s+service\s+of\s+alcohol)\b", re.I)),
     ("AGSVA Security Clearance (NV1/NV2/Baseline)", re.compile(r"\b(?:NV1|NV2|AGSVA|Baseline\s+clearance|Positive\s+Vetting)\b", re.I)),
@@ -320,7 +319,7 @@ def _score_recency_duration(resume_text: str) -> float:
     has_present = "present" in low or "2026" in low
     has_6plus = bool(
         re.search(
-            r"(?<![a-z0-9])(?:6\+|six\+|2020\s*[–\-]\s*2021|2021\s*[–\-]\s*present)(?![a-z0-9])",
+            r"(?<![a-z0-9])(?:6\+|8\+|six\+|eight\+|2020\s*[–\-]\s*2021|2021\s*[–\-]\s*present)(?![a-z0-9])",
             low,
         )
     )

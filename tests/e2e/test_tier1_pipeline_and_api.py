@@ -89,7 +89,7 @@ class TestTier1F1CoverLettersAndPDFs(unittest.TestCase):
             for label, txt in ((md_rel, md_txt), (pdf_rel, pdf_txt)):
                 self.assertNotRegex(txt, r"over\s+8\s+years", label)
                 self.assertNotRegex(txt, r"8\+\s*years", label)
-                self.assertIn("6+ years", txt, label)
+                self.assertIn("8+ years", txt, label)
 
     def test_t1_f1_05_vicgov_cover_letter_typo_fixed(self) -> None:
         md_txt = (REPO_ROOT / "resumes/vicgov_system_engineer/cover_letter.md").read_text(encoding="utf-8")
@@ -299,7 +299,7 @@ class TestTier1F4BuildAndCrypto(unittest.TestCase):
         ab = self.state["answer_bank"]
         basics = ab["basics"]
         self.assertEqual(basics["location"], "Balaclava VIC 3183")
-        self.assertEqual(basics["experience_years"], "6+ years")
+        self.assertEqual(basics["experience_years"], "8+ years")
         self.assertIn("Australian Citizen", basics["work_rights"])
 
         certs = " ".join(ab["certs_held"])

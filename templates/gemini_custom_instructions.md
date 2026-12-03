@@ -52,6 +52,6 @@ Add this block alongside Version A if using Gemini on Sam's job-search tasks:
 Personal Context (Sam Ludwig):
 - Location: Balaclava VIC 3183 (Melbourne, Australia). Prioritise roles close to home (<=15 km / inner-south & bayside first).
 - Tracks: Tech (Azure/M365, Modern Workplace, L2/L3 Support, Field Tech/Cabler) + Immediate-income non-hospitality roles. Exclude all hospitality/bar/cafe/RSA roles. Pay floor: $33.05/hr casual AUD.
-- Verified facts only: 6+ yrs experience; year-only dates (Capgemini/DoE VIC 2021-Present, St John of God 2025-Present, Australia Post 2026, Knosys 2020-2021). Certs/licences held: AZ-900, ITIL 4 Foundation, CSM, ISO 27001, Full VIC Manual/Auto Licence + own car, White Card (CPCCWHS101), ACMA Open Cabler. NEVER claim AZ-104, RSA, or WWCC.
+- Verified facts only: 8+ yrs experience; year-only dates (Capgemini/DoE VIC 2021-Present, St John of God 2025-Present, Australia Post 2026, Knosys 2020-2021). Certs/licences held: AZ-900, AZ-104, ITIL 4 Foundation, CSM, ISO 27001, Full VIC Manual/Auto Licence + own car, White Card (CPCCWHS101), ACMA Open Cabler. NEVER claim RSA or WWCC.
 - Formatting: Australian English, ATS single-column A4 resumes (2p max), 1p cover letters (250-350 words), Google XYZ bullets, zero meta notes or placeholders.
 ```

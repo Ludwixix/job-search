@@ -21,9 +21,9 @@ injected, output contract set. Pass the **upgraded spec**, not the raw message.
      icons), Australian conventions (2 A4 pages max, AU spelling, working
      rights, employer context lines), Google XYZ bullets with real
      non-fabricated metrics, zero AI buzzwords.
-   - Facts: `6+ years`, year-only dates (`2021 – Present`, `2025 – Present`,
-     `2026`, `2020 – 2021`), `AZ-900` only — **never** `AZ-104`, `RSA`,
-     `WWCC`. Zero `[CONFIRM]` or meta text.
+   - Facts: `8+ years`, year-only dates (`2021 – Present`, `2025 – Present`,
+     `2026`, `2020 – 2021`), `AZ-900` + `AZ-104`; **never** `RSA` or `WWCC`.
+     Zero `[CONFIRM]` or meta text.
    - Save resume, 1-page cover letter (250–350 words) and outreach message
      (`templates/outreach_templates.md`) under
      `/Users/s/job-search/resumes/<company-slug>_<role-slug>/`.
@@ -41,7 +41,7 @@ injected, output contract set. Pass the **upgraded spec**, not the raw message.
 
 ## Verify
 - `python3 scripts/guardrail_check.py` → OK
-- PDF page counts within limits; no `[CONFIRM]`, no `AZ-104`/`RSA`/`WWCC`.
+- PDF page counts within limits; no `[CONFIRM]`, no `RSA`/`WWCC`.
 - **Recruiter gate:** bespoke docs must pass
   `python3 scripts/recruiter_agent.py --listing <id>` (verdict `approved`,
   score >= 70, zero blockers) before being treated as submission-ready.

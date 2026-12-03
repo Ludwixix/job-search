@@ -27,7 +27,7 @@ Hope you're doing well! I'm exploring `[Target Role]` opportunities and saw `[Co
 ---
 
 ## 3. LinkedIn Connection Note (Track A — <=300 chars)
-Hi `[First Name]`, Melbourne IT & M365/Intune engineer (6+ yrs Capgemini/DoE VIC, St John of God W11 rollouts, ACMA Open Cabler + White Card). Saw `[Company]`'s work in `[niche]` and would value connecting in case you need extra desk or field hands.
+Hi `[First Name]`, Melbourne IT & M365/Intune engineer (8+ yrs Capgemini/DoE VIC, St John of God W11 rollouts, ACMA Open Cabler + White Card). Saw `[Company]`'s work in `[niche]` and would value connecting in case you need extra desk or field hands.
 
 ---
 
@@ -35,7 +35,7 @@ Hi `[First Name]`, Melbourne IT & M365/Intune engineer (6+ yrs Capgemini/DoE VIC
 **Rule:** Apply to a live agency ad first so your profile enters JobAdder/Bullhorn CRM, then phone the local Melbourne desk within **4 business hours**.
 
 **Phone / Voicemail Script:**
-> "Hi `[Consultant Name]`, it's Sam Ludwig calling about the `[Role Title]` role I just applied for via `[SEEK / your website]`. I'm an Australian citizen in Balaclava VIC with a full Victorian manual/auto licence, own vehicle, White Card, `[ACMA Open Cabler / 6+ yrs IT support]`, and immediate availability starting tomorrow. Could you pull up my file when you have a moment, or let me know what else you need to finish registration?"
+> "Hi `[Consultant Name]`, it's Sam Ludwig calling about the `[Role Title]` role I just applied for via `[SEEK / your website]`. I'm an Australian citizen in Balaclava VIC with a full Victorian manual/auto licence, own vehicle, White Card, `[ACMA Open Cabler / 8+ yrs IT support]`, and immediate availability starting tomorrow. Could you pull up my file when you have a moment, or let me know what else you need to finish registration?"
 
 ---
 
@@ -44,7 +44,7 @@ Hi `[First Name]`, Melbourne IT & M365/Intune engineer (6+ yrs Capgemini/DoE VIC
 
 Hi `[Name]`,
 
-Briefly following up on my application sent `[Day/Date]` for the `[Role Title]` role at `[Company]`. With 6+ years across Capgemini (Dept. of Education VIC 660k-user M365/Entra ID), St John of God Windows 11 rollouts, and Australia Post MyITHub — plus immediate Melbourne availability — I'd welcome a quick 5-minute call this week if the role is still open.
+Briefly following up on my application sent `[Day/Date]` for the `[Role Title]` role at `[Company]`. With 8+ years across Capgemini (Dept. of Education VIC 660k-user M365/Entra ID), St John of God Windows 11 rollouts, and Australia Post MyITHub — plus immediate Melbourne availability — I'd welcome a quick 5-minute call this week if the role is still open.
 
 Thanks,  
 Samuel (Sam) Ludwig | 0405 993 245

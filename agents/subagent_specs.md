@@ -42,7 +42,7 @@ To use agents appropriately without wasting context or duplicating work, the orc
   > - `/Users/s/job-search/memory/lessons_learned.md`
   > - `/Users/s/job-search/resumes/sample_cover_letter.md` (for Sam's writing voice)
   > - The relevant research dossier in `/Users/s/job-search/research/` (if present).
-  > Follow every rule in `resume_best_practices.md` and pass all gates in `resume_tailoring_checklist.md`: strict single-column ATS layout, Google XYZ bullets with real non-fabricated metrics, one-line employer context statements, Australian English, year-only dates (`2021 – Present`, `2025 – Present`, `2026`, `2020 – 2021`), `6+ years`, AZ-900 only (no AZ-104/RSA/WWCC), zero `[CONFIRM]` or meta text in submission files.
+  > Follow every rule in `resume_best_practices.md` and pass all gates in `resume_tailoring_checklist.md`: strict single-column ATS layout, Google XYZ bullets with real non-fabricated metrics, one-line employer context statements, Australian English, year-only dates (`2021 – Present`, `2025 – Present`, `2026`, `2020 – 2021`), `8+ years`, AZ-900 + AZ-104 (no RSA/WWCC), zero `[CONFIRM]` or meta text in submission files.
   > Save tailored outputs under `/Users/s/job-search/resumes/<company-slug>_<role-slug>/`, always render a submission-ready A4 PDF via `python3 /Users/s/job-search/scripts/render_resume_pdf.py <resume.md> /Users/s/job-search/resumes/ready_pdfs/Sam_Ludwig_Resume_<Company>_<Role>.pdf --strip-confirm`, verify page count (`<=2` pages resume, `1` page cover letter), and record the resume variant tag so `job_cli.py` can track its conversion rate.
 
 ## 3. `interview-coach`

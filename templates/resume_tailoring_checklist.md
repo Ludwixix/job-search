@@ -9,7 +9,7 @@ Run this gate before delivering any tailored resume or cover letter:
    - Role dossier in `/Users/s/job-search/research/` (if present).
 2. **Truthfulness & Sam Guardrails Gate:**
    - Every role, tool, metric, cert, and licence traces directly to `master_profile.md` or `star_stories.md`.
-   - Year-only dates (`2021 – Present`, `2025 – Present`, `2026`, `2020 – 2021`), `6+ years` experience, `AZ-900` only (NO `AZ-104`, `RSA`, or `WWCC`).
+   - Year-only dates (`2021 – Present`, `2025 – Present`, `2026`, `2020 – 2021`), `8+ years` experience, `AZ-900` + `AZ-104` (NO `RSA` or `WWCC`).
    - Zero `[CONFIRM]` tags or meta notes inside submission documents.
 3. **Top-Third 30-Second Scan & 5-Step Keyword Gate:**
    - Extract JD terms into (i) Mandatory Credentials, (ii) Core Operational Nouns, (iii) Action Verbs, (iv) Scope Signals; verify 100% against `master_profile.md`.

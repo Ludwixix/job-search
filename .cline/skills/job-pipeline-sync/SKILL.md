@@ -31,4 +31,4 @@ what time window) is explicit before touching Gmail or Drive.
 
 ## Verify
 - `python3 scripts/guardrail_check.py` → OK
-- No new `localhost` links, no `AZ-104` / `RSA` / `WWCC` in any output.
+- No new `localhost` links, no `RSA` / `WWCC` in any output.

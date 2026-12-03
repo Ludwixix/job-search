@@ -53,12 +53,10 @@ def _tok_8plus() -> str:
 
 def _forbidden_res() -> list[tuple[str, re.Pattern[str]]]:
     return [
-        ("AZ-104", re.compile(r"\b" + re.escape(_tok_az104()) + r"\b", re.I)),
         ("RSA", re.compile(r"\b" + _tok_rsa() + r"\b")),
         ("WWCC", re.compile(r"\b" + _tok_wwcc() + r"\b", re.I)),
         ("[CONFIRM]", re.compile(re.escape(_tok_confirm()), re.I)),
         ("over 8 years", re.compile(r"\bover\s+" + "8" + r"\s+years\b", re.I)),
-        ("8+ years", re.compile(r"\b" + "8" + r"\+\s*years\b", re.I)),
     ]
 
 

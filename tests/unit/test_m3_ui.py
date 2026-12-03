@@ -39,12 +39,10 @@ _WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 def _dynamic_forbidden_patterns() -> list[tuple[str, re.Pattern[str]]]:
     """Build forbidden token regexes dynamically so no raw forbidden literals live in test code."""
     return [
-        ("AZ-104", re.compile(r"\b" + "AZ-" + "104" + r"\b", re.I)),
         ("RSA", re.compile(r"\b" + "R" + "SA" + r"\b")),
         ("WWCC", re.compile(r"\b" + "WW" + "CC" + r"\b", re.I)),
         ("[CONFIRM]", re.compile(r"\[" + "CON" + "FIRM" + r"\]", re.I)),
         ("over 8 years", re.compile(r"\bover\s+" + "8" + r"\s+years\b", re.I)),
-        ("8+ years", re.compile(r"\b" + "8" + r"\+\s*years\b", re.I)),
     ]
 
 
@@ -840,7 +838,7 @@ class TestM3UI(unittest.TestCase):
         self.chrome.eval("document.querySelector('#ab-btn').click()")
         self.assertTrue(self.chrome.eval("document.querySelector('#ab-drawer').classList.contains('on')"))
         ab_text = self.chrome.eval("document.querySelector('#ab-drawer').textContent")
-        for expected in ("Balaclava VIC 3183", "6+ years", "AZ-900", "CPCCWHS101", "Knockout Guard"):
+        for expected in ("Balaclava VIC 3183", "8+ years", "AZ-900", "CPCCWHS101", "Knockout Guard"):
             self.assertIn(expected, ab_text)
         for name, pat in _dynamic_forbidden_patterns():
             self.assertIsNone(pat.search(ab_text), f"Forbidden {name} in Answer Bank DOM")

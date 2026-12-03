@@ -78,7 +78,7 @@ ROUTING = {
             "Log with job_cli.py add (channel + resume_variant) when Sam confirms submission.",
         ],
         "output": "PDF paths, apply link, copy-paste cover letter text; zero placeholders.",
-        "verify": ["pypdf: resume <=2 pages, cover 1 page", "0 '[CONFIRM]'/TODO/meta strings", "Only verified facts (certs, year-only dates, 6+ years)"],
+        "verify": ["pypdf: resume <=2 pages, cover 1 page", "0 '[CONFIRM]'/TODO/meta strings", "Only verified facts (certs, year-only dates, 8+ years)"],
         "default_assumptions": ["Use the closest existing track resume as the base"],
     },
     "interview_prep": {
@@ -318,8 +318,8 @@ RISK_RULES: list[dict[str, str]] = [
     {
         "pattern": r"\b(include|add|put|claim|say i have|list|fudge|embellish|stretch|make up|fabricat)\b.{0,30}\b(az-?104|rsa|wwcc|cert|licence|license|experience|years|dates?|metrics?)\b|\b(pretend|fake|hide the gap)\b",
         "category": "integrity",
-        "issue": "Cannot fabricate metrics/dates or claim unheld certs (AZ-104, RSA, WWCC)",
-        "action": "Emphasise verified credentials (AZ-900, ITIL 4, CSM, ISO 27001, White Card, ACMA Open Cabler, 6+ yrs DoE VIC) and optionally note 'willing to obtain' only if genuinely planned",
+        "issue": "Cannot fabricate metrics/dates or claim unheld certs (RSA, WWCC)",
+        "action": "Emphasise verified credentials (AZ-900, AZ-104, ITIL 4, CSM, ISO 27001, White Card, ACMA Open Cabler, 8+ yrs DoE VIC) and optionally note 'willing to obtain' only if genuinely planned",
         "reword": "Highlight Sam's genuine verified credentials and real impact metrics with zero unverified claims",
     },
     {

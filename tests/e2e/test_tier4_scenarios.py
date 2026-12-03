@@ -172,7 +172,7 @@ class TestTier4Scenarios(unittest.TestCase):
                     })()"""
                 )
                 chrome.client.pump(0.1)
-                self.assertIn("6+ years", chrome.get_spies()["copied"][-1])
+                self.assertIn("8+ years", chrome.get_spies()["copied"][-1])
                 href = ui_dialog_state(chrome)["mailtoHref"] or ""
                 self.assertIn("AHPRA Cloud Infra", unquote(href))
                 self.assertEqual(chrome.client.requests, [])

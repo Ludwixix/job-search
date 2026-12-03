@@ -56,7 +56,7 @@ def _facts() -> dict:
 
 _FACTS = _facts()
 BANNED_TOKENS = tuple(_FACTS.get("certifications_never_claim") or
-                      ("AZ-104", "RSA", "WWCC", "Working with Children"))
+                      ("RSA", "WWCC", "Working with Children"))
 # AI-slop and weak-writing patterns the research docs say recruiters reject.
 SLOP_PATTERNS = (
     r"i am writing to (express|apply)",

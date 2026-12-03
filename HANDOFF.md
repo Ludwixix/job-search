@@ -13,9 +13,9 @@ Generated: 2026-11-28 · Home base: **Balaclava VIC 3183**
   4. **Follow-ups due:** Telecommunications HFC Network Technician (Indeed), Australia Post Careers.
 
 ## 2. Standing Guardrails (`memory/user_preferences.json`)
-- **Facts only:** `6+ years` experience, year-only dates (`Capgemini/DoE VIC: 2021 – Present`, `St John of God: 2025 – Present`, `Australia Post: 2026`, `Knosys: 2020 – 2021`).
-- **Certs/licences held:** `AZ-900`, `ITIL 4 Foundation`, `CSM`, `ISO 27001`, Full VIC Driver's Licence (Manual & Auto) + own vehicle, White Card (`CPCCWHS101`), ACMA Open Cabler Registration.
-- **NOT held (never include):** `AZ-104`, `RSA`, `WWCC`.
+- **Facts only:** `8+ years` experience, year-only dates (`Capgemini/DoE VIC: 2021 – Present`, `St John of God: 2025 – Present`, `Australia Post: 2026`, `Knosys: 2020 – 2021`).
+- **Certs/licences held:** `AZ-900`, `AZ-104`, `ITIL 4 Foundation`, `CSM`, `ISO 27001`, Full VIC Driver's Licence (Manual & Auto) + own vehicle, White Card (`CPCCWHS101`), ACMA Open Cabler Registration.
+- **NOT held (never include):** `RSA`, `WWCC`.
 - **Filters:** No hospitality/RSA roles; closer to Balaclava is better (<=15 km priority); Fair Work casual floor `\$33.05/hr`; direct portals prioritized over one-click apply.
 - **Resume rules:** `templates/resume_best_practices.md` + `templates/resume_tailoring_checklist.md`.
 

@@ -93,7 +93,7 @@ class TestSemanticMatcher(unittest.TestCase):
             ats_platform="workday",
             track="A",
         )
-        self.assertIn("AZ-104 required", res["knockout_risks"])
+        self.assertNotIn("AZ-104 required", res["knockout_risks"])
         self.assertTrue(any("NV1" in r for r in res["knockout_risks"]))
         self.assertIn("DOCX", res["recommended_file_format"])
         self.assertEqual(res["recommended_resume_format"], "Reverse-Chronological")
@@ -121,7 +121,7 @@ class TestSemanticMatcher(unittest.TestCase):
         self.assertNotIn("WWCC", serialized)
         self.assertNotIn("RSA", serialized)
         self.assertTrue(sm["docx_preferred"])
-        self.assertEqual(sm["knockout_count"], 1)
+        self.assertEqual(sm["knockout_count"], 0)
 
     def test_chunk_text_never_drops_tokens_on_snapback(self) -> None:
         txt = ("a" * 120) + " " + ("b" * 75) + " " + ("c" * 120)

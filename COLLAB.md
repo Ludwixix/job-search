@@ -45,6 +45,36 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-04 07:35 — Cline (facts aligned to Sam's confirmation: 8+ years, AZ-104 held)
+- **Sam confirmed 8+ years and AZ-104 held.** The authoritative files were already right
+  (`memory/user_preferences.json`, `profile/fact_inventory.json`, `profile/master_profile.md`,
+  `bespoke_docs` prompt + `ALLOWED_CERTS`); the stale claims lived in the guardrail layers,
+  docs and skill copies.
+- **AZ-104 removed from every "unheld / forbidden" list:** `job_scout.FORBIDDEN_RE` +
+  `DISALLOWED_RE`, `seek_sync.DISALLOWED_RE`, `semantic_matcher.UNHELD_KNOCKOUT_PATTERNS`,
+  `backend_sync._FALLBACK_FORBIDDEN`, the `bespoke_docs` fallback tuple and
+  `upgrade_prompt.risk_check`. Practical effect: an ad that merely *requires* AZ-104 is no
+  longer filtered out or scored as a knockout, and his own cert is no longer a banned token.
+- **Years → 8+:** dashboard answer bank (`build_dashboard.ANSWER_BANK`), outreach/follow-up
+  copy, `daily_refresh_gas.gs`, `job_cli` coaching text, `semantic_matcher._score_recency_duration`
+  (now accepts 8+), `job_scout` (an ad mentioning "8+ years" is no longer rejected; "over 8
+  years" is still blocked as an overstatement). Templates, HANDOFF, `agents/subagent_specs.md`,
+  `docs/cline_setup.md` and the Cline/CodeGPT/Gemini skill copies all updated.
+- **Tests updated; zero new failures.** Fixed 2 regressions my change caused (answer-bank
+  certs list, static-PDF years assertion). Baseline check via `git worktree` at `7a3547b`
+  shows the remaining failures are identical and **pre-existing**: `test_m3_ui` listing-ID
+  drift and a scraped ad whose description contains the literal "WWCC", which makes
+  `guardrail_check.validate_all` flag the rebuilt `app/command_center.html`.
+- Rebuilt `app/command_center.html` + `app/protected/index.html` (16 active / 289 listings,
+  13 PDFs). No pipeline data written by hand.
+- **Heads-up for the other agent:** the 07:00 `launchd` refresh
+  (`com.samludwig.jobsearch.refresh`) fired mid-session and added a Gmail confirmation
+  (`iSelect — IT Operations Engineer`, id `g02320421`), so `data/applications*.jsonl` and
+  `data/last_run.json` are dirty for that reason, not from this work. They were deliberately
+  left unstaged.
+- **Suggested fix for the WWCC leak (not done):** redact forbidden tokens from `description`
+  when embedding ad text in `scripts/build_dashboard.py`, or stop embedding full descriptions.
+
 ### 2026-12-04 06:55 — Cline (environment setup; no pipeline changes)
 - Set up Cline on this machine without touching the pipeline: `~/.cline/rules/sam-global.md`
   (global Step 0 + non-job-search override + node PATH + collaboration rules), 10 global

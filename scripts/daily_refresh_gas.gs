@@ -1153,7 +1153,7 @@ function buildFollowupText_(r) {
   } else if (status === 'screen') {
     body = `Hi Hiring Team,\n\nFollowing up on the ${role} screening stage at ${company}—I'm available this week to complete next steps and would welcome a quick call.\n\nBest,\nSamuel (Sam) Ludwig\n0405 993 245`;
   } else {
-    body = `Hi Hiring Team,\n\nI applied for ${role} at ${company} ${age} days ago and wanted to briefly reiterate my strong interest. With 6+ years of Australian experience and immediate availability in Melbourne, I'd welcome a quick chat if the role is still open.\n\nBest,\nSamuel (Sam) Ludwig\n0405 993 245`;
+    body = `Hi Hiring Team,\n\nI applied for ${role} at ${company} ${age} days ago and wanted to briefly reiterate my strong interest. With 8+ years of Australian experience and immediate availability in Melbourne, I'd welcome a quick chat if the role is still open.\n\nBest,\nSamuel (Sam) Ludwig\n0405 993 245`;
   }
   return { subject, body, to_hint: toHint };
 }

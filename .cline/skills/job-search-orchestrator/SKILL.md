@@ -20,10 +20,10 @@ Read before acting:
   then CBD, then up to ~30 min drive.
 - **Exclude hospitality** (bars, cafes, restaurants, kitchens, RSA roles).
 - Pay floor **Fair Work casual $33.05/hr** — flag anything below.
-- Verified facts only: **6+ years**, year-only dates (Capgemini/DoE VIC
+- Verified facts only: **8+ years**, year-only dates (Capgemini/DoE VIC
   2021 – Present; St John of God 2025 – Present; Australia Post 2026;
-  Knosys 2020 – 2021). Certs: **AZ-900, ITIL 4 Foundation, CSM, ISO 27001**.
-  **NOT held — never include: AZ-104, RSA, WWCC.**
+  Knosys 2020 – 2021). Certs: **AZ-900, AZ-104, ITIL 4 Foundation, CSM, ISO 27001**.
+  **NOT held — never include: RSA, WWCC.**
 - Gmail is **read-only** unless Sam explicitly approves sending/drafting/deleting.
 - Never widen sharing on Drive file `1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7`.
 - Never invent listings, dates, metrics, certs or test results.

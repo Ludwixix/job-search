@@ -1086,7 +1086,7 @@ def compute_14d_audit(
     elif overall["applied"] < 10:
         recs.append("Low 14-day submission volume (<10): aim for 4-6 targeted applications/weekday (prioritizing <72h direct & agency ads).")
     if overall["screens"] >= 3 and overall["screen_rate"] >= 15.0 and overall["interview_rate"] < 25.0:
-        recs.append("Phone screens >=15% but interview conversion <25%: rehearse verbal framing scripts (6+ yr M365/Entra + field stack, immediate availability) before raising volume.")
+        recs.append("Phone screens >=15% but interview conversion <25%: rehearse verbal framing scripts (8+ yr M365/Entra + field stack, immediate availability) before raising volume.")
     if ghost_rate_active > 40.0 and len(active_records) >= 5:
         recs.append(f"High Ghosted-21d ratio ({ghost_rate_active}% of active apps): cut stale aggregator boards and focus on direct-contact ads & Melbourne agency phone follow-ups.")
     for ch_name, ch_st in channels.items():

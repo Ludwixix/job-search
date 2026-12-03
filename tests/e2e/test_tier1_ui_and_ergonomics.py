@@ -220,7 +220,7 @@ class TestTier1F8AnswerBankAndKnockoutGuard(_SharedStaticUIMixin, unittest.TestC
         for fact in (
             "Balaclava VIC 3183",
             "Australian Citizen",
-            "6+ years",
+            "8+ years",
             "AZ-900",
             "ITIL 4 Foundation",
             "CSM",
@@ -234,7 +234,7 @@ class TestTier1F8AnswerBankAndKnockoutGuard(_SharedStaticUIMixin, unittest.TestC
 
     def test_t1_f8_02_one_click_copy_chips_copy_verified_basics(self) -> None:
         self._ensure_answer_bank_visible()
-        for snippet in ("Balaclava VIC 3183", "Australian Citizen", "6+ years"):
+        for snippet in ("Balaclava VIC 3183", "Australian Citizen", "8+ years"):
             self.chrome.clear_spies()
             clicked = self.chrome.eval(
                 f"""(() => {{
@@ -322,7 +322,7 @@ class TestTier1F9CoverNoteAndOutreachComposer(_SharedStaticUIMixin, unittest.Tes
         copied = self.chrome.get_spies()["copied"]
         self.assertGreater(len(copied), 0)
         self.assertIn("Department of Education", copied[-1])
-        self.assertIn("6+ years", copied[-1])
+        self.assertIn("8+ years", copied[-1])
 
     def test_t1_f9_02_one_click_pitch_copy_without_cover_md(self) -> None:
         self.open_clean("Apply queue")

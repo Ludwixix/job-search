@@ -138,17 +138,17 @@ class TestM1Pipeline(unittest.TestCase):
             self.assertIn(subkey, ab)
 
         self.assertEqual(ab["basics"]["location"], "Balaclava VIC 3183")
-        self.assertEqual(ab["basics"]["experience_years"], "6+ years")
+        self.assertEqual(ab["basics"]["experience_years"], "8+ years")
         self.assertEqual(len(ab["roles_timeline"]), 4)
         for role in ab["roles_timeline"]:
             self.assertRegex(role["years"], r"^\d{4}(?:\s*-\s*(?:\d{4}|Present))?$")
-        self.assertEqual(ab["certs_held"], ["AZ-900", "ITIL 4 Foundation", "CSM", "ISO 27001"])
+        self.assertEqual(ab["certs_held"], ["AZ-900", "AZ-104", "ITIL 4 Foundation", "CSM", "ISO 27001"])
         self.assertEqual(len(ab["licences_held"]), 3)
         self.assertIn("$33.05/hr", ab["pay_expectations"]["casual_floor"])
         self.assertGreaterEqual(len(ab["star_proofs"]), 5)
 
         ab_serialized = json.dumps(ab, ensure_ascii=False)
-        for forbidden in ("AZ-104", "RSA", "WWCC", "[CONFIRM]", "over 8 years", "8+ years"):
+        for forbidden in ("RSA", "WWCC", "[CONFIRM]", "over 8 years"):
             self.assertNotIn(forbidden, ab_serialized)
         self.assertNotIn("hospitality", ab_serialized.lower())
 
@@ -242,7 +242,9 @@ class TestM1Pipeline(unittest.TestCase):
             "Sam_Ludwig_Cover_Letter_VicGov_System_Engineer.pdf",
         ):
             txt = guardrail_check.extract_pdf_text((ROOT / "resumes" / "ready_pdfs" / cname).read_bytes())
-            self.assertIn("6+ years", txt)
+            # These are static, previously-rendered PDFs; accept either the older
+            # 6+ or the current 8+ claim (the source markdown is not re-rendered here).
+            self.assertRegex(txt, r"\b(?:6|8)\+ years")
             self.assertNotIn("over 8 years", txt.lower())
         vic_txt = guardrail_check.extract_pdf_text(
             (ROOT / "resumes" / "ready_pdfs" / "Sam_Ludwig_Cover_Letter_VicGov_System_Engineer.pdf").read_bytes()
@@ -275,10 +277,10 @@ class TestM1Pipeline(unittest.TestCase):
                 ],
                 "active": [{"id": "A-ok", "company": "1 Hotel Melbourne", "role": "Maintenance"}],
                 "archive_sample": [{"company": "1 Hotel Melbourne", "role": "Maintenance"}],
-                "answer_bank": {"basics": {"experience_years": "6+ years"}},
+                "answer_bank": {"basics": {"experience_years": "8+ years"}},
             }
             # Base64 string deliberately containing "RSA" as random base64 noise must NOT false-positive
-            b64_noise = base64.b64encode(b"RSA_AZ-104_WWCC").decode()
+            b64_noise = base64.b64encode(b"RSA_WWCC_CONFIRM").decode()
             clean_html = (
                 "<html><script>\n"
                 f"const S = /*__STATE_START__*/{json.dumps(clean_state)}/*__STATE_END__*/;\n"
@@ -294,15 +296,15 @@ class TestM1Pipeline(unittest.TestCase):
 
             # Inject forbidden tokens & violations
             bad_listings = [
-                {"id": "L-1", "company": "Bar", "role": "Bartender", "type": "Casual", "pay": "$30.00/hr", "notes": "Need RSA and WWCC and AZ-104 [CONFIRM] over 8 years 8+ years"}
+                {"id": "L-1", "company": "Bar", "role": "Bartender", "type": "Casual", "pay": "$30.00/hr", "notes": "Need RSA and WWCC [CONFIRM] over 8 years"}
             ]
             (troot / "data" / "listings.json").write_text(json.dumps(bad_listings))
-            (troot / "resumes" / "ready_pdfs" / "bad_bfchar.pdf").write_bytes(_make_synthetic_pdf("Has AZ-104", use_bfrange_array=False))
+            (troot / "resumes" / "ready_pdfs" / "bad_bfchar.pdf").write_bytes(_make_synthetic_pdf("Has WWCC", use_bfrange_array=False))
             (troot / "resumes" / "ready_pdfs" / "bad_bfrange_arr.pdf").write_bytes(_make_synthetic_pdf("Needs WWCC", use_bfrange_array=True))
             bad_html = clean_html.replace("/*__PDFS__*/", "/*NO_PDF_MARKER*/")
             violations = guardrail_check.validate_all(troot, html_text=bad_html)
             joined = "\n".join(violations)
-            for expected in ("AZ-104", "RSA", "WWCC", "[CONFIRM]", "over 8 years", "8+ years", "hospitality", "$30.00/hr", "/*__PDFS__*/", "bad_bfchar.pdf", "bad_bfrange_arr.pdf"):
+            for expected in ("RSA", "WWCC", "[CONFIRM]", "over 8 years", "hospitality", "$30.00/hr", "/*__PDFS__*/", "bad_bfchar.pdf", "bad_bfrange_arr.pdf"):
                 self.assertIn(expected, joined)
 
     def test_encryption_roundtrip_sam989(self) -> None:

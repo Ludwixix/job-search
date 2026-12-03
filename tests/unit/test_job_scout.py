@@ -88,7 +88,7 @@ class TestJobScoutUrlsAndGuardrails(unittest.TestCase):
         self.assertFalse(job_scout.classify_and_score_candidate(hosp)[0])
 
         # Unheld credentials rejected
-        for bad_note in ("Must hold AZ-104 certification", "Valid WWCC required", "Current RSA required", "Forklift licence required"):
+        for bad_note in ("Valid WWCC required", "Current RSA required", "Forklift licence required"):
             bad = {**base, "notes": bad_note}
             self.assertFalse(job_scout.classify_and_score_candidate(bad)[0], f"Should reject: {bad_note}")
 
