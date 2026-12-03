@@ -1,0 +1,163 @@
+import type { Config, Context } from "@netlify/functions";
+import {
+  forwardToGas,
+  loadPipelineState,
+  nowMelbourneIso,
+  runSeekScout,
+  todayMelbourne
+} from "./_shared.mts";
+
+export default async (req: Request, context: Context) => {
+  const url = new URL(req.url);
+  const route = url.pathname.replace(/^\/api/, "") || "/";
+
+  if (req.method === "GET" && route === "/health") {
+    const { gasCfg, lastRun } = await loadPipelineState(context);
+    return Response.json({
+      ok: true,
+      mode: "netlify",
+      built_at: lastRun?.date || todayMelbourne(),
+      sheet_url: gasCfg?.sheet_url || "",
+      doc_url: gasCfg?.doc_url || ""
+    });
+  }
+
+  if (req.method === "GET" && route === "/data") {
+    const { active, listings, lastRun, gasCfg } = await loadPipelineState(context);
+    return Response.json({
+      ok: true,
+      mode: "netlify",
+      today: todayMelbourne(),
+      generated: nowMelbourneIso(),
+      active,
+      listings,
+      last_run: lastRun,
+      sheet_url: gasCfg?.sheet_url || "",
+      doc_url: gasCfg?.doc_url || ""
+    });
+  }
+
+  if (req.method === "POST") {
+    const body = (await req.json().catch(() => ({}))) as Record<string, any>;
+    const { store, active, archive, listings, lastRun, gasCfg } = await loadPipelineState(context);
+    const gasUrl = String(Netlify.env.get("GAS_URL") || gasCfg?.gas_url || "").trim();
+    const today = todayMelbourne();
+    const nowIso = nowMelbourneIso();
+
+    if (route === "/applications") {
+      const id = String(body.id || `n${Date.now().toString(36)}`);
+      const row = {
+        id,
+        listing_id: body.listing_id || "",
+        company: String(body.company || "").trim(),
+        role: String(body.role || "").trim(),
+        status: String(body.status || "applied"),
+        highest_stage: String(body.status || "applied"),
+        channel: String(body.channel || "direct"),
+        resume_variant: String(body.resume_variant || ""),
+        fit_score: body.fit_score ?? null,
+        url: String(body.url || ""),
+        notes: String(body.notes || ""),
+        created_at: today,
+        updated_at: nowIso,
+        age_days: 0
+      };
+      active.push(row);
+      await store.setJSON("active", active);
+      context.waitUntil(forwardToGas(gasUrl, { action: "apply", ...row }));
+      return Response.json({ ok: true, application: row });
+    }
+
+    if (route === "/applications/update") {
+      const id = String(body.id || "").trim();
+      if (!id) return Response.json({ ok: false, error: "missing id" }, { status: 400 });
+
+      if (body.archived === false) {
+        const aIdx = archive.findIndex((r) => r.id === id);
+        let row = aIdx >= 0 ? archive.splice(aIdx, 1)[0] : active.find((r) => r.id === id);
+        if (!row) return Response.json({ ok: false, error: "Application not found" }, { status: 404 });
+        delete row.archived;
+        delete row.archived_on;
+        delete row.archive_reason;
+        if (body.status) row.status = body.status;
+        if (body.notes !== undefined) row.notes = body.notes;
+        row.updated_at = nowIso;
+        if (!active.some((r) => r.id === id)) active.push(row);
+        await Promise.all([store.setJSON("active", active), store.setJSON("archive", archive)]);
+        context.waitUntil(forwardToGas(gasUrl, { action: "update", ...body }));
+        return Response.json({ ok: true, application: row });
+      }
+
+      const idx = active.findIndex((r) => r.id === id);
+      if (idx < 0) return Response.json({ ok: false, error: "Application not found" }, { status: 404 });
+      const row = { ...active[idx], ...body, updated_at: nowIso };
+      if (body.archived) {
+        row.archived = true;
+        row.archived_on = today;
+        active.splice(idx, 1);
+        archive.push(row);
+      } else {
+        active[idx] = row;
+      }
+      await Promise.all([store.setJSON("active", active), store.setJSON("archive", archive)]);
+      context.waitUntil(forwardToGas(gasUrl, { action: "update", ...body }));
+      return Response.json({ ok: true, application: row });
+    }
+
+    if (route === "/sync-ui") {
+      const ov = (body.ov || {}) as Record<string, any>;
+      let created = 0;
+      let updated = 0;
+      for (const [k, v] of Object.entries(ov)) {
+        if (!v || typeof v !== "object") continue;
+        const targetId = v.server_id || k;
+        const idx = active.findIndex((r) => r.id === targetId);
+        if (idx >= 0) {
+          if (v.status) active[idx].status = v.status;
+          if (v.note !== undefined) active[idx].notes = v.note;
+          if (v.followed_at) active[idx].followed_at = v.followed_at;
+          active[idx].updated_at = nowIso;
+          updated += 1;
+        } else if (v.company && v.role && !v.archived) {
+          active.push({
+            id: targetId,
+            company: v.company,
+            role: v.role,
+            status: v.status || "applied",
+            highest_stage: v.status || "applied",
+            channel: v.channel || "direct",
+            url: v.url || "",
+            notes: v.note || "",
+            created_at: v.applied_at || today,
+            updated_at: nowIso
+          });
+          created += 1;
+        }
+      }
+      await store.setJSON("active", active);
+      return Response.json({ ok: true, created, updated });
+    }
+
+    if (route === "/refresh") {
+      const scout = await runSeekScout(listings, active, 8);
+      const nextRun = {
+        ...lastRun,
+        date: today,
+        active: active.length,
+        seek: { ok: scout.errors.length === 0, total: scout.listings.length, added: scout.added.length, pruned: scout.pruned }
+      };
+      await Promise.all([
+        store.setJSON("listings", scout.listings),
+        store.setJSON("last_run", nextRun)
+      ]);
+      context.waitUntil(forwardToGas(gasUrl, { action: "refresh" }));
+      return Response.json({ ok: true, summary: { active: active.length, listings: scout.listings.length, added: scout.added.length } });
+    }
+  }
+
+  return Response.json({ ok: false, error: `Unknown route: ${route}` }, { status: 404 });
+};
+
+export const config: Config = {
+  path: "/api/*"
+};

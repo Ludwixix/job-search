@@ -16,6 +16,10 @@ venv/
 data/.openrouter_key
 data/refresh_launchd.log
 
+# Netlify local state & staged build output
+.netlify/
+deploy_netlify/
+
 # Generated bespoke documents and per-run state (rebuild, never commit)
 resumes/bespoke/
 data/bespoke_docs.json

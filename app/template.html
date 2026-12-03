@@ -1111,14 +1111,16 @@ async function probeServer(force = false) {
       srv.checked = true; srv.connected = false; srv.mode = 'static'; updateServerBadge(); return false;
     }
     const h = await r.json();
-    if (!h || h.ok !== true || h.mode !== 'local') {
+    if (!h || h.ok !== true || (h.mode !== 'local' && h.mode !== 'netlify')) {
       if (await probeGasBackend()) return true;
       srv.checked = true; srv.connected = false; srv.mode = 'static'; updateServerBadge(); return false;
     }
     srv.connected = true;
-    srv.mode = 'local';
+    srv.mode = h.mode;
     srv.checked = true;
     srv.built_at = h.built_at || null;
+    if (h.sheet_url) srv.sheet_url = h.sheet_url;
+    if (h.doc_url) srv.doc_url = h.doc_url;
     await refreshFromServerData();
     render();
     // Server is confirmed local: now the bespoke state can be fetched.
@@ -1222,7 +1224,7 @@ async function _doSyncAppUpdate(id, targetId, patch, seq) {
     } else {
       save();
     }
-    const dest = srv.mode === 'gas' ? 'Sheet & Doc' : 'Server';
+    const dest = srv.mode === 'gas' ? 'Sheet & Doc' : (srv.mode === 'netlify' ? 'Netlify Blobs' : 'Server');
     setVerifyIndicator('verified', `Verified · Saved to ${dest}`);
     return true;
   } catch (e) {
@@ -1382,6 +1384,9 @@ function updateServerBadge() {
     if (srv.connected && srv.mode === 'gas') {
       b.className = 'badge ok';
       b.innerHTML = '<span class="pulse-dot" aria-hidden="true"></span>☁️ Synced · Google Sheet + Doc';
+    } else if (srv.connected && srv.mode === 'netlify') {
+      b.className = 'badge ok';
+      b.innerHTML = '<span class="pulse-dot" aria-hidden="true"></span>🌐 Synced · Netlify Blobs';
     } else if (srv.connected) {
       b.className = 'badge ok';
       b.innerHTML = '<span class="pulse-dot" aria-hidden="true"></span>🟢 Synced · Local Server';
@@ -1914,7 +1919,7 @@ async function submitted(id) {
         if (!(S.active || []).some(a => a.id === appRow.id)) {
           S.active.push(appRow);
         }
-        setVerifyIndicator('verified', `Verified · Added to ${srv.mode === 'gas' ? 'Sheet & Doc' : 'Server'}`);
+        setVerifyIndicator('verified', `Verified · Added to ${srv.mode === 'gas' ? 'Sheet & Doc' : (srv.mode === 'netlify' ? 'Netlify Blobs' : 'Server')}`);
         render();
       }
     } catch (e) {
@@ -2191,7 +2196,7 @@ async function submitAddApp(ev) {
         }
         save();
         closeAddApp();
-        setVerifyIndicator('verified', `Verified · Added to ${srv.mode === 'gas' ? 'Sheet & Doc' : 'Server'}`);
+        setVerifyIndicator('verified', `Verified · Added to ${srv.mode === 'gas' ? 'Sheet & Doc' : (srv.mode === 'netlify' ? 'Netlify Blobs' : 'Server')}`);
         render();
         toast('Application added to pipeline');
         return;
@@ -3150,10 +3155,14 @@ function viewInsights() {
       </div>`
     : `<div class="card" id="workflow-panel">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-          <span class="badge ${srv.mode === 'gas' ? 'ok' : ''}">${srv.mode === 'gas' ? '☁️ Connected to Google Sheet' : '📦 Static / Offline Mode'}</span>
-          ${srv.mode === 'gas' && dirtyCount ? `<span class="badge warn">${dirtyCount} unsynced local edit(s)</span>` : ''}
-          <span class="sm mut">${srv.mode === 'gas' ? (srv.lastMsg ? esc(srv.lastMsg) : 'Auto-syncing Kanban moves &amp; notes to Google Sheet &amp; Doc') : 'Persisting clicks in <code>localStorage</code> + embedded snapshot'}</span>
+          <span class="badge ${srv.mode === 'gas' || srv.mode === 'netlify' ? 'ok' : ''}">${srv.mode === 'netlify' ? '🌐 Connected to Netlify Blobs' : (srv.mode === 'gas' ? '☁️ Connected to Google Sheet' : '📦 Static / Offline Mode')}</span>
+          ${(srv.mode === 'gas' || srv.mode === 'netlify') && dirtyCount ? `<span class="badge warn">${dirtyCount} unsynced local edit(s)</span>` : ''}
+          <span class="sm mut">${srv.mode === 'netlify' ? (srv.lastMsg ? esc(srv.lastMsg) : 'Persistent Netlify Blobs + twice-daily scheduled SEEK scout') : (srv.mode === 'gas' ? (srv.lastMsg ? esc(srv.lastMsg) : 'Auto-syncing Kanban moves &amp; notes to Google Sheet &amp; Doc') : 'Persisting clicks in <code>localStorage</code> + embedded snapshot')}</span>
         </div>
+        ${srv.mode === 'netlify' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <button type="button" class="btn pri sm" ${srv.busy ? 'disabled' : ''} onclick="syncUiToServer()">🔄 Sync Local Changes</button>
+          <button type="button" class="btn sm" ${srv.busy ? 'disabled' : ''} onclick="refreshPipelineServer()">🔍 Refresh SEEK &amp; Sync</button>
+        </div>` : ''}
         ${cloudSyncHtml}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;margin-bottom:10px">
           <button type="button" class="btn pri sm" onclick="exportData()">⬇ Export Progress JSON</button>

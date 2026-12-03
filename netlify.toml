@@ -1,0 +1,24 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  publish = "deploy_netlify"
+  command = "mkdir -p deploy_netlify && cp app/protected/index.html deploy_netlify/index.html"
+  [build.environment]
+    NODE_VERSION = "20"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = [
+    "data/applications.jsonl",
+    "data/listings.json",
+    "data/last_run.json",
+    "data/gas_config.json"
+  ]
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
