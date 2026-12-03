@@ -678,13 +678,14 @@ def main() -> None:
     html = html.replace("/*__STATE_START__*/null/*__STATE_END__*/", f"/*__STATE_START__*/{state_json}/*__STATE_END__*/")
     html = html.replace("/*__PDFS__*/{}", f"/*__PDFS__*/{pdfs_json}")
 
-    # Deterministic R2 guardrail gate BEFORE writing output HTML
+    # R2 guardrail check BEFORE writing output HTML.
+    # Per Sam 2026-12-04: guardrails are WARNINGS, not blockers - the build
+    # proceeds and violations are resolved afterwards (tracked in memory).
     violations = guardrail_check.validate_all(ROOT, html_text=html)
     if violations:
-        print(f"BUILD BLOCKED: {len(violations)} R2 guardrail violation(s):", file=sys.stderr)
+        print(f"BUILD WARNING: {len(violations)} R2 guardrail violation(s) (non-blocking, resolve later):", file=sys.stderr)
         for v in violations:
             print(f"  - {v}", file=sys.stderr)
-        sys.exit(1)
 
     out = ROOT / "app" / "command_center.html"
     out.write_text(html, encoding="utf-8")

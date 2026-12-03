@@ -769,8 +769,15 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
                     _scan_hospitality(ab_json, "S.answer_bank", violations)
                 for idx, item in enumerate(state.get("listings") or []):
                     lid = item.get("id", f"index-{idx}")
-                    item_text = json.dumps(item, ensure_ascii=False)
-                    _scan_forbidden(item_text, f"S.listings[{lid}]", violations)
+                    # Same own-fields rule as data/listings.json: the ad BODY
+                    # (description) is third-party content stating knockout
+                    # criteria (e.g. "must hold WWCC"), not a claim Sam makes.
+                    own_text = " ".join(
+                        str(item.get(k, "") or "")
+                        for k in ("company", "role", "title", "notes", "pay", "type",
+                                  "location", "apply_url", "apply_label", "channel_type")
+                    )
+                    _scan_forbidden(own_text, f"S.listings[{lid}]", violations)
                     _scan_hospitality(
                         " ".join(str(item.get(k, "") or "") for k in ("company", "role", "notes", "gaps")),
                         f"S.listings[{lid}]",

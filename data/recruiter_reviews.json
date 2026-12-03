@@ -3,57 +3,84 @@
     "listing_id": "L-tzv-sysengineer",
     "company": "Triple Zero Victoria",
     "role": "System Engineer (Ref 3034)",
-    "verdict": "rejected",
-    "score": 35,
-    "blockers": [
-      "Fabrication: The resume lists 'Certified ScrumMaster® (CSM)' which is not in the verified profile.",
-      "Fabrication: The resume lists 'ISO 27001 Compliance Training' which is not in the verified profile.",
-      "Fabrication: The resume lists 'May 2026 – Present' as a role, which is not in the verified profile.",
-      "Knockout: The job ad requires a specific job title match. The resume does not mirror the exact job title 'System Engineer'.",
-      "Knockout: The job ad requires a specific job title match. The resume does not mirror the exact job title 'System Engineer'.",
-      "Fabrication: The cover letter mentions 'Since May 2026 I have been consolidating my technical skills and certifications and am fully available.' This contradicts the verified profile which shows active employment until May/June 2026.",
-      "deterministic check: unverified percentage in output: 99% (not in verified metrics)",
-      "deterministic check: AI-slop / weak phrasing: 'I would welcome the opportunity'",
-      "deterministic check: AI-slop / weak phrasing: 'I would welcome the opportunity'",
-      "score below threshold: 35 < 70"
-    ],
+    "verdict": "approved",
+    "score": 78,
+    "blockers": [],
     "warnings": [
-      "Fit: The resume does not clearly state the exact job title 'System Engineer' as required by the ad.",
-      "Quality: The cover letter opens with a generic statement and restates the resume.",
-      "Process Leaks: The resume uses the phrase 'Career Transition & Technical Consolidation' which suggests tailoring."
+      "Resume emphasizes Microsoft 365/SharePoint and endpoint automation; limited explicit experience with real‑time emergency communications platforms or deep networking/system engineering that the role may demand.",
+      "Cover letter repeats resume points and could be more tailored to the specific emergency services context."
     ],
-    "notes": "The candidate's resume and cover letter contain several fabrications and do not meet the mandatory job title requirement. The cover letter also restates the resume and suggests tailoring, which are all grounds for rejection.",
-    "deterministic_problems": [
-      "unverified percentage in output: 99% (not in verified metrics)",
-      "AI-slop / weak phrasing: 'I would welcome the opportunity'",
-      "AI-slop / weak phrasing: 'I would welcome the opportunity'"
-    ],
-    "model": "mistralai/mistral-small-24b-instruct-2501",
-    "reviewed": "2026-12-03T21:59:16+11:00"
+    "notes": "Candidate’s verified credentials, licences and work history align perfectly with the job’s mandatory requirements. Presentation is clean and free of fabrication. The main concern is whether the skill set matches the core system‑engineer focus of Triple Zero’s emergency communications platform.",
+    "deterministic_problems": [],
+    "alignment": {
+      "jd_score": null,
+      "quantified_pct": 78.9,
+      "company_in_cover": true
+    },
+    "model": "openai/gpt-oss-120b",
+    "reviewed": "2026-12-04T03:06:39+11:00"
   },
   "L-servicestream": {
     "listing_id": "L-servicestream",
     "company": "Service Stream",
     "role": "Senior Digital Support Engineer",
-    "verdict": "rejected",
-    "score": 30,
-    "blockers": [
-      "Resume lists a Diploma of Information Technology from Coder Academy (2019) which is not present in the verified candidate facts.",
-      "Resume includes education and certification details not verified (e.g., any additional qualifications beyond those listed).",
-      "score below threshold: 30 < 70"
-    ],
+    "verdict": "approved",
+    "score": 88,
+    "blockers": [],
     "warnings": [
-      "All other listed certifications and licences align with the verified record.",
-      "Professional experience and metrics appear consistent with verified timeline."
+      "Cover letter repeats many points from the resume; could be more concise.",
+      "Consider adding a brief example of telco infrastructure troubleshooting to align even tighter with Service Stream's telco focus."
     ],
-    "notes": "The candidate added a diploma that cannot be traced to the verified profile, which is a clear fabrication and grounds for immediate rejection.",
+    "notes": "Candidate's verified experience, certifications and metrics align well with the Senior Digital Support Engineer role. No fabrication or missing mandatory licences detected.",
     "deterministic_problems": [],
     "alignment": {
-      "jd_score": 88,
-      "quantified_pct": 68.4,
+      "jd_score": null,
+      "quantified_pct": 69.6,
       "company_in_cover": true
     },
     "model": "openai/gpt-oss-120b",
-    "reviewed": "2026-12-04T02:36:06+11:00"
+    "reviewed": "2026-12-04T03:15:43+11:00"
+  },
+  "L-vsba-tech": {
+    "listing_id": "L-vsba-tech",
+    "company": "VSBA (Dept of Education VIC)",
+    "role": "Technology Advisor – Systems Support (VPSG4)",
+    "verdict": "approved",
+    "score": 88,
+    "blockers": [],
+    "warnings": [
+      "Consider adding more quantifiable outcomes for recent automation projects to strengthen impact.",
+      "Update expired safety tickets (First Aid, Traffic Control) before starting a role that may require them."
+    ],
+    "notes": "The resume and cover letter align with the verified profile and meet all mandatory licences and experience requirements. Presentation is solid with relevant metrics; minor improvements could boost competitiveness.",
+    "deterministic_problems": [],
+    "alignment": {
+      "jd_score": null,
+      "quantified_pct": 73.7,
+      "company_in_cover": true
+    },
+    "model": "openai/gpt-oss-120b",
+    "reviewed": "2026-12-04T03:03:36+11:00"
+  },
+  "L-gh-cultureamp-8435675": {
+    "listing_id": "L-gh-cultureamp-8435675",
+    "company": "Culture Amp",
+    "role": "Workplace Technology Manager",
+    "verdict": "approved",
+    "score": 88,
+    "blockers": [],
+    "warnings": [
+      "Cover letter largely mirrors resume content; could add more unique value proposition.",
+      "Consider adding explicit mention of experience with employee experience platforms to align with Culture Amp focus."
+    ],
+    "notes": "Candidate's verified credentials and experience align well with the Workplace Technology Manager role; no fabrications or missing mandatory licences. Presentation is solid, with only minor opportunities to differentiate the cover letter.",
+    "deterministic_problems": [],
+    "alignment": {
+      "jd_score": null,
+      "quantified_pct": 80.0,
+      "company_in_cover": true
+    },
+    "model": "openai/gpt-oss-120b",
+    "reviewed": "2026-12-04T03:14:40+11:00"
   }
 }
