@@ -120,6 +120,10 @@ STALE_JOB_SECONDS = 900
 COVER_MIN_WORDS, COVER_MAX_WORDS = 230, 400
 MAX_COVER_RETRIES = 2
 MAX_RESUME_RETRIES = 1
+# Recruiter-rejection self-heal budget: after this many corrective rewrite
+# attempts the job stops and parks as "pending_approval". Prevents an
+# unfixable doc from burning tokens in a rewrite loop.
+MAX_RECRUITER_RETRIES = 2
 
 
 class BespokeError(RuntimeError):
@@ -1433,19 +1437,63 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             recruiter = {"verdict": "skipped", "error": str(exc)[:300]}
 
         # Self-healing loop: on a recruiter rejection with fixable blockers,
-        # stage ONE corrective rewrite in cand_docs, validate it cleanly,
+        # stage corrective rewrites in cand_docs, validate them cleanly,
         # re-review, and commit docs = cand_docs only if validation succeeds.
-        if recruiter.get("verdict") == "rejected" and recruiter.get("blockers"):
+        # Bounded by MAX_RECRUITER_RETRIES so an unfixable doc stops instead of
+        # burning tokens in an endless rewrite-review loop.
+        recruiter_retries = 0
+        while (recruiter.get("verdict") == "rejected"
+               and recruiter.get("blockers")
+               and recruiter_retries < MAX_RECRUITER_RETRIES):
+            recruiter_retries += 1
             fixable = [b for b in recruiter["blockers"]
                        if "score below threshold" not in b]
-            if fixable:
-                try:
-                    cand_docs = dict(docs)
-                    retry_result = result
-                    resume_blockers, cover_blockers = _classify_recruiter_blockers(
-                        fixable, cand_docs, listing=listing
+            if not fixable:
+                break
+            try:
+                cand_docs = dict(docs)
+                retry_result = result
+                resume_blockers, cover_blockers = _classify_recruiter_blockers(
+                    fixable, cand_docs, listing=listing
+                )
+                if cover_blockers and not resume_blockers:
+                    cand_docs["cover_letter_markdown"] = _write_cover_letter(
+                        orc,
+                        model["id"],
+                        listing,
+                        profile,
+                        cand_docs.get("resume_markdown", ""),
+                        api_key=api_key,
+                        fix_problems=cover_blockers[:10],
+                        previous_draft=cand_docs.get("cover_letter_markdown", ""),
                     )
-                    if cover_blockers and not resume_blockers:
+                else:
+                    target_blockers = resume_blockers or fixable
+                    fix = (
+                        "A recruiter reviewer REJECTED your resume with these blockers:\n- "
+                        + "\n- ".join(target_blockers[:10])
+                        + "\n\nRewrite, fixing every blocker. Keep every fact, date, "
+                        "employer and metric identical to the verified profile. "
+                        "Return the same JSON object only."
+                    )
+                    retry_result = orc.chat(
+                        [{"role": "system", "content": SYSTEM_PROMPT},
+                         {"role": "user", "content": build_prompt(listing, profile)},
+                         {"role": "assistant", "content": json.dumps(cand_docs, ensure_ascii=False)},
+                         {"role": "user", "content": fix}],
+                        model=model["id"], json_mode=True, max_tokens=12000,
+                        temperature=0.25, reasoning_effort="low", key=api_key,
+                    )
+                    rewritten = _parse_json_dict(
+                        retry_result["text"], "post-rejection rewrite did not return JSON"
+                    )
+                    new_resume = (rewritten.get("resume_markdown") or "").strip()
+                    if not new_resume:
+                        raise BespokeError("post-rejection rewrite returned empty resume_markdown")
+                    cand_docs["resume_markdown"] = rewritten["resume_markdown"]
+                    if rewritten.get("tailoring_notes"):
+                        cand_docs["tailoring_notes"] = rewritten["tailoring_notes"]
+                    if cover_blockers:
                         cand_docs["cover_letter_markdown"] = _write_cover_letter(
                             orc,
                             model["id"],
@@ -1454,88 +1502,54 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                             cand_docs.get("resume_markdown", ""),
                             api_key=api_key,
                             fix_problems=cover_blockers[:10],
-                            previous_draft=cand_docs.get("cover_letter_markdown", ""),
+                            previous_draft=docs.get("cover_letter_markdown", ""),
                         )
                     else:
-                        target_blockers = resume_blockers or fixable
-                        fix = (
-                            "A recruiter reviewer REJECTED your resume with these blockers:\n- "
-                            + "\n- ".join(target_blockers[:10])
-                            + "\n\nRewrite, fixing every blocker. Keep every fact, date, "
-                            "employer and metric identical to the verified profile. "
-                            "Return the same JSON object only."
-                        )
-                        retry_result = orc.chat(
-                            [{"role": "system", "content": SYSTEM_PROMPT},
-                             {"role": "user", "content": build_prompt(listing, profile)},
-                             {"role": "assistant", "content": json.dumps(cand_docs, ensure_ascii=False)},
-                             {"role": "user", "content": fix}],
-                            model=model["id"], json_mode=True, max_tokens=12000,
-                            temperature=0.25, reasoning_effort="low", key=api_key,
-                        )
-                        rewritten = _parse_json_dict(
-                            retry_result["text"], "post-rejection rewrite did not return JSON"
-                        )
-                        new_resume = (rewritten.get("resume_markdown") or "").strip()
-                        if not new_resume:
-                            raise BespokeError("post-rejection rewrite returned empty resume_markdown")
-                        cand_docs["resume_markdown"] = rewritten["resume_markdown"]
-                        if rewritten.get("tailoring_notes"):
-                            cand_docs["tailoring_notes"] = rewritten["tailoring_notes"]
-                        if cover_blockers:
-                            cand_docs["cover_letter_markdown"] = _write_cover_letter(
-                                orc,
-                                model["id"],
-                                listing,
-                                profile,
-                                cand_docs.get("resume_markdown", ""),
-                                api_key=api_key,
-                                fix_problems=cover_blockers[:10],
-                                previous_draft=docs.get("cover_letter_markdown", ""),
-                            )
-                        else:
-                            cand_docs["cover_letter_markdown"] = docs.get("cover_letter_markdown", "")
+                        cand_docs["cover_letter_markdown"] = docs.get("cover_letter_markdown", "")
 
+                cand_docs = _localize_docs(cand_docs)
+                post_classified = validate_classified(cand_docs, listing=listing)
+                if (
+                    post_classified["cover"]
+                    and not post_classified["resume"]
+                    and not post_classified["shared"]
+                ):
+                    cand_docs["cover_letter_markdown"] = _write_cover_letter(
+                        orc,
+                        model["id"],
+                        listing,
+                        profile,
+                        cand_docs.get("resume_markdown", ""),
+                        api_key=api_key,
+                        fix_problems=post_classified["cover"],
+                        previous_draft=cand_docs.get("cover_letter_markdown", ""),
+                    )
                     cand_docs = _localize_docs(cand_docs)
-                    post_classified = validate_classified(cand_docs, listing=listing)
-                    if (
-                        post_classified["cover"]
-                        and not post_classified["resume"]
-                        and not post_classified["shared"]
-                    ):
-                        cand_docs["cover_letter_markdown"] = _write_cover_letter(
-                            orc,
-                            model["id"],
-                            listing,
-                            profile,
-                            cand_docs.get("resume_markdown", ""),
-                            api_key=api_key,
-                            fix_problems=post_classified["cover"],
-                            previous_draft=cand_docs.get("cover_letter_markdown", ""),
-                        )
-                        cand_docs = _localize_docs(cand_docs)
-                    post_problems = validate(cand_docs, listing=listing)
-                    if post_problems:
-                        raise BespokeError(
-                            "post-rejection rewrite failed validation: " + "; ".join(post_problems)
-                        )
-                    verdict = ra.review_docs(listing, cand_docs.get("resume_markdown", ""),
-                                             cand_docs.get("cover_letter_markdown", ""),
-                                             model_id=None, api_key=api_key)
-                    docs = cand_docs
-                    result = retry_result
-                    recruiter = {"verdict": verdict["verdict"], "score": verdict["score"],
-                                 "blockers": verdict["blockers"], "warnings": verdict["warnings"],
-                                 "retried": True}
-                    reviews = ra.load_reviews()
-                    reviews[str(listing_id)] = {"listing_id": str(listing_id),
-                                                "company": listing.get("company", ""),
-                                                "role": listing.get("role") or listing.get("title", ""),
-                                                **verdict}
-                    ra.save_reviews(reviews)
-                    ra._write_review_file(listing_id, verdict)
-                except Exception as exc:  # noqa: BLE001 - keep the original validated docs & verdict
-                    recruiter["retry_error"] = str(exc)[:300]
+                post_problems = validate(cand_docs, listing=listing)
+                if post_problems:
+                    raise BespokeError(
+                        "post-rejection rewrite failed validation: " + "; ".join(post_problems)
+                    )
+                verdict = ra.review_docs(listing, cand_docs.get("resume_markdown", ""),
+                                         cand_docs.get("cover_letter_markdown", ""),
+                                         model_id=None, api_key=api_key)
+                docs = cand_docs
+                result = retry_result
+                recruiter = {"verdict": verdict["verdict"], "score": verdict["score"],
+                             "blockers": verdict["blockers"], "warnings": verdict["warnings"],
+                             "retried": True}
+                reviews = ra.load_reviews()
+                reviews[str(listing_id)] = {"listing_id": str(listing_id),
+                                            "company": listing.get("company", ""),
+                                            "role": listing.get("role") or listing.get("title", ""),
+                                            **verdict}
+                ra.save_reviews(reviews)
+                ra._write_review_file(listing_id, verdict)
+            except Exception as exc:  # noqa: BLE001 - keep the original validated docs & verdict
+                recruiter["retry_error"] = str(exc)[:300]
+                break  # a broken retry must not loop again on the same failure
+        if recruiter_retries >= MAX_RECRUITER_RETRIES and recruiter.get("verdict") == "rejected":
+            recruiter["retry_budget_exhausted"] = True
         approved = recruiter.get("verdict") == "approved"
 
         alignment = analyze_alignment(docs, listing)
@@ -1586,6 +1600,8 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
             "recruiter_verdict": recruiter.get("verdict", "skipped"),
             "recruiter_score": recruiter.get("score"),
             "recruiter_blockers": (recruiter.get("blockers") or [])[:10],
+            "recruiter_retries": recruiter_retries,
+            "retry_budget_exhausted": recruiter.get("retry_budget_exhausted", False),
             "upload_error": upload_error,
             "model": model_used,
             "usage": result.get("usage", {}),
