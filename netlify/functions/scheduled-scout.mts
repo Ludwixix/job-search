@@ -6,6 +6,7 @@ import {
   runSeekScout,
   todayMelbourne
 } from "./_shared.mts";
+import { pruneExpiredOneDriveDocs } from "./_onedrive.mts";
 
 export default async (req: Request, context: Context) => {
   const { store, active, listings, lastRun, gasCfg } = await loadPipelineState(context);
@@ -28,6 +29,11 @@ export default async (req: Request, context: Context) => {
     store.setJSON("listings", scout.listings),
     store.setJSON("last_run", nextRun)
   ]);
+
+  const prunedOneDrive = await pruneExpiredOneDriveDocs(store);
+  if (prunedOneDrive > 0) {
+    console.log(`Pruned ${prunedOneDrive} expired OneDrive doc(s) (>7 days).`);
+  }
 
   const gasUrl = String(Netlify.env.get("GAS_URL") || gasCfg?.gas_url || "").trim();
   if (gasUrl) {

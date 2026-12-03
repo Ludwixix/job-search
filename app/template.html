@@ -2852,16 +2852,27 @@ function viewQueue() {
     ${done.length ? '<h2>Submitted via this page</h2>' + done.map(l => `<div class="card sm" style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">✅ ${esc(l.company)} – ${esc(l.role)} <span class="mut">${esc(l.created_at)} · ${esc(l.channel)}</span> <button type="button" class="btn sm" onclick="undo(${jsArg(l.id.slice(2))})">undo</button></div>`).join('') : ''}`;
 }
 
-// ---- Bespoke docs (OpenRouter -> PDF -> Drive) -------------------------
-let bespokeState = Object.assign({}, (S && S.bespoke_docs) || {});
+// ---- Customized application docs (OpenRouter -> PDF -> Blobs + OneDrive) -
+const BESPOKE_CACHE_KEY = 'jcc_bespoke_cache';
+function loadBespokeCache() {
+  try {
+    const raw = localStorage.getItem(BESPOKE_CACHE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) { return {}; }
+}
+function saveBespokeCache(map) {
+  try { localStorage.setItem(BESPOKE_CACHE_KEY, JSON.stringify(map || {})); } catch (e) {}
+}
+let bespokeState = Object.assign({}, loadBespokeCache(), (S && S.bespoke_docs) || {});
 let bespokePoll = null;
 
 function bespokeFileUrl(lid, b, kind) {
   const ids = (b && b.drive_file_ids) || {};
   const fid = kind === 'cover_letter' ? ids.cover_letter : ids.resume;
   if (fid) return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fid)}`;
-  const hasLocal = kind === 'cover_letter' ? Boolean(b && b.cover_pdf) : Boolean(b && b.resume_pdf);
-  if (hasLocal && srv.connected && (srv.mode === 'local' || srv.mode === 'netlify')) {
+  const hasStored = kind === 'cover_letter' ? Boolean(b && b.cover_pdf) : Boolean(b && b.resume_pdf);
+  const canApi = (srv && srv.connected && (srv.mode === 'local' || srv.mode === 'netlify')) || location.protocol.startsWith('http');
+  if (hasStored && canApi) {
     return `/api/bespoke/file?listing_id=${encodeURIComponent(lid)}&kind=${encodeURIComponent(kind)}`;
   }
   return '';
@@ -2897,10 +2908,14 @@ function bespokePill(l) {
     return `<button type="button" class="job-pill bad" onclick="event.stopPropagation();makeBespoke(${jsArg(l.id)}, true)" title="${tip}">🤖 Rejected — regenerate</button>`;
   }
   if (st === 'ready') {
-    const href = bespokeFileUrl(l.id, b, 'resume') || bespokeFileUrl(l.id, b, 'cover_letter');
+    const resHref = bespokeFileUrl(l.id, b, 'resume');
+    const covHref = bespokeFileUrl(l.id, b, 'cover_letter');
     const badge = bespokeVerdictBadge(b);
-    if (href) {
-      return `<a class="job-pill ok" href="${href}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download your customized application docs (resume + cover letter)">⬇ Customized Docs</a>${badge}`;
+    const odNote = b.onedrive_status === 'saved' && b.onedrive_expires_at
+      ? `<span class="job-pill" title="Saved to OneDrive (auto-deletes after 7 days: ${esc(b.onedrive_expires_at.slice(0, 10))})">☁ OneDrive 7d</span>`
+      : '';
+    if (resHref || covHref) {
+      return `${resHref ? `<a class="job-pill ok" href="${resHref}" download target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download customized Resume PDF">⬇ Resume PDF</a>` : ''}${covHref ? `<a class="job-pill ok" href="${covHref}" download target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Download customized Cover Letter PDF">⬇ Cover PDF</a>` : ''}${odNote}${badge}`;
     }
     return `<span class="job-pill ok" title="Generated locally — open via local server or sync to Drive to download">✓ Customized Docs Ready (Local)</span>${badge}`;
   }
@@ -3000,14 +3015,16 @@ function announceTransitions(prev, next) {
 }
 
 async function loadBespokeState() {
-  if (!srv.connected || (srv.mode !== 'local' && srv.mode !== 'netlify')) return;
+  const canApi = (srv && srv.connected && (srv.mode === 'local' || srv.mode === 'netlify')) || location.protocol.startsWith('http');
+  if (!canApi) return;
   try {
-    const r = await fetch('/api/bespoke/status');
+    const r = await fetch('/api/bespoke/status', { cache: 'no-store' });
     if (!r.ok) return;
     const d = await r.json();
-    const next = d.docs || {};
+    const next = Object.assign({}, bespokeState, d.docs || {});
     announceTransitions(bespokeState, next);
     bespokeState = next;
+    saveBespokeCache(bespokeState);
     // Stop polling once nothing is in flight, so an idle tab stays quiet.
     const busy = Object.values(bespokeState).some(v => v && (v.status === 'generating' || v.status === 'started'));
     if (!busy && bespokePoll) { clearInterval(bespokePoll); bespokePoll = null; }
@@ -3018,9 +3035,9 @@ async function loadBespokeState() {
 }
 
 function repaintCurrentView() {
-  const active = document.querySelector('#nav button.active');
+  const active = document.querySelector('#nav button.on, #nav button.active');
   const label = active ? active.textContent.trim() : '';
-  if (/Apply queue/i.test(label) && typeof viewQueue === 'function') {
+  if ((tab === 'queue' || /Apply queue/i.test(label)) && typeof viewQueue === 'function') {
     const main = document.querySelector('#main') || document.querySelector('main');
     if (main) main.innerHTML = viewQueue();
     return;
@@ -3042,6 +3059,7 @@ async function makeBespoke(id, force) {
   }
   ensureNotifyPermission();
   bespokeState[String(id)] = { status: 'generating' };
+  saveBespokeCache(bespokeState);
   if (typeof render === 'function') render();
   try {
     const r = await fetch('/api/bespoke', {

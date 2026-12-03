@@ -1,8 +1,15 @@
-import type { Config, Context } from "@netlify/functions";
+import type { Context } from "@netlify/functions";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import fs from "node:fs";
 import path from "node:path";
 import { getPipelineStore, loadPipelineState, nowMelbourneIso } from "./_shared.mts";
+import { isOneDriveConfigured, uploadPdfToOneDrive } from "./_onedrive.mts";
+
+async function upsertBespokeDoc(store: any, listingId: string, record: Record<string, any>) {
+  const latest = ((await store.get("bespoke_docs", { type: "json" })) as Record<string, any>) || {};
+  latest[listingId] = record;
+  await store.setJSON("bespoke_docs", latest);
+}
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MODEL = "anthropic/claude-sonnet-4.5";
@@ -138,35 +145,29 @@ export default async (req: Request, context: Context) => {
   }
 
   const store = getPipelineStore(context);
-  const bespokeMap = ((await store.get("bespoke_docs", { type: "json" })) as Record<string, any>) || {};
-  const apiKey = String(Netlify.env.get("OPENROUTER_API_KEY") || "").trim();
-
   if (!apiKey) {
-    bespokeMap[listingId] = {
+    await upsertBespokeDoc(store, listingId, {
       listing_id: listingId,
       status: "failed",
       error: "Set OPENROUTER_API_KEY in Netlify Site configuration -> Environment variables (Functions scope), then retry."
-    };
-    await store.setJSON("bespoke_docs", bespokeMap);
+    });
     return;
   }
 
   const { listings } = await loadPipelineState(context);
   const listing = listings.find((l) => String(l.id) === listingId);
   if (!listing) {
-    bespokeMap[listingId] = { listing_id: listingId, status: "failed", error: `Listing ${listingId} not found` };
-    await store.setJSON("bespoke_docs", bespokeMap);
+    await upsertBespokeDoc(store, listingId, { listing_id: listingId, status: "failed", error: `Listing ${listingId} not found` });
     return;
   }
 
-  bespokeMap[listingId] = {
+  await upsertBespokeDoc(store, listingId, {
     listing_id: listingId,
     company: listing.company,
     role: listing.role,
     status: "generating",
     started: nowMelbourneIso()
-  };
-  await store.setJSON("bespoke_docs", bespokeMap);
+  });
 
   try {
     const profileText = readMasterProfile();
@@ -204,7 +205,29 @@ export default async (req: Request, context: Context) => {
       store.set(`bespoke_pdf:${listingId}:cover_letter`, new Blob([covPdfBytes], { type: "application/pdf" }))
     ]);
 
-    bespokeMap[listingId] = {
+    const safeSlug = `${listing.company || "Company"}_${listing.role || listingId}`
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 60);
+    let onedriveStatus = "not_configured";
+    let onedriveError = "";
+    const onedriveFiles: Record<string, any> = {};
+    if (isOneDriveConfigured()) {
+      try {
+        const [resOd, covOd] = await Promise.all([
+          uploadPdfToOneDrive(`Sam_Ludwig_Resume_${safeSlug}_${listingId}.pdf`, resPdfBytes),
+          uploadPdfToOneDrive(`Sam_Ludwig_Cover_Letter_${safeSlug}_${listingId}.pdf`, covPdfBytes)
+        ]);
+        onedriveFiles.resume = resOd;
+        onedriveFiles.cover_letter = covOd;
+        onedriveStatus = "saved";
+      } catch (odErr) {
+        onedriveStatus = "failed";
+        onedriveError = String(odErr);
+      }
+    }
+
+    await upsertBespokeDoc(store, listingId, {
       listing_id: listingId,
       company: listing.company,
       role: listing.role,
@@ -214,19 +237,21 @@ export default async (req: Request, context: Context) => {
       resume_pdf: `netlify-blobs:${listingId}:resume`,
       cover_pdf: `netlify-blobs:${listingId}:cover_letter`,
       tailoring_notes: String(out.parsed?.tailoring_notes || ""),
-      drive_file_ids: {}
-    };
-    await store.setJSON("bespoke_docs", bespokeMap);
+      drive_file_ids: {},
+      onedrive_status: onedriveStatus,
+      onedrive_error: onedriveError || undefined,
+      onedrive_files: onedriveFiles,
+      onedrive_expires_at: onedriveFiles.resume?.expiresAt || undefined
+    });
   } catch (err) {
-    bespokeMap[listingId] = {
+    await upsertBespokeDoc(store, listingId, {
       listing_id: listingId,
       company: listing.company,
       role: listing.role,
       status: "failed",
       finished: nowMelbourneIso(),
       error: String(err)
-    };
-    await store.setJSON("bespoke_docs", bespokeMap);
+    });
   }
 };
 

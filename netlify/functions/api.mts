@@ -6,6 +6,7 @@ import {
   runSeekScout,
   todayMelbourne
 } from "./_shared.mts";
+import { pruneExpiredOneDriveDocs } from "./_onedrive.mts";
 
 export default async (req: Request, context: Context) => {
   const url = new URL(req.url);
@@ -26,6 +27,18 @@ export default async (req: Request, context: Context) => {
     const { store } = await loadPipelineState(context);
     const docs = ((await store.get("bespoke_docs", { type: "json" })) as Record<string, any>) || {};
     return Response.json({ ok: true, docs });
+  }
+
+  if (req.method === "GET" && route === "/seek/status") {
+    const { lastRun } = await loadPipelineState(context);
+    const seek = lastRun?.seek || {};
+    return Response.json({
+      ok: true,
+      running: false,
+      last_run: lastRun?.date || todayMelbourne(),
+      seek,
+      output: seek.total != null ? `SEEK: ${seek.total} total, +${seek.added || 0} new, ${seek.pruned || 0} pruned` : ""
+    });
   }
 
   if (req.method === "GET" && route === "/bespoke/file") {
@@ -230,6 +243,22 @@ export default async (req: Request, context: Context) => {
       return Response.json({ ok: true, created, updated });
     }
 
+    if (route === "/seek/run") {
+      const scout = await runSeekScout(listings, active, 8);
+      const nextRun = {
+        ...lastRun,
+        date: today,
+        updated_at: nowIso,
+        active: active.length,
+        seek: { ok: scout.errors.length === 0, total: scout.listings.length, added: scout.added.length, pruned: scout.pruned }
+      };
+      await Promise.all([
+        store.setJSON("listings", scout.listings),
+        store.setJSON("last_run", nextRun)
+      ]);
+      return Response.json({ ok: true, running: false, total: scout.listings.length, added: scout.added.length, pruned: scout.pruned });
+    }
+
     if (route === "/refresh") {
       const scout = await runSeekScout(listings, active, 8);
       const nextRun = {
@@ -242,6 +271,7 @@ export default async (req: Request, context: Context) => {
         store.setJSON("listings", scout.listings),
         store.setJSON("last_run", nextRun)
       ]);
+      context.waitUntil(pruneExpiredOneDriveDocs(store));
       context.waitUntil(forwardToGas(gasUrl, { action: "refresh" }));
       return Response.json({ ok: true, summary: { active: active.length, listings: scout.listings.length, added: scout.added.length } });
     }
