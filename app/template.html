@@ -849,8 +849,9 @@ header.topbar::after{display:none}
   letter-spacing:.08em;opacity:0;transition:opacity .12s linear}
 .swipe-stamp.rej{color:var(--bad);transform:rotate(-12deg)}
 .swipe-stamp.acc{color:var(--ok);transform:rotate(12deg)}
-.swipe-acts{display:flex;gap:8px}
-.swipe-acts .btn{flex:1;justify-content:center}
+.swipe-acts{display:flex;gap:8px;flex:0 0 auto;padding:8px 0 calc(8px + env(safe-area-inset-bottom));
+  margin-top:auto;flex-wrap:wrap}
+.swipe-acts .btn{flex:1;justify-content:center;min-height:44px}
 .swipe-done{margin:auto;max-width:460px;text-align:center;padding:18px}
 .swipe-prog{height:4px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 0 6px}
 .swipe-prog>div{height:100%;background:var(--ok);transition:width .2s ease-out}
@@ -2579,6 +2580,7 @@ function openJob(id) {
 const SWIPE_DECIDE_PX = 90;    // horizontal travel that counts as a decision
 let swipeIdx = 0;
 let swipeHistory = [];         // undo stack: [{id, decision, prevCategory, wasMatched}, ...]
+let swipeCardMemo = {};        // HTML cache: {listing_id: html, ...}
 let swipeLayerEl = null;
 let swipeSheetEl = null;
 let swipeFabEl = null;
@@ -2635,7 +2637,7 @@ function swipeCardBody(l) {
     ${l.knockout_warning ? `<div class="kobox sm" style="margin:4px 0">🚫 <b>Knockout:</b> ${esc(l.knockout_warning)}</div>` : ''}`;
 }
 
-function swipeCardHtml(l) {
+function _swipeCardHtmlGen(l) {
   const reqs = ((l.ad_meta || {}).key_requirements || []).slice(0, 3);
   const reqChips = reqs.map(r => {
     const t = String(r).trim();
@@ -2667,6 +2669,19 @@ function swipeCardHtml(l) {
     ${summary ? `<p class="swipe-summary">${esc(summary.slice(0, 320))}${summary.length > 320 ? '…' : ''}</p>` : ''}
     ${l.knockout_warning ? `<div class="swipe-warning">🚫 Knockout: ${esc(l.knockout_warning)}</div>` : ''}
     <div class="swipe-footer">📋 Tap for full ad</div>`;
+}
+
+function swipeCardHtml(l) {
+  if (!l) return '';
+  const memoKey = String(l.id);
+  if (swipeCardMemo[memoKey]) return swipeCardMemo[memoKey];
+  const html = _swipeCardHtmlGen(l);
+  if (Object.keys(swipeCardMemo).length > 50) {
+    const oldestKey = Object.keys(swipeCardMemo)[0];
+    delete swipeCardMemo[oldestKey];
+  }
+  swipeCardMemo[memoKey] = html;
+  return html;
 }
 
 function ensureSwipeEls() {
@@ -2742,6 +2757,7 @@ function renderSwipeDeck() {
     </div>
     <div class="swipe-stage" id="swipe-stage">
       ${next ? `<div class="swipe-card peek" aria-hidden="true">${swipeCardHtml(next)}</div>` : ''}
+      ${pool[swipeIdx + 2] ? `<div class="swipe-card peek" style="content-visibility:auto" aria-hidden="true">${swipeCardHtml(pool[swipeIdx + 2])}</div>` : ''}
       <div class="swipe-card" id="swipe-card" data-listing-id="${esc(cur.id)}"
            role="group" aria-label="${esc(cur.company)} – ${esc(cur.role)}">${swipeCardHtml(cur)}</div>
     </div>
