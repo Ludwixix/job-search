@@ -1,5 +1,5 @@
 {
- "date": "2026-12-04",
+ "date": "2026-12-05",
  "active": 16,
  "archived_now": 0,
  "archive_total": 303,
@@ -25,18 +25,17 @@
  },
  "enrich": {
   "ok": true,
-  "total": 332,
-  "touched": 36,
+  "total": 349,
+  "touched": 28,
   "filled": {
-   "fit": 36,
-   "resume_pdf": 7,
-   "ats_platform": 28,
-   "priority_tier": 28,
+   "fit": 28,
+   "priority_tier": 12,
+   "ats_platform": 12,
+   "relevance_score": 8,
    "track": 7,
-   "relevance_score": 20,
-   "ad_meta": 9,
-   "semantic_match": 14,
-   "closes": 1
+   "resume_pdf": 7,
+   "semantic_match": 2,
+   "ad_meta": 1
   },
   "dry_run": false
  },
