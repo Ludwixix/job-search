@@ -41,6 +41,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import dedupe  # noqa: E402
+import pay_parse  # noqa: E402
+
 LISTINGS_FILE = ROOT / "data" / "listings.json"
 CACHE_FILE = ROOT / "data" / "ad_cache.json"
 PREFS_FILE = ROOT / "memory" / "user_preferences.json"
@@ -387,11 +390,9 @@ def merge_listings(existing: list[dict], candidates: list[dict],
     for c in candidates:
         hint = c["id_hint"]
         ad = ads.get(c["source_id"], {})
-        if hint not in by_hint and c.get("pay"):
-            m = re.search(r"\$(\d+(?:\.\d+)?)\s*/\s*hour", str(c["pay"]), re.I)
-            if m and float(m.group(1)) < floor:
-                dropped += 1
-                continue
+        if hint not in by_hint and pay_parse.below_floor(c.get("pay"), floor):
+            dropped += 1
+            continue
         if hint in by_hint:
             row = by_hint[hint]
             if ad.get("live") is False:
@@ -410,6 +411,14 @@ def merge_listings(existing: list[dict], candidates: list[dict],
             if ad.get("live"):
                 row["last_verified"] = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         else:
+            dup = dedupe.duplicate_of(existing, c)
+            if dup is not None:
+                merged_c = dict(c)
+                if ad.get("ad_text"):
+                    merged_c.setdefault("description", ad["ad_text"])
+                if dedupe.absorb(dup, merged_c):
+                    updated += 1
+                continue
             row = {k: v for k, v in c.items() if k != "source_id"}
             if ad.get("ad_text"):
                 row["description"] = ad["ad_text"]

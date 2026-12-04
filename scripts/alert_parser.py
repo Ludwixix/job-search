@@ -38,6 +38,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import dedupe  # noqa: E402
+
 LISTINGS_FILE = ROOT / "data" / "listings.json"
 GCLI = os.environ.get("GCLI_BIN") or str(Path.home() / ".gemini" / "antigravity" / "bin" / "gmail")
 if not Path(GCLI).exists():
@@ -170,6 +172,11 @@ def merge_listings(existing: list[dict], candidates: list[dict]) -> tuple[list[d
     added = 0
     for c in candidates:
         if c["id_hint"] in by_hint:
+            continue
+        dup = dedupe.duplicate_of(existing, c)
+        if dup is not None:
+            # Same job already tracked from another alert/source: keep one card.
+            dedupe.absorb(dup, c)
             continue
         row = dict(c)
         row["id"] = c["id_hint"]

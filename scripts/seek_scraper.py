@@ -43,6 +43,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import dedupe  # noqa: E402
+import pay_parse  # noqa: E402
+
 LISTINGS_FILE = ROOT / "data" / "listings.json"
 SEEK_API = "https://www.seek.com.au/api/jobsearch/v5/search"
 SEEK_JOB_URL = "https://www.seek.com.au/job/{jid}"
@@ -301,11 +304,11 @@ def merge_listings(existing: list[dict], candidates: list[dict],
         hint = c["id_hint"]
         ad = ads.get(c["seek_id"], {})
         # Pay-floor guardrail (new listings only; existing rows are untouched).
-        if hint not in by_hint and c.get("pay"):
-            m = re.search(r"\$(\d+(?:\.\d+)?)", str(c["pay"]))
-            if m and float(m.group(1)) < floor:
-                dropped += 1
-                continue
+        # pay_parse understands "$33.05/hr", "33.05 per hour", ranges and annual
+        # salaries (never mistaken for hourly).
+        if hint not in by_hint and pay_parse.below_floor(c.get("pay"), floor):
+            dropped += 1
+            continue
         if hint in by_hint:
             row = by_hint[hint]
             if ad.get("live") is False:
@@ -327,6 +330,16 @@ def merge_listings(existing: list[dict], candidates: list[dict],
             if ad.get("live"):
                 row["last_verified"] = datetime.now().strftime("%Y-%m-%d")
         else:
+            # Cross-source duplicate? Absorb the better data instead of adding a
+            # second card for the same job (SEEK + LinkedIn alert + Jora ad).
+            dup = dedupe.duplicate_of(existing, c)
+            if dup is not None:
+                merged_c = dict(c)
+                if ad.get("ad_text"):
+                    merged_c.setdefault("description", ad["ad_text"])
+                if dedupe.absorb(dup, merged_c):
+                    updated += 1
+                continue
             row = {k: v for k, v in c.items() if k not in ("seek_id",)}
             if ad.get("ad_text"):
                 row["description"] = ad["ad_text"]

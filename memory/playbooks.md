@@ -52,6 +52,27 @@ and stay downloadable. Never send a rejected or unreviewed document.
 .venv/bin/python3 scripts/refresh.py --no-drive # local only
 ```
 
+## Tracker hygiene (follow-ups and ghosts)
+```bash
+.venv/bin/python3 scripts/job_cli.py due             # applied >= 7d, no follow-up logged
+.venv/bin/python3 scripts/job_cli.py due --format json
+.venv/bin/python3 scripts/job_cli.py stale           # applied >= 21d, still 'applied'
+```
+`due` is the daily driver; `stale` is the weekly clean-up. Withdraw or archive from
+the dashboard (or `update --status withdrawn`); never delete rows — archived rows
+still feed the conversion metrics.
+
+## Scraper invariants (do not regress)
+- **One card per job.** `scripts/dedupe.py` matches company + near-identical role +
+  compatible locality across SEEK/LinkedIn/alerts, keeps the most direct apply URL
+  and records the others in `also_seen_on` instead of adding a duplicate.
+- **Pay floor is parsed, not regex-guessed.** `scripts/pay_parse.py` understands
+  `$33.05/hr`, `33.05 per hour`, `p/h`, ranges and annual salaries — annual or
+  unknown pay is never treated as hourly, so nothing is dropped on a guess.
+- **Archive on evidence only** (404/410/closed page). Time-based hiding stays the
+  dashboard's 14-day rule, never the scraper's decision.
+
+
 ## Adding a listing field the UI needs
 1. Derive it in `scripts/enrich.py` (coverage guarantee) and/or
    `scripts/build_dashboard.py::enrich_listing` (presentation).

@@ -57,8 +57,10 @@ Specialist roles (see `/Users/s/job-search/agents/subagent_specs.md`):
 ## 5. Daily loop
 1. `python3 /Users/s/job-search/scripts/refresh.py` (read-only Gmail scan →
    statuses → archive stale → rebuild dashboard → Drive sync).
-2. Open `app/command_center.html` (or the Drive copy).
-3. Add new listings to `data/listings.json` (`first_seen`, `last_verified`,
+2. `python3 /Users/job-search/scripts/job_cli.py due` — follow-ups due
+   (applied >= 7d, none logged). `job_cli.py stale` lists 21d+ ghost risk.
+3. Open `app/command_center.html` (or the Drive copy).
+4. Add new listings to `data/listings.json` (`first_seen`, `last_verified`,
    optional `closes`); listings auto-hide when closed or unverified > 14 d.
 
 ## 6. Working with the other agent

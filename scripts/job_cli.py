@@ -47,6 +47,10 @@ CHANNEL_MAP = {
     "seek_search": "seek",
 }
 
+# Tracker cadence: follow up after a week, treat 3 weeks of silence as ghost risk.
+FOLLOWUP_AFTER_DAYS = 7
+STALE_AFTER_DAYS = 21
+
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
@@ -783,6 +787,101 @@ def _root_paths(args: argparse.Namespace) -> tuple[Path, Path, Path, Path]:
     )
 
 
+def _age_against(record: dict[str, Any], ref: date) -> int | None:
+    created = str(record.get("created_at") or record.get("applied_at") or "")[:10]
+    try:
+        return max(0, (ref - date.fromisoformat(created)).days)
+    except ValueError:
+        return None
+
+
+def followups_due(
+    records: list[dict[str, Any]],
+    *,
+    days: int = FOLLOWUP_AFTER_DAYS,
+    as_of: date | None = None,
+) -> list[dict[str, Any]]:
+    """Applications at 'applied' past the follow-up window with no follow-up."""
+    ref = as_of or today_date()
+    out: list[dict[str, Any]] = []
+    for r in records:
+        if str(r.get("status") or "") != "applied" or r.get("followed_at"):
+            continue
+        age = _age_against(r, ref)
+        if age is None or age < days:
+            continue
+        out.append({
+            "id": r.get("id", ""),
+            "company": r.get("company", ""),
+            "role": r.get("role", ""),
+            "channel": r.get("channel", ""),
+            "age_days": age,
+            "overdue_days": age - days,
+            "url": r.get("url", ""),
+        })
+    return sorted(out, key=lambda x: (-x["overdue_days"], str(x["company"]).lower()))
+
+
+def stale_applications(
+    records: list[dict[str, Any]],
+    *,
+    days: int = STALE_AFTER_DAYS,
+    as_of: date | None = None,
+) -> list[dict[str, Any]]:
+    """Applied applications with no response past the ghost window."""
+    ref = as_of or today_date()
+    out: list[dict[str, Any]] = []
+    for r in records:
+        if str(r.get("status") or "") != "applied":
+            continue
+        age = _age_against(r, ref)
+        if age is None or age < days:
+            continue
+        out.append({
+            "id": r.get("id", ""),
+            "company": r.get("company", ""),
+            "role": r.get("role", ""),
+            "channel": r.get("channel", ""),
+            "age_days": age,
+            "followed_up": bool(r.get("followed_at")),
+            "url": r.get("url", ""),
+        })
+    return sorted(out, key=lambda x: (-x["age_days"], str(x["company"]).lower()))
+
+
+def cmd_due(args: argparse.Namespace) -> None:
+    apps_path, _, _, _ = _root_paths(args)
+    rows = followups_due(read_jsonl(apps_path), days=args.days)
+    if args.format == "json":
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return
+    if not rows:
+        print(f"No follow-ups due (applied >= {args.days} days, not yet followed up).")
+        return
+    print(f"{len(rows)} follow-up(s) due (applied >= {args.days}d, no follow-up logged):")
+    for r in rows:
+        print(
+            f"  [{r['id']}] {r['company']} — {r['role']} | {r['age_days']}d applied "
+            f"({r['overdue_days']}d overdue) | {r['channel'] or 'channel?'}"
+        )
+
+
+def cmd_stale(args: argparse.Namespace) -> None:
+    apps_path, _, _, _ = _root_paths(args)
+    rows = stale_applications(read_jsonl(apps_path), days=args.days)
+    if args.format == "json":
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+        return
+    if not rows:
+        print(f"No ghost-risk applications (applied < {args.days} days).")
+        return
+    print(f"{len(rows)} ghost-risk application(s) (applied >= {args.days}d, still 'applied'):")
+    for r in rows:
+        flag = "followed-up" if r["followed_up"] else "never followed up"
+        print(f"  [{r['id']}] {r['company']} — {r['role']} | {r['age_days']}d | {flag}")
+    print("\nNext: job_cli.py update --id <id> --status withdrawn  (or archive it in the dashboard)")
+
+
 def cmd_add(args: argparse.Namespace) -> None:
     apps_path, _, listings_path, _ = _root_paths(args)
     record = create_application(
@@ -1242,6 +1341,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.add_argument("--status", choices=VALID_STATUSES, default=None)
     p_list.add_argument("--root", type=Path, default=BASE_DIR, help="Repo root (for isolated testing)")
     p_list.set_defaults(func=cmd_list)
+
+    p_due = sub.add_parser("due", help="Applications whose follow-up is due")
+    p_due.add_argument("--days", type=int, default=FOLLOWUP_AFTER_DAYS, help="Follow-up window (default 7)")
+    p_due.add_argument("--format", choices=["text", "json"], default="text")
+    p_due.add_argument("--root", type=Path, default=BASE_DIR, help="Repo root (for isolated testing)")
+    p_due.set_defaults(func=cmd_due)
+
+    p_stale = sub.add_parser("stale", help="Applied applications past the ghost window")
+    p_stale.add_argument("--days", type=int, default=STALE_AFTER_DAYS, help="Ghost window (default 21)")
+    p_stale.add_argument("--format", choices=["text", "json"], default="text")
+    p_stale.add_argument("--root", type=Path, default=BASE_DIR, help="Repo root (for isolated testing)")
+    p_stale.set_defaults(func=cmd_stale)
 
     p_fb = sub.add_parser("log-feedback", help="Log a learning signal or user preference")
     p_fb.add_argument(

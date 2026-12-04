@@ -52,6 +52,14 @@ verified, what is still open.
 - **UI:** added a **🔁 Retry Failed Docs** header button (confirm + cap 12) to regenerate all failed/pending docs after the fix deploys.
 - Verified: `bespoke_docs.py` parses; quality/bespoke **51 passed**; docs-filter + headless load **3 passed**; `build_dashboard` OK; `guardrail_check` OK. (The TS worker is compiled/bundled by the Netlify build — Node isn't on this machine to type-check locally.)
 
+### 2026-12-04 — Cline (scrapers: cross-source dedupe + pay parser; tracker: due/stale)
+- **`scripts/pay_parse.py` (new).** Parses advertised pay properly: `$33.05/hr`, `33.05 per hour`, `p/h`, ranges (`$32 - $36 an hour`) — and refuses to read annual (`$65,000 + super`, `$65k p.a.`) or daily rates as hourly. `below_floor()` returns True only for a **stated** hourly rate below the floor, so unknown pay is never dropped on a guess.
+- **`scripts/dedupe.py` (new).** Cross-source duplicate detection: company match (Pty/Ltd normalised) + role similarity ≥ 0.9 + compatible locality (postcodes/suburbs; "Melbourne"/"VIC" treated as broad). A duplicate is **absorbed** — missing description/pay filled, most direct URL/channel kept, alternates recorded in `also_seen_on` — instead of creating a second card.
+- **Wired into all three ingest paths:** `seek_scraper`, `multi_scraper` and `alert_parser` dedupe before adding, and both scrapers now use the shared pay parser for the floor (replacing two slightly different regexes).
+- **Tracker (`job_cli.py`).** New pure helpers `followups_due()` / `stale_applications()` plus CLI subcommands `due --days 7 [--format json]` and `stale --days 21`. Live run surfaced **3 ghost-risk applications** (48–50 days) and zero overdue follow-ups.
+- **Tests:** `test_pay_parse.py` (5), `test_dedupe.py` (6), `test_tracker_due.py` (3), `test_scraper_merge.py` (4, exercising the real merge functions). Docs/skills updated: `memory/playbooks.md` (scraper invariants + tracker hygiene) and the orchestrator's daily loop.
+- Verified: unit suite **177 passed / 23 subtests**; `job_cli.py due` / `stale` output checked against live data.
+
 ### 2026-12-04 — Cline (Prepare Application: one click, human submits)
 - **`scripts/apply_prepare.py` (new).** Builds an application sheet from `profile/fact_inventory.json` + `memory/user_preferences.json` **only**: unknown values return blank with a warning, `certifications_never_claim` is never emitted, and generated bespoke PDFs override the listing's default resume when present.
 - **`app/server.py`:** `POST /api/apply/prepare {listing_id, confirm_track_b?}` → `{ok, sheet}`; Track B returns **409** until `confirm_track_b` is passed (work-refusal gate). Nothing is submitted.
