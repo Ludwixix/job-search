@@ -352,7 +352,19 @@ class TestM1Pipeline(unittest.TestCase):
 
         key = PBKDF2HMAC(hashes.SHA256(), 32, salt, iters).derive(b"sam989")
         pt = AESGCM(key).decrypt(iv, ct, None)
-        self.assertEqual(pt, (ROOT / "app" / "command_center.html").read_bytes())
+
+        # The build stamps the wall clock into "generated", and an earlier test in
+        # this module re-runs build_dashboard.py, which legitimately rewrites the
+        # page once the UTC date rolls over (CI at 13:14Z is already the next day
+        # in AEDT). Compare everything except that one stamp so the roundtrip check
+        # does not fail purely because the suite ran on a new day.
+        def _strip_clock(doc: bytes) -> bytes:
+            return re.sub(rb'"generated": "[^"]*"', b'"generated": "<clock>"', doc)
+
+        self.assertEqual(
+            _strip_clock(pt),
+            _strip_clock((ROOT / "app" / "command_center.html").read_bytes()),
+        )
 
         wrong_key = PBKDF2HMAC(hashes.SHA256(), 32, salt, iters).derive(b"wrong-pass")
         with self.assertRaises(InvalidTag):

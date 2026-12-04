@@ -1148,8 +1148,10 @@ class TestM4BackendSync(unittest.TestCase):
         plist_path = ROOT / "deploy" / "launchd" / "com.samludwig.jobsearch.refresh.plist"
         self.assertTrue(plist_path.exists(), f"Missing {plist_path}")
 
-        lint = subprocess.run(["plutil", "-lint", str(plist_path)], capture_output=True, text=True, check=False)
-        self.assertEqual(lint.returncode, 0, lint.stderr + lint.stdout)
+        # plutil is macOS-only; on Linux (CI) plistlib is the only check available.
+        if shutil.which("plutil"):
+            lint = subprocess.run(["plutil", "-lint", str(plist_path)], capture_output=True, text=True, check=False)
+            self.assertEqual(lint.returncode, 0, lint.stderr + lint.stdout)
 
         data = plistlib.loads(plist_path.read_bytes())
         self.assertEqual(data.get("WorkingDirectory"), "/Users/s/job-search")
