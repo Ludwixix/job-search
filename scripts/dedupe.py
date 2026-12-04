@@ -27,6 +27,17 @@ _LEGAL_SUFFIX = re.compile(
     r"\b(pty\.?\s*ltd|pty|ltd|limited|inc|llc|plc|group|australia|au)\b\.?",
     re.I,
 )
+_TITLE_NOISE = re.compile(
+    r"\b(immediate\s+start|urgent|asap|contract|permanent|full[\s-]?time|part[\s-]?time|"
+    r"temp(?:orary)?|casual|hybrid|remote|on[\s-]?site|ft|pt)\b",
+    re.I,
+)
+_PARENTHETICAL = re.compile(r"[\(\[\{][^\)\]\}]*[\)\]\}]")
+_TRACKING_PARAMS = {
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+    "fbclid", "gclid", "msclkid", "mc_cid", "mc_eid", "ref", "referrer",
+    "source", "spm", "from", "cmpid", "trk", "trackingid", "vjk", "xptdk",
+}
 _BROAD_LOCALITY = {"melbourne", "cbd", "victoria", "metro", "australia", "region"}
 _POSTCODE = re.compile(r"\b(\d{4})\b")
 _WORD = re.compile(r"[a-z]{4,}")
@@ -39,8 +50,31 @@ def norm_words(value: object) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def norm_title(value: object) -> str:
+    """Role normalisation: drop parentheticals and employment-type noise words."""
+    text = _PARENTHETICAL.sub(" ", str(value or ""))
+    text = _TITLE_NOISE.sub(" ", text)
+    return norm_words(text)
+
+
+def clean_url(url: object) -> str:
+    """Canonical job URL: drop fragment and tracking/affiliate query params."""
+    raw = str(url or "").strip()
+    if not raw:
+        return ""
+    raw = raw.split("#", 1)[0]
+    base, sep, query = raw.partition("?")
+    if sep:
+        kept = [
+            kv for kv in query.split("&")
+            if kv and kv.split("=", 1)[0].lower() not in _TRACKING_PARAMS
+        ]
+        raw = base + ("?" + "&".join(kept) if kept else "")
+    return raw.rstrip("/?")
+
+
 def role_similarity(a: object, b: object) -> float:
-    left, right = norm_words(a), norm_words(b)
+    left, right = norm_title(a), norm_title(b)
     if not left or not right:
         return 0.0
     if left == right:
@@ -74,7 +108,7 @@ def duplicate_of(
     """Return the existing row that represents the same job, if any."""
     company = norm_words(candidate.get("company"))
     role = candidate.get("role")
-    if not company or not norm_words(role):
+    if not company or not norm_title(role):
         return None
     hint = str(candidate.get("id_hint") or "")
     source = norm_words(candidate.get("source") or "")
@@ -82,10 +116,14 @@ def duplicate_of(
         parts = hint.split("-")
         source = norm_words(parts[1] if len(parts) > 1 else "")
     cand_location = candidate.get("location")
+    cand_url = clean_url(candidate.get("apply_url"))
 
     for row in existing:
         if str(row.get("id_hint") or "") == hint or str(row.get("id")) == hint:
             continue  # same source id — the caller's own merge handles it
+        row_url = clean_url(row.get("apply_url"))
+        if cand_url and row_url and cand_url == row_url:
+            return row  # same canonical ad URL, regardless of company formatting
         if norm_words(row.get("company")) != company:
             continue
         if role_similarity(row.get("role"), role) < role_threshold:
@@ -111,13 +149,25 @@ def _rank(channel: object) -> int:
 def absorb(row: dict, candidate: dict) -> list[str]:
     """Merge a duplicate candidate into `row`. Returns the fields changed."""
     changed: list[str] = []
-    for field in ("description", "pay", "type", "location", "posted", "closes", "notes"):
+    for field in ("pay", "type", "location", "posted", "closes", "notes"):
         new_value = candidate.get(field)
         if new_value in (None, "", [], {}):
             continue
         if not row.get(field):
             row[field] = new_value
             changed.append(field)
+
+    # Descriptions: keep the longest (most complete ad wins).
+    new_desc = str(candidate.get("description") or "")
+    if len(new_desc) > len(str(row.get("description") or "")):
+        row["description"] = new_desc
+        changed.append("description")
+
+    # Tags/keywords union (useful when sources classify differently).
+    merged_tags = sorted({str(t) for t in (row.get("tags") or [])} | {str(t) for t in (candidate.get("tags") or [])})
+    if merged_tags:
+        row["tags"] = merged_tags
+        changed.append("tags")
 
     # Keep the most direct application path; remember the rest.
     new_channel = candidate.get("channel_type")

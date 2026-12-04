@@ -75,6 +75,46 @@ def test_absorb_fills_gaps_and_prefers_direct_url():
     assert "description" in changed and "also_seen_on" in changed
 
 
+def test_clean_url_strips_tracking_and_fragment():
+    assert dedupe.clean_url("https://x.test/job/1?utm_source=seek&ref=abc#apply") == "https://x.test/job/1"
+    assert dedupe.clean_url("https://x.test/job/1?jobId=42&fbclid=z") == "https://x.test/job/1?jobId=42"
+    assert dedupe.clean_url("https://x.test/job/1/") == "https://x.test/job/1"
+    assert dedupe.clean_url("") == ""
+
+
+def test_norm_title_strips_parentheticals_and_employment_noise():
+    assert dedupe.norm_title("Systems Engineer (Immediate Start)") == "systems engineer"
+    assert dedupe.norm_title("Warehouse Storeperson - Full Time") == "warehouse storeperson"
+    assert dedupe.norm_title("IT Support - Urgent Contract") == "it support"
+
+
+def test_identical_canonical_url_is_a_duplicate_even_if_company_differs():
+    row = {
+        "id": "L-seek-1", "id_hint": "L-seek-1", "company": "Acme Cloud Pty Ltd",
+        "role": "Systems Engineer", "apply_url": "https://x.test/job/1?utm_source=seek",
+    }
+    cand = {
+        "id_hint": "L-li-9", "company": "ACME CLOUD", "role": "Systems Engineer",
+        "apply_url": "https://x.test/job/1#top",
+    }
+    assert dedupe.duplicate_of([row], cand) is row
+
+
+def test_absorb_keeps_longest_description_and_unions_tags():
+    row = {"id": "L-a", "company": "Acme", "role": "Engineer", "description": "short ad"}
+    cand = {
+        "id_hint": "L-li-2", "description": "much longer ad body " * 10,
+        "tags": ["cloud", "m365"],
+    }
+    dedupe.absorb(row, cand)
+    assert len(row["description"]) > len("short ad")
+    assert row["tags"] == ["cloud", "m365"]
+
+    row["tags"] = ["m365", "entra"]
+    dedupe.absorb(row, {"id_hint": "L-jora-3", "tags": ["cloud"]})
+    assert row["tags"] == ["cloud", "entra", "m365"]
+
+
 def test_absorb_does_not_overwrite_existing_better_fields():
     row = {"id": "L-a", "company": "Acme", "role": "Engineer", "pay": "$50/hr",
            "channel_type": "direct", "apply_url": "https://acme.example/apply"}

@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import jsonld  # noqa: E402
 import multi_scraper as ms  # noqa: E402
 import seek_scraper  # noqa: E402
 
@@ -192,8 +193,13 @@ def fetch_ethicaljobs(url: str) -> str:
 
 
 def fetch_generic_url(url: str) -> str:
-    t = _strip_html(ms.http_get(url, accept="text/html"))
-    return extract_generic(t)
+    # Schema.org JobPosting is the cleanest source when a careers page provides
+    # it (Greenhouse, Lever, many company sites): actual text, no nav/boilerplate.
+    raw = ms.http_get(url, accept="text/html")
+    from_jsonld = jsonld.best_description(raw)
+    if len(from_jsonld) >= 200:
+        return from_jsonld
+    return extract_generic(_strip_html(raw))
 
 
 FETCHERS = {

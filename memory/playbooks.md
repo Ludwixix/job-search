@@ -74,6 +74,11 @@ still feed the conversion metrics.
 - **Re-verify stale rows:** `python3 scripts/verify_ads.py --days 10 --limit 20`
   (bounded, politely paced; runs in the daily workflow). Blocked/limited responses
   are "unknown" and never archive anything.
+- **All outbound HTTP goes through `scripts/resilient_http.py`.** It honours
+  `Retry-After`, cools a domain after 403/429 and never retries 404/410. Do **not**
+  add fingerprint rotation, proxy hopping or other anti-bot evasion (AGENTS.md §7).
+- **Ad bodies:** prefer `scripts/jsonld.py` (Schema.org JobPosting) before
+  site-specific selectors — it works across Greenhouse/Lever/company career pages.
 
 
 ## Adding a listing field the UI needs

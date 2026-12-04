@@ -77,15 +77,13 @@ def stale_candidates(listings: list[dict], *, days: int, today: date | None = No
     return out
 
 
+import resilient_http  # noqa: E402
+
+
 def _fetch(url: str, timeout: int = 12) -> tuple[int | None, str]:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.status, resp.read(200_000).decode("utf-8", "ignore")
-    except urllib.error.HTTPError as exc:
-        return exc.code, ""
-    except Exception:  # noqa: BLE001 - timeout/DNS/TLS all mean "unknown"
-        return None, ""
+    res = resilient_http.fetch(url, timeout=timeout, retries=1)
+    return res.status, res.text
+    return res.status, res.text
 
 
 def verify(

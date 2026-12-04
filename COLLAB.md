@@ -52,6 +52,15 @@ verified, what is still open.
 - **UI:** added a **🔁 Retry Failed Docs** header button (confirm + cap 12) to regenerate all failed/pending docs after the fix deploys.
 - Verified: `bespoke_docs.py` parses; quality/bespoke **51 passed**; docs-filter + headless load **3 passed**; `build_dashboard` OK; `guardrail_check` OK. (The TS worker is compiled/bundled by the Netlify build — Node isn't on this machine to type-check locally.)
 
+### 2026-12-04 — Cline (port from reference `Ludwixix/job-dashboard`)
+- **Reviewed** the reference monorepo (Python backend + React SPA, Cloud Run) with a shallow clone; wrote up `docs/reference_port.md` covering what was ported and what was deliberately rejected.
+- **Ported — `scripts/jsonld.py` (new):** universal Schema.org `JobPosting` extraction (title, company, location, description, posted/closing date, salary with hourly/yearly units, remote). Wired into `fetch_ads_backfill.fetch_generic_url`, so Greenhouse/Lever/company career pages now yield clean ad bodies instead of nav-cluttered text.
+- **Ported — `scripts/resilient_http.py` (new):** retries with exponential backoff + jitter, `Retry-After` parsing (numeric and HTTP-date), per-domain cooldown after 403/429, immediate return on 404/410, never raises. Wired into `seek_scraper`, `multi_scraper` and `verify_ads`.
+- **Ported — dedupe upgrades:** `clean_url()` (strips `utm_*`/`fbclid`/`ref`/fragments), `norm_title()` (drops parentheticals + "immediate start / urgent / contract / full time / hybrid / remote"), canonical-URL duplicate detection, longest-description-wins, and tag union in `absorb()`.
+- **Rejected:** rotating fingerprints/"stealth" headers, Apify residential-proxy failover and the Jora native adapter that depends on it (anti-bot evasion, AGENTS.md §7); React components and client-side jsPDF (different runtime, would fork the renderer).
+- **Resume makers:** confirmed no port needed — `text_quality.eradicate_fluff`, `SLOP_PATTERNS`, `validate_classified` and `analyze_alignment` already enforce the reference doc's anti-fluff, single-column, metric-led and alignment rules. Flagged the "swappability test" as a future, carefully-defined gate.
+- Verified: unit suite **200 passed / 23 subtests** (+17 new), `compileall` clean, guardrail OK. No UI change, so no rebuild/redeploy was required.
+
 ### 2026-12-04 — Cline (V2 release: audit, design overhaul, pipeline upgrades)
 - **Audit (`docs/audit_v2.md`).** 12 findings with dispositions: 6 fixed, 1 mitigated, 5 open (passphrase rotation, Netlify parity for the prepare API, bundle size, axe/Lighthouse, per-channel follow-up SLAs). Each item cites where it was fixed.
 - **Design system V2 (`app/template.html`).** Tokenised palette with **light/dark themes** (pre-paint bootstrap from `localStorage`/`prefers-color-scheme`, header toggle), gradient accents, elevation scale, track-coloured rails on job cards, segmented nav with an active underline, unified buttons/badges/pills, table/kanban/modal polish, `prefers-reduced-motion`, mobile density tweaks. Markup contract unchanged, so every test still applies.

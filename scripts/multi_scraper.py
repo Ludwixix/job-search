@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import dedupe  # noqa: E402
 import pay_parse  # noqa: E402
+import resilient_http  # noqa: E402
 
 LISTINGS_FILE = ROOT / "data" / "listings.json"
 CACHE_FILE = ROOT / "data" / "ad_cache.json"
@@ -79,29 +80,13 @@ DEFAULT_QUERIES: list[tuple[str, str]] = [
 
 # --- Shared HTTP --------------------------------------------------------------
 def http_get(url: str, *, accept: str, timeout: int = 15) -> str:
-    last_exc: Exception | None = None
-    for attempt in range(MAX_RETRIES):
-        req = urllib.request.Request(url, headers={
-            "User-Agent": USER_AGENT,
-            "Accept": accept,
-            "Accept-Language": "en-AU,en;q=0.9",
-        })
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                return resp.read().decode("utf-8", errors="replace")
-        except urllib.error.HTTPError as exc:
-            if exc.code in (429, 500, 502, 503, 504) and attempt < MAX_RETRIES - 1:
-                time.sleep(BACKOFF_BASE_S * (2 ** attempt) + random.uniform(0, 1))
-                last_exc = exc
-                continue
-            raise
-        except (urllib.error.URLError, TimeoutError) as exc:
-            if attempt < MAX_RETRIES - 1:
-                time.sleep(BACKOFF_BASE_S)
-                last_exc = exc
-                continue
-            raise
-    raise last_exc or RuntimeError("http_get failed")
+    """Polite GET: retries, Retry-After, per-domain cooldown. Raises on failure."""
+    res = resilient_http.fetch(url, timeout=timeout)
+    if res.ok:
+        return res.text
+    if res.status is not None:
+        raise urllib.error.HTTPError(url, res.status, res.error or "fetch failed", None, None)
+    raise urllib.error.URLError(res.error or "fetch failed")
 
 
 def _strip_html(html: str) -> str:
