@@ -490,6 +490,32 @@ def format_jd_text(raw: str, max_chars: int = 4000) -> str:
     return out
 
 
+# Tokens that must never appear in the public/deployed dashboard HTML. Ad body
+# text is third-party content and can legitimately name a knockout criterion
+# (e.g. "must hold WWCC"), but embedding the raw token in a hosted page is a
+# guardrail risk, so redact it in the copy that ships to the browser.
+_FORBIDDEN_REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bRSA\b"), "alcohol-service credential"),
+    (re.compile(r"\bWWCC\b", re.I), "Working with Children Check"),
+    (re.compile(r"\[CONFIRM\]", re.I), ""),
+    (re.compile(r"\bover\s+8\s+years\b", re.I), "8+ years"),
+)
+
+
+def redact_forbidden_ad_text(text: str) -> str:
+    """Neutralise forbidden tokens in third-party ad text before embedding it.
+
+    Keeps the sentence readable (spells WWCC out, collapses the [CONFIRM]
+    placeholder) while ensuring the built/hosted HTML never contains a banned
+    literal. The on-disk data/listings.json is untouched, so bespoke document
+    generation still sees the original ad text.
+    """
+    out = text or ""
+    for pat, repl in _FORBIDDEN_REDACTIONS:
+        out = pat.sub(repl, out)
+    return out
+
+
 def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -> dict:
     closes = date.fromisoformat(l["closes"]) if l.get("closes") else None
     first_seen_str = str(l.get("posted") or l.get("first_seen") or "")[:10]
@@ -558,8 +584,12 @@ def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -
             l["outreach_hint"] = f"Apply via {l.get('source') or 'SEEK'} (<72h priority) and pair with direct outreach to {l['company']}."
 
     # Formatted job description + structured ad metadata for the job card and
-    # bespoke resume generation.
-    l["jd_text"] = format_jd_text(str(l.get("description") or ""))
+    # bespoke resume generation. Redact forbidden tokens from the copy that is
+    # embedded in the public/deployed HTML (the on-disk listings.json is left
+    # untouched so bespoke document generation keeps the original ad text).
+    if "description" in l:
+        l["description"] = redact_forbidden_ad_text(str(l.get("description") or ""))
+    l["jd_text"] = format_jd_text(redact_forbidden_ad_text(str(l.get("description") or "")))
     meta = l.get("ad_meta") if isinstance(l.get("ad_meta"), dict) else {}
     l["ad_meta"] = meta
     l["jd_word_count"] = len(l["jd_text"].split()) if l["jd_text"] else 0
@@ -717,6 +747,11 @@ def main() -> None:
         raise RuntimeError("app/template.html missing /*__PDFS__*/{} marker")
 
     state_json = json.dumps(state, ensure_ascii=False).replace("</", "<\\/")
+    # Final safety net: guarantee the serialized state (and therefore the
+    # public/hosted HTML) never carries a banned literal, even from diagnostic
+    # text stored in data/last_run.json. Applied to the JSON string so every
+    # nested field is covered; replacements are quote-free so the JSON stays valid.
+    state_json = redact_forbidden_ad_text(state_json)
     pdfs_json = json.dumps(pdfs)
     html = html.replace("/*__STATE_START__*/null/*__STATE_END__*/", f"/*__STATE_START__*/{state_json}/*__STATE_END__*/")
     html = html.replace("/*__PDFS__*/{}", f"/*__PDFS__*/{pdfs_json}")

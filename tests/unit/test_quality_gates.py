@@ -141,11 +141,19 @@ class TestFormattingWordingAndAlignment(unittest.TestCase):
             "- Cloud & Identity: Microsoft 365 (M365), Microsoft Entra ID, Intune, PowerShell 7\n"
             "- Service Delivery: ITIL 4 Foundation, ServiceNow, Jira Service Management\n\n"
             "## PROFESSIONAL EXPERIENCE\n\n"
-            "### Empired / Capgemini Australia (Dept. of Education Victoria) | 2021 - 2026\n"
+            "### Senior Managed Services Engineer – Empired / Capgemini Australia (Dept. of Education Victoria)\n"
+            "2021 – 2026\n"
             "- Resolved 40+ concurrent M365 and Entra ID escalations at >90% SLA compliance.\n"
             "- Reduced cloud data compilation time 87% using PowerShell 7 automation.\n"
-            "- Audited 200+ high-risk SharePoint site collections and authored 30+ runbooks.\n"
+            "- Audited 200+ high-risk SharePoint site collections and authored operational runbooks.\n"
             "- Automated ServiceNow workflows saving 100+ hours/month across support teams.\n\n"
+            "### Application Support Engineer – Knosys\n"
+            "2020 – 2021\n"
+            "- Maintained 95% SLA resolution rate and authored 30+ operational runbooks.\n\n"
+            "### Career Transition & Technical Consolidation\n"
+            "2026 – Present\n"
+            "- Maintained a live portfolio of Python and PowerShell diagnostic tooling while "
+            "actively pursuing senior infrastructure roles in Melbourne.\n\n"
             "## EDUCATION & CERTIFICATIONS\n\n"
             "- Microsoft Certified: Azure Fundamentals (AZ-900), ITIL 4 Foundation, ISO 27001\n"
         )
@@ -236,7 +244,13 @@ class TestFormattingWordingAndAlignment(unittest.TestCase):
             "description": (
                 "Seeking an AHPRA registered Pediatric Dental Surgeon with clinical orthodontics, "
                 "root canal surgery, dental radiography, paediatric sedation, and hospital theatre "
-                "accreditation in Melbourne CBD."
+                "accreditation in Melbourne CBD. You will manage a dedicated surgical suite, perform "
+                "complex extractions and restorative procedures for children and adolescents, and "
+                "coordinate with specialists across orthodontics and oral surgery. Daily responsibilities "
+                "include patient assessment, treatment planning, sedation management, post-operative care, "
+                "dental record keeping, and collaboration with dental assistants and practice administration. "
+                "We value clinical excellence, gentle patient communication, and the ability to manage a "
+                "diverse caseload of paediatric patients in a modern private practice environment."
             ),
         }
         problems = bd.validate(

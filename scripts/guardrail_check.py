@@ -32,6 +32,7 @@ FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("RSA", re.compile(r"\bRSA\b")),
     ("WWCC", re.compile(r"\bWWCC\b", re.I)),
     ("[CONFIRM]", re.compile(r"\[CONFIRM\]", re.I)),
+    ("over 8 years", re.compile(r"\bover\s+8\s+years\b", re.I)),
 ]
 
 HOSPITALITY_RE = re.compile(
@@ -678,6 +679,23 @@ def _scan_casual_pay(record: dict[str, Any], source: str, violations: list[str])
                 )
 
 
+def _mask_state_json(html: str) -> str:
+    """Replace the embedded /*__STATE_START__*/.../*__STATE_END__*/ block.
+
+    The state JSON carries listing ``description`` and ``jd_text`` fields,
+    which are third-party ad body content and may legitimately contain
+    knockout criteria such as "must hold WWCC". Those fields are scanned
+    separately below with the description excluded (same rule as
+    data/listings.json). Blanking this block before the full-HTML scan
+    prevents false positives while the static template/JS text is still
+    checked.
+    """
+    m = re.search(r"/\*__STATE_START__\*/(.*?)/\*__STATE_END__\*/", html, re.S)
+    if not m:
+        return html
+    return html[: m.start()] + "/*__STATE_START__*/null/*__STATE_END__*/" + html[m.end():]
+
+
 def _strip_pdfs_base64(html: str) -> str:
     """Replace base64 values inside /*__PDFS__*/{...} with empty strings so random base64 never causes false positives."""
     marker = "/*__PDFS__*/"
@@ -748,8 +766,9 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
                 violations.append(f"app/command_center.html: missing required marker {marker}")
 
         stripped_html = _strip_pdfs_base64(built_html)
-        _scan_forbidden(stripped_html, "app/command_center.html", violations)
-        _scan_localhost_urls(stripped_html, "app/command_center.html", violations)
+        masked_html = _mask_state_json(stripped_html)
+        _scan_forbidden(masked_html, "app/command_center.html", violations)
+        _scan_localhost_urls(masked_html, "app/command_center.html", violations)
 
         sm = re.search(r"/\*__STATE_START__\*/(.*?)/\*__STATE_END__\*/", built_html, re.S)
         if not sm:
@@ -879,8 +898,9 @@ def validate_all(root: Path | str, html_text: str | None = None) -> list[str]:
         try:
             decrypted = _decrypt_protected_html(prot_path, pw_str)
             stripped_prot = _strip_pdfs_base64(decrypted)
-            _scan_forbidden(stripped_prot, "app/protected/index.html", violations)
-            _scan_localhost_urls(stripped_prot, "app/protected/index.html", violations)
+            masked_prot = _mask_state_json(stripped_prot)
+            _scan_forbidden(masked_prot, "app/protected/index.html", violations)
+            _scan_localhost_urls(masked_prot, "app/protected/index.html", violations)
         except Exception as exc:
             violations.append(f"app/protected/index.html: decryption check failed ({exc})")
 

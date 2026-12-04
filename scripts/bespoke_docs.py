@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -114,12 +115,44 @@ TEMPLATE_PLACEHOLDER_PATTERNS = (
     r"<(?:company|employer|role|name)[^>]*>",
 )
 ALLOWED_CERTS = ("AZ-900", "AZ-104", "ITIL 4 Foundation", "CSM", "ISO 27001")
+
+# --- Fact-attribution guardrails (deterministic; no LLM involved) ------------
+# Canonical employer keys -> patterns matched against a resume role heading.
+COMPANY_PATTERNS = {
+    "Australia Post": re.compile(r"australia\s+post", re.I),
+    "St John of God": re.compile(r"st\.?\s+john\s+of\s+god", re.I),
+    "Empired": re.compile(r"empired|dept\.?\s+of\s+education|department\s+of\s+education", re.I),
+    "Knosys": re.compile(r"knosys", re.I),
+    "Engage Squared": re.compile(r"engage\s+squared", re.I),
+    "NBN": re.compile(r"\bnbn\b|national\s+broadband", re.I),
+    "PolaAir": re.compile(r"polaair|\bhvac\b", re.I),
+}
+METRIC_OWNERS: dict[str, tuple[str, ...]] = {
+    # Keys are normalised tokens: no spaces, no trailing "+" (see _norm_metric).
+    k.strip().replace(" ", "").rstrip("+"): tuple(v)
+    for k, v in (_FACTS.get("metric_owners") or {}).items() if k != "_source"
+}
+ROLES_WITHOUT_METRICS: tuple[str, ...] = tuple(
+    k for k, v in (_FACTS.get("roles_without_metrics") or {}).items() if k != "_source" and v
+)
+_GAP = _FACTS.get("employment_gap") or {}
+GAP_LABELS: tuple[str, ...] = tuple(
+    x for x in (_GAP.get("track_a_label"), _GAP.get("track_b_label")) if x
+) or ("Career Transition & Technical Consolidation",)
+GAP_FORBIDDEN: tuple[str, ...] = tuple(_GAP.get("forbidden_claims") or ())
+_GAP_HEADING_RE = re.compile(r"career\s+transition|availability\s+(?:&|and)\s+transition", re.I)
+_MONTH_YEAR_RE = re.compile(
+    r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{4}\b", re.I
+)
+_METRIC_TOKEN_RE = re.compile(r"(>\s*\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%|\d{1,3}(?:,\d{3})+|\d+\+)")
+_ZERO_DOWNTIME_RE = re.compile(r"\bzero\s+(?:clinical\s+)?downtime\b", re.I)
+
 RESUME_MAX_WORDS = 950
 # A generation normally takes ~2 minutes; anything older than this is dead.
 STALE_JOB_SECONDS = 900
 COVER_MIN_WORDS, COVER_MAX_WORDS = 230, 400
 MAX_COVER_RETRIES = 2
-MAX_RESUME_RETRIES = 1
+MAX_RESUME_RETRIES = 2
 # Recruiter-rejection self-heal budget: after this many corrective rewrite
 # attempts the job stops and parks as "pending_approval". Prevents an
 # unfixable doc from burning tokens in a rewrite loop.
@@ -143,11 +176,30 @@ def load_state() -> dict:
     return {}
 
 
+_STATE_LOCK = threading.RLock()
+
+
 def save_state(state: dict) -> None:
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = STATE_FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(STATE_FILE)
+    with _STATE_LOCK:
+        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = STATE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(STATE_FILE)
+
+
+def _persist_entry(listing_id: str, entry: dict) -> dict:
+    """Write ONE listing's record without clobbering concurrent generations.
+
+    generate() holds a snapshot of the state it read at the start of the run.
+    Writing that whole snapshot back would erase any record another request
+    added or updated in the meantime (two dashboard clicks = one lost job).
+    Re-read the file, replace only this key, and write atomically.
+    """
+    with _STATE_LOCK:
+        disk = load_state()
+        disk[str(listing_id)] = entry
+        save_state(disk)
+    return entry
 
 
 def find_listing(listing_id: str) -> dict:
@@ -242,10 +294,28 @@ FACTS (never change, never embellish):
   Driver's Licence (Manual & Automatic) + own reliable vehicle; White Card
   (CPCCWHS101); ACMA Open Cabler Registration (TITAB T63375, valid through
   05/11/2029); AZ-900, AZ-104, ITIL 4 Foundation, CSM, ISO 27001.
-- Employment gap: May 2026 - Present. Label it honestly as "Career Transition
-  & Technical Consolidation" inside PROFESSIONAL EXPERIENCE (e.g. as a ###
-  entry or bullet) - NEVER conceal it, never invent work in it, and NEVER
-  create a ## CAREER GAP heading.
+- Employment gap: May 2026 - Present is NOT employment. Add a role entry inside
+  PROFESSIONAL EXPERIENCE labelled exactly "Career Transition & Technical
+  Consolidation", with one factual line (portfolio projects, study, active job
+  search). NEVER conceal it, NEVER invent work in it, NEVER create a
+  ## CAREER GAP heading, and NEVER write that Sam was consulting, freelancing,
+  contracting, self-employed, volunteering or studying. None of that is true.
+- Role date lines are YEAR-ONLY ("2021 - 2026", "2025 - 2026", "2026",
+  "2020 - 2021"). Never write month-year ranges such as "Dec 2021 - May 2026".
+- METRIC OWNERSHIP - every number below belongs to ONE employer. Using it under
+  a different employer is fabrication:
+  * Empired / Capgemini (Dept. of Education VIC): 660,000+ users, 1,000+ site
+    collections, 99.9% uptime, 40+ concurrent escalations, >90% SLA compliance,
+    200+ high-risk sites, 87% reduction in cloud data compilation time, 25%
+    reduction in deployment cycles, 35% reduction in workstation deployment
+    time, 20% less manual patching, 15% fewer recurring incidents, 15+
+    hours/week, 100+ hours/month (YellowSnow).
+  * St John of God: 100+ clinical endpoints migrated, zero downtime.
+  * Knosys: 95% SLA resolution, 30+ runbooks, 20% walk-up queue deflection.
+  * Engage Squared: 5+ enterprise intranets, 20% M365 adoption uplift.
+  * Australia Post, NBN, PolaAir: NO numeric metrics at all. Describe those
+    roles qualitatively (asset tracking, inventory governance, rollout
+    delivery, cabling, service). Inventing a number for them is fabrication.
 - NEVER mention RSA, WWCC or Working with Children. Sam does not hold them.
 - Never invent employers, dates, metrics, certifications or qualifications.
   The ONLY verified metrics are: 660,000+ users, 1,000+ site collections,
@@ -359,6 +429,30 @@ resume_markdown and cover_letter_markdown are plain markdown using # for the
 name, ## for section headings, and - for bullets."""
 
 
+def _metric_owner_block() -> str:
+    """Render the metric-ownership constraint as an unambiguous prompt block.
+
+    Built from fact_inventory.metric_owners (display form) so the writer is
+    told exactly which metrics may appear under which employer, instead of
+    having to derive it from the long profile.
+    """
+    raw = (_FACTS.get("metric_owners") or {})
+    owners: dict[str, list[str]] = {}
+    for tok, keys in raw.items():
+        if tok == "_source":
+            continue
+        for key in keys:
+            owners.setdefault(key, []).append(tok)
+    out = ["# METRICS ALLOWED PER EMPLOYER - a metric may ONLY appear under its "
+           "owning employer; moving it is fabrication:", ""]
+    for owner in sorted(owners):
+        out.append(f"- {owner}: " + ", ".join(sorted(owners[owner])))
+    out.append(
+        "- Australia Post, NBN, PolaAir: NO numeric metrics - describe qualitatively."
+    )
+    return "\n".join(out)
+
+
 def _company_research_context(company: str) -> str:
     """Load matching company dossier from research/ if present."""
     if not company:
@@ -426,6 +520,7 @@ def build_prompt(listing: dict, profile: str) -> str:
         extra_sections += f"\nPRE-FLIGHT JD SIGNALS (verified extractor):\n{jd_targets}\n"
     if research:
         extra_sections += f"\nCOMPANY RESEARCH DOSSIER:\n{research}\n"
+    extra_sections += f"\n{_metric_owner_block()}\n"
     return f"""Write a tailored resume and cover letter for this job.
 
 JOB TITLE: {listing.get('role') or listing.get('title') or ''}
@@ -496,12 +591,26 @@ def _company_name_present(company: str, text: str) -> bool:
         if len(seg) >= 3 and re.search(rf"(?<![\w]){re.escape(seg)}(?![\w])", text, re.I):
             return True
     # Last resort: the most distinctive single token (longest alphanumeric word).
-    tokens = [t for t in re.findall(r"[A-Za-z][A-Za-z0-9]{2,}", raw)
-              if t.lower() not in {"dept", "department", "education", "vic", "the"}]
+    # Ignore common/domain words that appear across many company names or in the
+    # resume itself (e.g. "Health" in "St John of God Health Care" must not count
+    # as a match for "Acme Health"). Only a genuinely distinctive token is used.
+    common_tokens = {
+        "health", "care", "services", "service", "solutions", "solution",
+        "systems", "system", "technology", "technologies", "group", "australia",
+        "limited", "pty", "ltd", "inc", "corp", "corporation", "company",
+        "the", "and", "of", "dept", "department", "education", "vic",
+        "melbourne", "victoria", "clinical", "enterprise", "managed", "national",
+        "australian", "software", "data", "digital", "contracting", "consulting",
+    }
+    tokens = [
+        t for t in re.findall(r"[A-Za-z][A-Za-z0-9]{2,}", raw)
+        if t.lower() not in common_tokens
+    ]
     if tokens:
-        token = max(tokens, key=len)
-        if re.search(rf"\b{re.escape(token)}\b", text, re.I):
-            return True
+        # Prefer the longest distinctive token; fall back to any token left.
+        for token in sorted(set(tokens), key=lambda t: (-len(t), t)):
+            if re.search(rf"\b{re.escape(token)}\b", text, re.I):
+                return True
     return False
 
 
@@ -741,6 +850,143 @@ def _validate_doc_common(
         pass
 
 
+def _norm_metric(tok: str) -> str:
+    """Normalise a metric token so '660,000+' and '660,000' are the same key."""
+    return tok.strip().replace(" ", "").rstrip("+")
+
+
+def _canonical_employer(heading: str) -> str:
+    """Return the canonical employer key for a resume role heading, or ''."""
+    for key, rx in COMPANY_PATTERNS.items():
+        if rx.search(heading):
+            return key
+    return ""
+
+
+def _role_blocks(md: str) -> list[tuple[str, str]]:
+    """Split a resume into (heading, body) pairs for each '###' role block."""
+    blocks: list[tuple[str, str]] = []
+    heading = ""
+    body: list[str] = []
+    for line in md.splitlines():
+        if re.match(r"^###\s+", line):
+            if heading:
+                blocks.append((heading, "\n".join(body)))
+            heading = re.sub(r"^###\s+", "", line).strip()
+            body = []
+        elif re.match(r"^##\s+", line):
+            if heading:
+                blocks.append((heading, "\n".join(body)))
+                heading, body = "", []
+        elif heading:
+            body.append(line)
+    if heading:
+        blocks.append((heading, "\n".join(body)))
+    return blocks
+
+
+def _metric_tokens(text: str) -> list[str]:
+    """Extract normalised metric tokens ('87%', '660,000', '40', 'zerodowntime')."""
+    toks: list[str] = [_norm_metric(m.group(0)) for m in _METRIC_TOKEN_RE.finditer(text)]
+    if _ZERO_DOWNTIME_RE.search(text):
+        toks.append("zerodowntime")
+    return toks
+
+
+def _gap_block(md: str) -> tuple[str, str]:
+    """Return the (heading, body) of the employment-gap entry, or ('', '')."""
+    for heading, body in _role_blocks(md):
+        if _GAP_HEADING_RE.search(heading):
+            return heading, body
+    return "", ""
+
+
+def _check_metric_attribution(resume: str) -> list[str]:
+    """Every verified metric belongs to exactly one employer; others are fabricated."""
+    problems: list[str] = []
+    for heading, body in _role_blocks(resume):
+        employer = _canonical_employer(heading)
+        if not employer:
+            continue
+        text = f"{heading}\n{body}"
+        tokens = _metric_tokens(text)
+        for tok in tokens:
+            owners = METRIC_OWNERS.get(tok)
+            if owners is None:
+                problems.append(
+                    f"unverified metric under {employer}: '{tok}' "
+                    f"(no such value in fact_inventory.verified_metrics)"
+                )
+                continue
+            if employer not in owners:
+                problems.append(
+                    f"metric misattribution: '{tok}' belongs to {', '.join(owners)} — not {employer}"
+                )
+        if employer in ROLES_WITHOUT_METRICS and tokens:
+            problems.append(
+                f"{employer} has no verified numeric metrics — describe the outcomes "
+                "qualitatively (scale/scope in words, not invented numbers)"
+            )
+    return problems
+
+
+def _check_gap_treatment(resume: str) -> list[str]:
+    """The May 2026 - Present gap must be labelled honestly and never worked around."""
+    problems: list[str] = []
+    heading, body = _gap_block(resume)
+    if not heading:
+        problems.append(
+            "missing employment-gap entry: add a role entry labelled "
+            f"'{GAP_LABELS[0]}' covering 2026 - Present (never conceal the gap)"
+        )
+    else:
+        for phrase in GAP_FORBIDDEN:
+            if re.search(rf"\b{re.escape(phrase)}\w*", body, re.I):
+                problems.append(
+                    f"gap misrepresentation: '{phrase}' during the career transition is not true"
+                )
+    return problems
+
+
+def _check_year_only_dates(resume: str) -> list[str]:
+    """Role date lines must be year-only (Sam's standing preference)."""
+    problems: list[str] = []
+    for heading, body in _role_blocks(resume):
+        if _GAP_HEADING_RE.search(heading):
+            continue  # the gap entry may cite May 2026 by name
+        window = "\n".join([heading] + [ln for ln in body.splitlines() if ln.strip()][:2])
+        m = _MONTH_YEAR_RE.search(window)
+        if m:
+            problems.append(
+                f"month-year date '{m.group(0)}' in role '{heading[:50]}' — "
+                "use year-only dates (e.g. 2021 - 2026)"
+            )
+    return problems
+
+
+def _check_gap_fabrication(cover: str) -> list[str]:
+    """A cover letter must not invent work during the May 2026 - Present gap."""
+    problems: list[str] = []
+    for phrase in GAP_FORBIDDEN:
+        if re.search(rf"\b{re.escape(phrase)}\w*", cover, re.I):
+            problems.append(
+                f"gap misrepresentation: cover letter claims '{phrase}' during May 2026 - "
+                "Present, which is not true — use the career-transition framing instead"
+            )
+    return problems
+
+
+def _save_drafts(listing_id: str, docs: dict) -> Path:
+    """Write the last markdown drafts to disk so a failed run keeps its work."""
+    out = OUT_DIR / str(listing_id)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "resume.md").write_text(docs.get("resume_markdown", ""), encoding="utf-8")
+    (out / "cover_letter.md").write_text(docs.get("cover_letter_markdown", ""), encoding="utf-8")
+    if docs.get("tailoring_notes"):
+        (out / "tailoring_notes.md").write_text(str(docs["tailoring_notes"])[:1000], encoding="utf-8")
+    return out
+
+
 def validate_classified(docs: dict, listing: dict | None = None) -> dict[str, list[str]]:
     """Classify deterministic validation defects into resume, cover, and shared buckets."""
     resume_probs: list[str] = []
@@ -788,6 +1034,12 @@ def validate_classified(docs: dict, listing: dict | None = None) -> dict[str, li
         rw = _word_count(resume)
         if rw > RESUME_MAX_WORDS:
             resume_probs.append(f"resume too long: {rw} words (max {RESUME_MAX_WORDS})")
+        # Deterministic fact-attribution gates: metrics belong to specific
+        # employers, the career gap must be represented honestly, and role
+        # dates are year-only.
+        resume_probs.extend(_check_metric_attribution(resume))
+        resume_probs.extend(_check_gap_treatment(resume))
+        resume_probs.extend(_check_year_only_dates(resume))
 
     if cover.strip():
         _validate_doc_common(
@@ -815,6 +1067,7 @@ def validate_classified(docs: dict, listing: dict | None = None) -> dict[str, li
         cw = _word_count(cover)
         if not (COVER_MIN_WORDS <= cw <= COVER_MAX_WORDS):
             cover_probs.append(f"cover letter {cw} words (want {COVER_MIN_WORDS}-{COVER_MAX_WORDS})")
+        cover_probs.extend(_check_gap_fabrication(cover))
 
     # Deterministic ATS, bullet quality, and target JD/company alignment checks.
     alignment = analyze_alignment(docs, listing)
@@ -1029,7 +1282,16 @@ that maps to the ad's single biggest requirement. Name the system, the scale,
 the outcome.
 
 PARAGRAPH 3 - PROOF + GAP (70-90 words). A second, different proof point, then
-one calm sentence covering May 2026 to now. No apology, no over-explaining.
+one calm sentence covering May 2026 to now. Do not apologise and do not
+over-explain. NEVER claim consulting, freelancing, contracting, self-employed
+work, volunteering or study during that period - Sam has been in a career
+transition and that is the only true framing. State it plainly.
+
+METRIC OWNERSHIP: use a verified metric only under the employer it belongs to
+(87% and 100+ hours/month = Empired/Dept. of Education VIC; 95% SLA and 20%
+walk-up deflection = Knosys; 100+ clinical endpoints and zero downtime = St John
+of God; 5+ intranets and 20% M365 adoption = Engage Squared; Australia Post and
+NBN have NO numeric metrics). Never move a metric to another employer.
 
 PARAGRAPH 4 - CLOSE (40-60 words). Availability, work rights, licence, and
 direct contact details. Never use "I look forward to", "Thank you for
@@ -1134,6 +1396,10 @@ THE RESUME ALREADY SENT (do not repeat it - complement it):
 MANDATORY RULES FOR THIS LETTER:
 - {company_rule}
 - Write 280-340 words in four plain-prose paragraphs (no headings, no dividers).
+- Cover May 2026 - Present as a career transition. Do NOT write that Sam was
+  consulting, freelancing, contracting, self-employed, volunteering or
+  studying — each of those phrases causes an automatic rejection.
+- Only use a metric under the employer that owns it (see METRIC OWNERSHIP).
 - Never use "I look forward to", "Thank you for considering", or unverified percentages (do NOT use 100% or 99%).
 Return the JSON object only."""
     messages = [
@@ -1163,14 +1429,32 @@ Return the JSON object only."""
                 ),
             }
         )
-    # A stronger writer for the letter: it is the piece recruiters actually
-    # read. Reasoning is disabled so the budget goes to prose, not thinking.
-    letter_model = os.environ.get("BESPOKE_LETTER_MODEL") or "openai/gpt-oss-120b"
-    out = orc.chat(
-        messages,
-        model=letter_model, json_mode=True, max_tokens=6000,
-        temperature=temperature, reasoning_effort="low", key=api_key,
-    )
+    # The letter is the piece recruiters actually read, so it gets its own
+    # pass and a full budget. Model choice: BESPOKE_LETTER_MODEL wins, then the
+    # same capability-ranked model the resume used (reproducible + already
+    # known to be available), then whatever pick_model() returns. The previous
+    # hardcoded id made the entire run fail whenever that model was not
+    # routable, which is exactly the kind of outage that must not lose the work.
+    letter_model = (os.environ.get("BESPOKE_LETTER_MODEL") or "").strip()
+    if not letter_model:
+        letter_model = model_id or orc.pick_model(api_key)["id"]
+    try:
+        out = orc.chat(
+            messages,
+            model=letter_model, json_mode=True, max_tokens=6000,
+            temperature=temperature, reasoning_effort="low", key=api_key,
+        )
+    except Exception:
+        # Any provider-side failure (rate limit, outage, unknown model) falls
+        # back to the model the resume already used, so a bad letter model can
+        # never lose the whole run. Re-raise when there is nothing to fall back to.
+        if not model_id or model_id == letter_model:
+            raise
+        out = orc.chat(
+            messages,
+            model=model_id, json_mode=True, max_tokens=6000,
+            temperature=temperature, reasoning_effort="low", key=api_key,
+        )
     raw_text = out["text"]
     try:
         data = json.loads(raw_text)
@@ -1291,7 +1575,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
         "status": "generating",
         "started": _now(),
     }
-    save_state(state)
+    _persist_entry(listing_id, state[str(listing_id)])
 
     try:
         model = orc.pick_model(api_key)
@@ -1346,7 +1630,12 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                 fix = (
                     "Your previous resume output failed these checks:\n- "
                     + "\n- ".join(resume_errs)
-                    + "\n\nRewrite the resume fixing every issue while keeping all facts identical. "
+                    + "\n\nIf any check mentions 'metric misattribution' or 'unverified "
+                    "metric', the number was used under the wrong employer (METRIC "
+                    "OWNERSHIP is in the system prompt) or does not exist at all. Move "
+                    "it to its owning employer or delete it — never reuse or invent a "
+                    "metric. Rewrite the resume fixing every issue while keeping all "
+                    "facts identical. "
                     "Return the same JSON object only."
                 )
                 result = orc.chat(
@@ -1412,6 +1701,9 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
 
         problems = validate(docs, listing=listing)
         if problems:
+            # Keep the best draft + the blockers so the failure is actionable,
+            # not a dead end: Sam can see exactly what the docs claimed.
+            _save_drafts(listing_id, docs)
             raise BespokeError("validation failed: " + "; ".join(problems))
 
         # Recruiter-agent approval gate: a second, adversarial LLM pass reviews
@@ -1570,7 +1862,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                     "company_in_cover": alignment.get("company_in_cover"),
                 },
             })
-            save_state(state)
+            _persist_entry(listing_id, state[str(listing_id)])
             return {
                 "ok": True,
                 "dry_run": True,
@@ -1617,11 +1909,11 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                 "company_in_cover": alignment.get("company_in_cover"),
             },
         })
-        save_state(state)
+        _persist_entry(listing_id, state[str(listing_id)])
         return {"ok": True, **state[str(listing_id)]}
     except Exception as exc:  # noqa: BLE001 - surface the reason to the UI
         state[str(listing_id)].update({"status": "failed", "error": str(exc)[:600], "finished": _now()})
-        save_state(state)
+        _persist_entry(listing_id, state[str(listing_id)])
         raise
 
 
