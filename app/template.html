@@ -1379,6 +1379,8 @@ const CAT_ICONS = Object.fromEntries(CAT_ORDER);
 let qCat = 'all', qGroup = true, qCompact = true, qType = 'all', qMinFit = 0, qOnlyNew = false, qOnlyClosing = false, qOnlyDocs = false, qShowHidden = false, qAllOpen = false;
 let qFolder = 'all';   // swipe folders: 'all' (working queue) | 'matched' | 'rejected'
 let qView = 'cards';   // v2.5: 'cards' | 'table'
+let mobileDeck = window.matchMedia('(max-width:767.98px)').matches;
+window.matchMedia('(max-width:767.98px)').addEventListener('change', (e) => { mobileDeck = e.matches; if (tab === 'queue') render(); });
 const qOpenCats = new Set();
 function toggleCatGroup(c, isOpen) {
   if (isOpen) qOpenCats.add(c);
@@ -3741,6 +3743,25 @@ function viewToday() {
   <h2>🚀 Next to apply (${qq.length})</h2><div class="card today">${qq.map(qRow).join('') || '<div class="mut">Queue clear – run a listing refresh.</div>'}</div>`;
 }
 
+function viewQueueMobile() {
+  const allq = queue().filter(hit);
+  const matchedCount = allq.filter(isListingMatched).length;
+  const rejectedCount = allq.filter(isListingRejected).length;
+  const untriagedCount = allq.filter(l => !listingDecision(l) && !isListingHidden(l)).length;
+  setTimeout(() => openSwipeDeck(), 50);
+  return `<div style="display:flex;flex-direction:column;gap:12px;padding:12px;text-align:center;min-height:100vh">
+    <h2 style="margin:24px 0 12px">Swipe Mode</h2>
+    <div class="card" style="padding:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px">
+        <div><div style="font-size:24px;font-weight:700">${untriagedCount}</div><div class="sm mut">To triage</div></div>
+        <div><div style="font-size:24px;font-weight:700;color:var(--ok)">💚 ${matchedCount}</div><div class="sm mut">Matched</div></div>
+        <div><div style="font-size:24px;font-weight:700;color:var(--bad)">🚫 ${rejectedCount}</div><div class="sm mut">Rejected</div></div>
+      </div>
+      <button type="button" class="btn pri" onclick="openSwipeDeck()" style="width:100%">👆 Start Swiping</button>
+    </div>
+  </div>`;
+}
+
 function viewQueue() {
   const allq = queue().filter(hit), qq = qList(), done = appliedFromQueue();
   if (qq.length === 0) sel = 0;
@@ -4885,7 +4906,11 @@ function render() {
       se: typeof ae.selectionEnd === 'number' ? ae.selectionEnd : null
     };
   }
-  main.innerHTML = { today: viewToday, queue: viewQueue, pipeline: viewPipeline, insights: viewInsights, sources: viewSources }[tab]();
+  if (tab === 'queue' && mobileDeck) {
+    main.innerHTML = viewQueueMobile();
+  } else {
+    main.innerHTML = { today: viewToday, queue: viewQueue, pipeline: viewPipeline, insights: viewInsights, sources: viewSources }[tab]();
+  }
   if (focusSnap) {
     const el = byId(focusSnap.id);
     if (el) {
