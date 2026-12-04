@@ -814,7 +814,8 @@ header.topbar::after{display:none}
   box-shadow:0 10px 26px rgba(0,0,0,.45)}
 .swipe-fab:active{transform:scale(.97)}
 .swipe-layer{position:fixed;inset:0;z-index:160;display:none;flex-direction:column;gap:8px;
-  padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+  padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg);
+  overscroll-behavior:contain;overscroll-behavior-x:none}
 .swipe-layer.on{display:flex}
 .swipe-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .swipe-count{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;font-weight:700}
@@ -824,7 +825,8 @@ header.topbar::after{display:none}
 .swipe-card{position:absolute;inset:0;margin:0 auto;max-width:520px;overflow:auto;
   background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;
   box-shadow:0 18px 40px rgba(0,0,0,.38);will-change:transform;cursor:grab;
-  transition:transform .22s cubic-bezier(.2,.8,.3,1),opacity .22s ease-out}
+  transition:transform .22s cubic-bezier(.2,.8,.3,1),opacity .22s ease-out;
+  touch-action:pan-y}
 .swipe-card.dragging{cursor:grabbing;transition:none}
 .swipe-card.peek{transform:scale(.94) translateY(12px);opacity:.5;pointer-events:none}
 .swipe-card.gone{opacity:0}
@@ -2719,18 +2721,29 @@ function bindSwipeDrag() {
   el.addEventListener('pointerdown', (e) => {
     if (e.button != null && e.button !== 0) return;
     if (e.target.closest('a,button,select,input')) return;
-    swipeDrag = { x0: e.clientX, t0: Date.now(), dx: 0 };
+    swipeDrag = { x0: e.clientX, y0: e.clientY, t0: Date.now(), dx: 0, dy: 0, locked: null };
     el.classList.add('dragging');
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
   });
   el.addEventListener('pointermove', (e) => {
     if (!swipeDrag) return;
-    swipeDrag.dx = e.clientX - swipeDrag.x0;
-    paint(swipeDrag.dx);
+    const dx = e.clientX - swipeDrag.x0;
+    const dy = e.clientY - swipeDrag.y0;
+    if (!swipeDrag.locked) {
+      const travel = Math.sqrt(dx * dx + dy * dy);
+      if (travel > 10) {
+        swipeDrag.locked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+    }
+    if (swipeDrag.locked !== 'x') return;
+    swipeDrag.dx = dx;
+    swipeDrag.dy = dy;
+    paint(dx);
   });
   const finish = () => {
     if (!swipeDrag) return;
     const dx = swipeDrag.dx;
+    if (swipeDrag.locked !== 'x') { unpaint(); swipeDrag = null; return; }
     const flick = Date.now() - swipeDrag.t0 < 280 && Math.abs(dx) > 34;
     swipeDrag = null;
     if (dx <= -SWIPE_DECIDE_PX || (flick && dx < 0)) { swipeDecide(-1, el); return; }
