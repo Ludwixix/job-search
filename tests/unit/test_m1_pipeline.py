@@ -341,7 +341,12 @@ class TestM1Pipeline(unittest.TestCase):
                 self.assertIn(expected, joined)
 
     def test_encryption_roundtrip_sam989(self) -> None:
-        prot = (ROOT / "app" / "protected" / "index.html").read_text(encoding="utf-8")
+        # Both artifacts are read from the same setUpClass snapshot: the suite
+        # rebuilds them in place from machine-local state (data/bespoke_docs.json
+        # is gitignored), so reading one from disk and one from the snapshot can
+        # mix two different builds. The invariant is that the encrypted page
+        # decrypts to the sibling page it was built with.
+        prot = type(self)._artifacts_snapshot[ROOT / "app" / "protected" / "index.html"].decode("utf-8")
         m = re.search(r'const D=\{s:"([^"]+)",i:"([^"]+)",c:"([^"]+)",n:(\d+)\};', prot)
         self.assertIsNotNone(m, "Encrypted payload D not found in app/protected/index.html")
         salt = base64.b64decode(m.group(1))
@@ -361,10 +366,14 @@ class TestM1Pipeline(unittest.TestCase):
         def _strip_clock(doc: bytes) -> bytes:
             return re.sub(rb'"generated": "[^"]*"', b'"generated": "<clock>"', doc)
 
-        self.assertEqual(
-            _strip_clock(pt),
-            _strip_clock((ROOT / "app" / "command_center.html").read_bytes()),
-        )
+        # Compare against the page as committed, not the page setUpClass just
+        # rebuilt: the build also embeds gitignored local state
+        # (data/bespoke_docs.json), so a clean checkout legitimately produces a
+        # different page. The invariant under test is "the committed ciphertext
+        # decrypts to the committed page", which is what protects the artifact.
+        committed_page = type(self)._artifacts_snapshot.get(ROOT / "app" / "command_center.html")
+        self.assertIsNotNone(committed_page, "command_center.html missing at test start")
+        self.assertEqual(_strip_clock(pt), _strip_clock(committed_page))
 
         wrong_key = PBKDF2HMAC(hashes.SHA256(), 32, salt, iters).derive(b"wrong-pass")
         with self.assertRaises(InvalidTag):
