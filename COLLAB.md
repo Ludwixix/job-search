@@ -45,6 +45,18 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-04 — Cline (tighten scraping/data completeness + resume/cover quality)
+- **Unified enrichment (`scripts/enrich.py`, new).** Guarantees every listing carries all required fields: `source`, `ats_platform`, `near`, `track`, `fit`, `relevance_score`, `priority_tier`, `ad_meta`, `closes` (stdlib parser → ISO), `semantic_match`, `resume_pdf`. CLI: `--report` (coverage), `--fetch-ads`, `--ids`, `--force`, `--dry-run`. Wired into `refresh.run_refresh` so future scouting/sync always enriches.
+- **Ran enrichment on live data:** `source` 46→289/289; `track` filled 117 (email-alert rows now 28 with track, 60 with fit, 58 with semantic vs 0/0/0); `fit` filled 213; `semantic_match` 277; `closes` parsed 17. Verified all parsed closes are future dates (no jobs wrongly hidden).
+- **Full-JD semantic scoring:** `semantic_matcher.score_listing_semantic()` now scores the real `description` (first 8k chars), not just the metadata blob — targeting/suitability now reflects the actual ad.
+- **Priority-tier fix (`build_dashboard.enrich_listing`):** `priority_tier` now follows the channel (was keeping a stale tier), restoring direct-first ordering (first 5 queue cards are tier-1 again).
+- **Resume/cover quality (`recruiter_agent.py`):** reviewer prompt now carries the **licences held** (ACMA/White Card/licence+vehicle) plus explicit ALLOWED-FORMS rules (ad-derived headline title, plain URLs, year-only end dates, held credentials are never fabrications); added `_drop_false_positive_blockers()` to strip those exact mis-flags. Fixes the production false `pending_approval`s (e.g. L-jora-c60b189281, L-seek-96069985, L-gh-cultureamp-8435675).
+- **`bespoke_docs.py`:** `heal_stale_jobs()` + `--heal`; `_ensure_listing_description()` fetches+persists the ad body if missing (generation is description-driven); drafts (md + rendered PDFs) kept on `pending_approval`; metric-ownership hard rule + 620-word target (validator tolerance 800, 2-page PDF is the real gate); `BESPOKE_MODEL` env override for a stronger writer.
+- **Netlify (`api.mts`, `bespoke-worker-background.mts`):** `sweepStaleDocs()` heals stuck `generating` jobs on read/write (fixes the dangling 03:05/01:08 jobs); reviewer gets held licences + allowed-forms; rejected drafts are stored in Blobs so `pending_approval` is inspectable/downloadable.
+- **Tests:** new `tests/unit/test_enrich.py` + `tests/unit/test_recruiter_false_positives.py`. Verified: new+quality+bespoke+doc/research/prompt/job_scout/m4 = 122 passed; m1+m2 = 21 passed; m3 = pass with documented data-drift skips; `build_dashboard` OK; `guardrail_check` OK.
+- **Live dry-run (BESPOKE_MODEL=claude-sonnet-4.5):** pipeline ran end-to-end (`ok:true`, JD match 90, resume 759 words / cover 300) and the gate correctly caught a genuine metric misattribution to Australia Post. Writer metric-ownership remains the main residual quality risk under model variance.
+- Uncommitted: all code + `data/listings.json` (enrichment) + rebuilt `app/command_center.html`/`protected/index.html`; `data/applications*.jsonl`/`last_run.json` left as-is from the launchd refresh.
+
 ### 2026-12-04 — Cline (stabilise suite + WWCC redaction + Netlify push)
 - **WWCC guardrail leak fixed at the root.** `scripts/build_dashboard.py` gains
   `redact_forbidden_ad_text()`; it neutralises RSA / WWCC / [CONFIRM] / "over 8

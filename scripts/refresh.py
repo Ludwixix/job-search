@@ -330,6 +330,20 @@ def run_refresh(
         except Exception as exc:
             summary["seek"] = {"ok": False, "error": str(exc)}
 
+    # Guarantee every listing carries all required fields (track/fit/source/
+    # ad_meta/closes/semantic_match) after any scout/sync, so nothing is missed.
+    try:
+        enrich_mod = sys.modules.get("scripts.enrich") or sys.modules.get("enrich")
+        if enrich_mod is None:
+            if __package__:
+                from . import enrich as enrich_mod  # type: ignore[no-redef]
+            else:
+                import enrich as enrich_mod  # type: ignore[no-redef]
+        _enrich = enrich_mod.enrich_all(active_root, fetch_ads=False)
+        summary["enrich"] = {k: v for k, v in _enrich.items() if k != "coverage"}
+    except Exception as exc:  # noqa: BLE001
+        summary["enrich"] = {"ok": False, "error": str(exc)}
+
     atomic_write_text(last_run_path, json.dumps(summary, indent=1, ensure_ascii=False))
 
     if rebuild and build_script.exists():

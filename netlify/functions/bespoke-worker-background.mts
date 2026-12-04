@@ -43,6 +43,9 @@ const AUTHORITATIVE_CERTS = [
   "ITIL 4 Foundation",
   "Certified ScrumMaster (CSM)",
   "ISO 27001 Compliance Training",
+  "ACMA Open Cabler Registration (TITAB T63375, valid through 05/11/2029)",
+  "White Card (CPCCWHS101)",
+  "Full Victorian Driver's Licence (Manual & Automatic) + own reliable vehicle",
 ];
 
 function cleanMarkdownInline(raw: string): string {
@@ -246,6 +249,7 @@ const RECRUITER_SYSTEM =
   "3. TAILORING: is the Professional Summary and experience reframed for the target role/company (within what the job ad notes provide)? -> BLOCKER only if completely untailored.\n" +
   "4. QUALITY: strong XYZ impact bullets, Australian English, zero AI slop, sharp 1-page cover letter.\n" +
   "Output valid JSON ONLY: {\"verdict\":\"approved\"|\"rejected\",\"score\":0-100,\"blockers\":[...],\"warnings\":[...],\"fix_instructions\":\"...\"}. " +
+  "ALLOWED FORMS that are NOT blockers: (1) a bold headline mirroring the target job title is positioning, not a claimed held title; (2) plain URLs like linkedin.com/in/sam-ludwig | github.com/Ludwixix are fine - only [text](url) markdown is a formatting issue; (3) year-only end dates like '2021 - 2026' are correct (the role ended at the May 2026 career-transition start - do NOT read 2026 as December); (4) anything listed in the AUTHORITATIVE CERTS HELD block is genuine and must never be flagged as fabrication regardless of section placement. " +
   "Approve if score >= 72 and blockers is empty.";
 
 export default async (req: Request, context: Context) => {
@@ -380,6 +384,19 @@ export default async (req: Request, context: Context) => {
     }
 
     if (review.verdict !== "approved") {
+      // Keep the rejected drafts downloadable so a pending_approval job is
+      // inspectable (approve manually, or see exactly what was rejected).
+      const haveDrafts = resRender.pageCount > 0 && covRender.pageCount > 0;
+      if (haveDrafts) {
+        try {
+          await Promise.all([
+            store.set(`bespoke_pdf:${listingId}:resume`, new Blob([resRender.bytes], { type: "application/pdf" })),
+            store.set(`bespoke_pdf:${listingId}:cover_letter`, new Blob([covRender.bytes], { type: "application/pdf" }))
+          ]);
+        } catch {
+          /* draft blobs are best-effort */
+        }
+      }
       await upsertBespokeDoc(store, listingId, {
         listing_id: listingId,
         company: listing.company,
@@ -391,6 +408,9 @@ export default async (req: Request, context: Context) => {
         recruiter_score: review.score,
         recruiter_blockers: review.blockers,
         recruiter_warnings: review.warnings,
+        resume_pdf: haveDrafts ? `netlify-blobs:${listingId}:resume` : undefined,
+        cover_pdf: haveDrafts ? `netlify-blobs:${listingId}:cover_letter` : undefined,
+        draft: true,
         error: `Recruiter reviewer rejected after auto-fix (${review.score}/100): ${review.blockers.slice(0, 2).join("; ")}`
       });
       return;

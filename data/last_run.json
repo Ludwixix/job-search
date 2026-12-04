@@ -1,10 +1,12 @@
 {
  "date": "2026-12-04",
- "active": 15,
+ "active": 16,
  "archived_now": 0,
  "archive_total": 303,
  "gmail": {
-  "new": [],
+  "new": [
+   "iSelect – (see email)"
+  ],
   "updated": [],
   "closed": [
    "Emerging IT",
@@ -14,29 +16,34 @@
  },
  "gmail_status": {
   "ok": true,
-  "skipped": true,
-  "reason": "--no-gmail"
+  "skipped": false,
+  "reason": ""
  },
  "by_status": {
-  "applied": 14,
+  "applied": 15,
   "technical": 1
  },
  "drive": {
-  "ok": true,
-  "skipped": true,
-  "reason": "--no-drive",
+  "ok": false,
+  "skipped": false,
+  "reason": "R3 guardrail violation: Listings[L-edadv-portmelb]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-jv-syarra]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-95853395]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-95775699]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-96069305]: forbidden token 'WWCC' matched ('WWCC')",
   "file_id": "1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7"
  },
  "backend": {
-  "ok": true,
-  "skipped": true,
-  "reason": "--no-drive",
+  "ok": false,
+  "skipped": false,
+  "sheet_id": "1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0",
+  "sheet_url": "https://docs.google.com/spreadsheets/d/1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0/edit",
+  "doc_id": "1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE",
+  "doc_url": "https://docs.google.com/document/d/1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE/edit",
+  "permissions_ok": false,
   "merged": {
    "created": 0,
    "updated": 0,
    "archived": 0,
    "restored": 0,
    "skipped_stale": 0
-  }
+  },
+  "error": "R3 guardrail violation: Listings[L-edadv-portmelb]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-jv-syarra]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-95853395]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-95775699]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-96069305]: forbidden token 'WWCC' matched ('WWCC')"
  }
 }

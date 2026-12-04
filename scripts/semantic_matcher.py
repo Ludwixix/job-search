@@ -428,10 +428,14 @@ def strategic_gap_analysis(
 
 def score_listing_semantic(listing: dict[str, Any], profile_text: str) -> dict[str, Any]:
     """Compute a concise, glass-box semantic match summary for a dashboard listing."""
-    jd_blob = " ".join(
+    desc = str(listing.get("jd_text") or listing.get("description") or "").strip()
+    meta_blob = " ".join(
         str(listing.get(k) or "")
         for k in ("role", "company", "notes", "gaps", "type", "location", "source")
     ).strip()
+    # Score against the REAL ad body when we have it (full JD), not just the
+    # thin metadata blob. Falls back to metadata when no description exists.
+    jd_blob = (meta_blob + " " + desc[:8000]).strip() if desc else meta_blob
     analysis = strategic_gap_analysis(
         jd_blob,
         profile_text,

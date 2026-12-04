@@ -8,6 +8,30 @@ import {
 } from "./_shared.mts";
 import { pruneExpiredOneDriveDocs } from "./_onedrive.mts";
 
+// A bespoke generation normally takes ~2 minutes; anything older than this is
+// dead (the background function was killed/timed out before writing terminal
+// state). Sweep those on read/write so the UI never shows a phantom job.
+const BESPOKE_STALE_MS = 20 * 60 * 1000;
+function sweepStaleDocs(docs: Record<string, any>): number {
+  const now = Date.now();
+  let n = 0;
+  for (const [lid, row] of Object.entries(docs || {})) {
+    if (!row || typeof row !== "object") continue;
+    if ((row as any).status !== "generating") continue;
+    const started = Date.parse(String((row as any).started || ""));
+    if (!Number.isFinite(started) || now - started > BESPOKE_STALE_MS) {
+      (docs as any)[lid] = {
+        ...(row as any),
+        status: "failed",
+        error: (row as any).error || "Previous run was interrupted before finishing (auto-healed).",
+        finished: new Date().toISOString()
+      };
+      n++;
+    }
+  }
+  return n;
+}
+
 export default async (req: Request, context: Context) => {
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api/, "") || "/";
@@ -26,6 +50,7 @@ export default async (req: Request, context: Context) => {
   if (req.method === "GET" && route === "/bespoke/status") {
     const { store } = await loadPipelineState(context);
     const docs = ((await store.get("bespoke_docs", { type: "json" })) as Record<string, any>) || {};
+    if (sweepStaleDocs(docs)) await store.setJSON("bespoke_docs", docs);
     return Response.json({ ok: true, docs });
   }
 
@@ -106,6 +131,7 @@ export default async (req: Request, context: Context) => {
         }
       }
       const bespokeMap = ((await store.get("bespoke_docs", { type: "json" })) as Record<string, any>) || {};
+      sweepStaleDocs(bespokeMap);
       const listing = listings.find((l) => String(l.id) === listingId);
       bespokeMap[listingId] = {
         listing_id: listingId,

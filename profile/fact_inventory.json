@@ -68,6 +68,47 @@
     "100+ hours/month saved via ServiceNow automation",
     "20% walk-up queue deflection (self-help kiosk)"
   ],
+  "metric_owners": {
+    "_source": "Derived from profile/master_profile.md section 4. Each metric belongs to exactly ONE employer; using it under another employer is fabrication. Canonical keys match COMPANY_PATTERNS in scripts/bespoke_docs.py.",
+    "660,000+": ["Empired"],
+    "1,000+": ["Empired"],
+    "99.9%": ["Empired"],
+    "40+": ["Empired"],
+    ">90%": ["Empired"],
+    "90%": ["Empired"],
+    "200+": ["Empired"],
+    "87%": ["Empired"],
+    "25%": ["Empired"],
+    "35%": ["Empired"],
+    "15%": ["Empired"],
+    "15+": ["Empired"],
+    "100+": ["St John of God", "Empired"],
+    "95%": ["Knosys"],
+    "30+": ["Knosys"],
+    "20%": ["Empired", "Knosys", "Engage Squared"],
+    "5+": ["Engage Squared"],
+    "zero downtime": ["St John of God"]
+  },
+  "roles_without_metrics": {
+    "_source": "Roles whose verified bullets are qualitative only. A numeric metric attributed to these employers is fabricated.",
+    "Australia Post": true,
+    "NBN": true,
+    "PolaAir": true
+  },
+  "employment_gap": {
+    "start": "2026-05",
+    "track_a_label": "Career Transition & Technical Consolidation",
+    "track_b_label": "Availability & Transition Period",
+    "rule": "Always represent the May 2026 - Present gap honestly using one of these labels as a role entry. Never claim consulting, freelancing, contracting, studying or volunteering - none of that happened.",
+    "forbidden_claims": [
+      "consult",
+      "freelanc",
+      "self-employ",
+      "contracting",
+      "volunteer",
+      "short-term project"
+    ]
+  },
   "projects": [
     {"name": "YellowSnow", "repo": "github.com/Ludwixix/YellowSnow", "stack": "JavaScript, Tampermonkey API, ServiceNow REST API, Microsoft Graph API"},
     {"name": "PySPO Diagnostic Tool", "repo": "github.com/Ludwixix/pyspo-tool", "stack": "Python 3, Tkinter, Exchange Online PowerShell, Microsoft Teams Module"},

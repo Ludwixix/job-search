@@ -548,7 +548,10 @@ def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -
 
     ch_type = infer_channel(l)
     l["channel_type"] = ch_type
-    l["priority_tier"] = l.get("priority_tier") or CHANNEL_TIER_MAP[ch_type]
+    # The channel drives the tier — never keep a stale stored tier that
+    # contradicts the channel (a direct job stored as tier 2 would rank below
+    # SEEK ads and lose its direct-first priority).
+    l["priority_tier"] = CHANNEL_TIER_MAP[ch_type]
 
     ats_plat = l.get("ats_platform") or job_scout.detect_ats_platform(
         str(l.get("apply_url") or ""), str(l.get("source") or "")

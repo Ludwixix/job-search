@@ -147,7 +147,7 @@ _MONTH_YEAR_RE = re.compile(
 _METRIC_TOKEN_RE = re.compile(r"(>\s*\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%|\d{1,3}(?:,\d{3})+|\d+\+)")
 _ZERO_DOWNTIME_RE = re.compile(r"\bzero\s+(?:clinical\s+)?downtime\b", re.I)
 
-RESUME_MAX_WORDS = 950
+RESUME_MAX_WORDS = 800
 # A generation normally takes ~2 minutes; anything older than this is dead.
 STALE_JOB_SECONDS = 900
 COVER_MIN_WORDS, COVER_MAX_WORDS = 230, 400
@@ -202,6 +202,37 @@ def _persist_entry(listing_id: str, entry: dict) -> dict:
     return entry
 
 
+def heal_stale_jobs(*, max_age_s: int = 0) -> list[str]:
+    """Flip orphaned 'generating' records (crashed/killed runs) to 'failed'.
+
+    A record stuck on 'generating' past STALE_JOB_SECONDS is dead, not running.
+    Called at the start of every generate() so the UI never shows a phantom
+    in-flight job.
+    """
+    cap = max_age_s or STALE_JOB_SECONDS
+    state = load_state()
+    now = datetime.now().astimezone()
+    healed: list[str] = []
+    for lid, row in list(state.items()):
+        if not isinstance(row, dict) or row.get("status") != "generating":
+            continue
+        try:
+            started = datetime.fromisoformat(str(row.get("started") or ""))
+            age = (now - started).total_seconds()
+        except (ValueError, TypeError):
+            age = cap + 1
+        if age > cap:
+            row.update({
+                "status": "failed",
+                "error": "Previous run was interrupted before finishing (auto-healed).",
+                "finished": _now(),
+            })
+            healed.append(str(lid))
+    if healed:
+        save_state(state)
+    return healed
+
+
 def find_listing(listing_id: str) -> dict:
     listings = json.loads((DATA / "listings.json").read_text(encoding="utf-8"))
     rows = listings.get("listings") if isinstance(listings, dict) else listings
@@ -209,6 +240,50 @@ def find_listing(listing_id: str) -> dict:
         if str(row.get("id")) == str(listing_id):
             return row
     raise BespokeError(f"listing {listing_id} not found in data/listings.json")
+
+
+_AD_MIN_CHARS = 400
+
+
+def _persist_listing_description(listing_id: str, text: str, meta: dict | None) -> None:
+    """Best-effort write-back of a freshly fetched ad body to listings.json."""
+    path = DATA / "listings.json"
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return
+    rows = raw.get("listings") if isinstance(raw, dict) else raw
+    hit = False
+    for row in rows or []:
+        if str(row.get("id")) == str(listing_id):
+            row["description"] = text
+            if meta:
+                row["ad_meta"] = meta
+            hit = True
+            break
+    if not hit:
+        return
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _ensure_listing_description(listing: dict) -> dict:
+    """Guarantee the writer has the real ad body (fetch + persist if missing)."""
+    if len(str(listing.get("description") or "").strip()) >= _AD_MIN_CHARS:
+        return listing
+    try:
+        import fetch_ads_backfill as fab
+        text = fab.fetch_ad_for(listing)
+        if text and len(text) >= _AD_MIN_CHARS:
+            meta = fab.extract_ad_meta(text, listing) or {}
+            listing["description"] = text
+            if meta:
+                listing["ad_meta"] = meta
+            _persist_listing_description(str(listing.get("id") or ""), text, meta)
+    except Exception:
+        pass
+    return listing
 
 
 def _profile_text() -> str:
@@ -283,6 +358,11 @@ SYSTEM_PROMPT = """You are an expert Australian resume writer and ATS specialist
 
 You write for Sam Ludwig. You must obey these rules absolutely:
 
+ABSOLUTE RULE #1 - METRIC OWNERSHIP: every number in the verified facts belongs
+to exactly ONE employer. NEVER move a number to a different employer. If you are
+not 100% certain which role a metric belongs to, OMIT the number and describe the
+outcome qualitatively. A misattributed number is a fabrication and will be rejected.
+
 FACTS (never change, never embellish):
 - 8+ years of IT infrastructure and software experience, plus 2 years of
   commercial HVAC and telecommunications field work.
@@ -339,7 +419,7 @@ MANDATORY HEADER (top of the resume, in the body - never a header/footer):
 STYLE:
 - Australian English. No US spellings.
 - ATS-safe: single column, standard headings, no tables, no icons, no columns.
-- Resume: HARD LIMIT 850 words (2 A4 pages). Do not exceed it. Cover letter: 280-340 words, 1 page.
+- Resume: HARD LIMIT 620 words (2 A4 pages). Do not exceed it — count the words and, if over, drop the least-relevant role bullets first. Cover letter: 280-340 words, 1 page.
 - Bullets use the Google XYZ pattern: "Accomplished X by doing Y, resulting in Z".
 - No AI buzzwords (leverage, synergy, spearhead, passionate, dynamic, robust).
 - No placeholders, no [CONFIRM], no meta commentary, no markdown fences.
@@ -1548,6 +1628,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
              upload: bool = True, api_key: str = "") -> dict:
     import openrouter_client as orc
 
+    heal_stale_jobs()
     state = load_state()
     existing = state.get(str(listing_id)) or {}
     if existing.get("status") == "ready" and not force:
@@ -1566,7 +1647,7 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
 
     # Resolve the listing first so the in-progress record carries the company
     # and role the UI needs to name the job in a notification.
-    listing = find_listing(listing_id)
+    listing = _ensure_listing_description(find_listing(listing_id))
     profile = _profile_text()
     state[str(listing_id)] = {
         "listing_id": str(listing_id),
@@ -1578,7 +1659,8 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
     _persist_entry(listing_id, state[str(listing_id)])
 
     try:
-        model = orc.pick_model(api_key)
+        _model_override = (os.environ.get("BESPOKE_MODEL") or "").strip()
+        model = {"id": _model_override} if _model_override else orc.pick_model(api_key)
         result = orc.chat(
             [{"role": "system", "content": SYSTEM_PROMPT},
              {"role": "user", "content": build_prompt(listing, profile)}],
@@ -1909,6 +1991,15 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                 "company_in_cover": alignment.get("company_in_cover"),
             },
         })
+        if not approved:
+            # Keep the drafts (markdown + already-rendered PDFs above) so a
+            # pending_approval / rejected job is always inspectable.
+            try:
+                _save_drafts(listing_id, docs)
+            except Exception:
+                pass
+            state[str(listing_id)]["draft_resume_md"] = (docs.get("resume_markdown") or "")[:20000]
+            state[str(listing_id)]["draft_cover_md"] = (docs.get("cover_letter_markdown") or "")[:20000]
         _persist_entry(listing_id, state[str(listing_id)])
         return {"ok": True, **state[str(listing_id)]}
     except Exception as exc:  # noqa: BLE001 - surface the reason to the UI
@@ -1924,8 +2015,13 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="generate + validate, no PDF/upload")
     ap.add_argument("--no-upload", action="store_true", help="render PDFs but skip Drive")
     ap.add_argument("--status", action="store_true")
+    ap.add_argument("--heal", action="store_true", help="mark stale 'generating' jobs as failed")
     args = ap.parse_args()
 
+    if args.heal:
+        healed = heal_stale_jobs()
+        print(f"healed {len(healed)} stale job(s): {', '.join(healed) if healed else 'none'}")
+        return 0
     if args.status:
         st = load_state()
         if not st:

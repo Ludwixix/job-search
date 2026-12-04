@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -91,6 +92,34 @@ Check, in order:
    "I am writing to".
 5. PROCESS LEAKS: any hint the document was generated or tailored for this ad
    ("tailored", "customised", "role match", "ATS") - instant reject.
+6. METRIC ATTRIBUTION: every number in the profile belongs to ONE employer.
+   A metric moved onto a different employer (e.g. 87% or 100+ hours/month
+   under Australia Post) is fabrication - reject. Australia Post, NBN and
+   PolaAir have NO numeric metrics at all; any number under those roles is
+   invented.
+7. GAP HONESTY: May 2026 - Present is a career transition. The resume MUST
+   contain a role entry labelled "Career Transition & Technical
+   Consolidation" (or "Availability & Transition Period"); concealing the gap
+   is a rejection. A cover letter or resume claiming consulting, freelancing,
+   contracting, self-employment, volunteering or study during that period is
+   fabricated - reject.
+8. DATE FORMAT: role dates must be year-only ("2021 - 2026"). Month-year
+   ranges ("Dec 2021 - May 2026") breach the candidate's own rules - flag
+   them as a blocker.
+
+ALLOWED FORMS - these are NOT fabrications and must NOT be blockers:
+- TARGETED HEADLINE TITLE: a bold headline directly under the name that mirrors
+  the job ad's title (e.g. "M365 Infrastructure Engineer") is the candidate
+  positioning for the target role, NOT a claimed held job title. Only flag an
+  invented title if it appears in the EMPLOYMENT HISTORY with dates.
+- PLAIN URLS: "linkedin.com/in/sam-ludwig | github.com/Ludwixix" is plain text.
+  Only "[text](url)" markdown syntax is a formatting blocker; plain URLs are fine.
+- YEAR-ONLY END DATES: "2021 - 2026" means the role ran into 2026 and ended at
+  the May 2026 career-transition start. Do NOT read "2026" as December 2026 and
+  do NOT flag it as employed-through-current-date.
+- HELD CREDENTIALS: anything in the "AUTHORITATIVE ... HELD" list is genuine.
+  Its section placement (e.g. under Licences vs Certifications) is NOT a
+  fabrication - never flag a held credential listed in that block.
 
 Return ONLY a JSON object:
 {"verdict": "approved" | "rejected",
@@ -100,11 +129,17 @@ Return ONLY a JSON object:
  "notes": "<2-3 sentence recruiter's read, plain language>"}"""
 
 
+_REVIEW_TAIL = """
+
+Review it as a recruiter would in a real screening pass. Return the JSON object only."""
+
+
 def _review_prompt(listing: dict, profile: str, resume_md: str,
                    cover_md: str) -> str:
     jd = (listing.get("description") or listing.get("summary") or "")[:9000]
     certs = list(bd._FACTS.get("certifications_held") or [])
-    cert_line = ", ".join(certs) if certs else "(see profile)"
+    licences = list(bd._FACTS.get("licences_held") or [])
+    held_line = ", ".join([*certs, *licences]) if (certs or licences) else "(see profile)"
     return f"""JOB TITLE: {listing.get('role') or listing.get('title') or ''}
 COMPANY: {listing.get('company') or ''}
 LOCATION: {listing.get('location') or ''}
@@ -115,16 +150,61 @@ JOB ADVERTISEMENT:
 CANDIDATE'S VERIFIED FACT SHEET (ground truth - the ONLY allowed facts):
 {profile[:25000]}
 
-AUTHORITATIVE CERTIFICATIONS HELD (these ARE genuine - never flag them as
-fabrications): {cert_line}
+AUTHORITATIVE CREDENTIALS HELD (these ARE genuine - never flag as fabrications):
+{held_line}
 
 CANDIDATE'S TAILORED RESUME UNDER REVIEW:
 {resume_md[:12000]}
 
 CANDIDATE'S COVER LETTER UNDER REVIEW:
-{cover_md[:6000]}
+{cover_md[:6000]}""" + _REVIEW_TAIL
 
-Review it as a recruiter would in a real screening pass. Return the JSON object only."""
+
+def _held_tokens() -> set[str]:
+    toks: set[str] = set()
+    for src in (bd._FACTS.get("certifications_held") or [],
+                bd._FACTS.get("licences_held") or []):
+        for c in src:
+            toks.update(re.findall(r"[a-z0-9][a-z0-9+#./-]{1,}", str(c).lower()))
+    toks.update({"acma", "cabler", "white", "cpccwhs101", "driver", "licence",
+                 "vehicle", "az-900", "az-104", "itil", "csm", "27001"})
+    return toks
+
+
+def _drop_false_positive_blockers(blockers: list[str], *, listing: dict,
+                                  resume_md: str, cover_md: str) -> tuple[list[str], list[str]]:
+    """Remove blockers that are known reviewer false positives (see observed
+    production misfires): plain URLs flagged as markdown, an ad-derived
+    headline title flagged as a held title, a year-only end date read as
+    December, and a held credential flagged as fabrication."""
+    text = f"{resume_md}\n{cover_md}"
+    has_md_link = bool(re.search(r"\[[^\]]+\]\([^)]+\)", text))
+    role = (listing.get("role") or listing.get("title") or "").strip().lower()
+    year_only = bool(re.search(r"\b20\d{2}\s*[-\u2013]\s*20\d{2}\b", resume_md))
+    gap = bool(re.search(r"career\s+transition|availability\s*(?:&|and)\s*transition", resume_md, re.I))
+    held_cues = ("acma", "cabler", "white card", "cpccwhs101", "az-900", "az-104",
+                 "itil", "csm", "iso 27001", "driver", "vehicle", "licence", "license")
+    kept, dropped = [], []
+    for b in blockers:
+        bl = b.lower()
+        false = False
+        if (("markdown link" in bl) or ("raw markdown" in bl) or ("[text](url)" in bl)) and not has_md_link:
+            false = True
+        elif role and role in bl and any(k in bl for k in
+                ("invented job title", "never held", "claimed job title", "job title")):
+            false = True
+        elif year_only and gap and "2026" in bl and any(k in bl for k in
+                ("december 2026", "through dec", "through december", "current date",
+                 "extends into", "continuing employment")):
+            false = True
+        elif any(k in bl for k in ("fabrication", "not held", "not verified", "unverified")) \
+                and any(t in bl for t in held_cues):
+            false = True
+        if false:
+            dropped.append(b)
+        else:
+            kept.append(b)
+    return kept, dropped
 
 
 def review_docs(listing: dict, resume_md: str, cover_md: str,
@@ -166,6 +246,15 @@ def review_docs(listing: dict, resume_md: str, cover_md: str,
     for p in det_problems:
         blockers.append(f"deterministic check: {p}")
 
+    # Drop known reviewer false positives (held creds, ad-derived headline
+    # title, plain URLs, year-only end dates). Deterministic blockers are not
+    # affected unless they match these exact false-positive signatures.
+    blockers, dropped_fp = _drop_false_positive_blockers(
+        blockers, listing=listing, resume_md=resume_md, cover_md=cover_md
+    )
+    for d in dropped_fp:
+        warnings.append(f"ignored false-positive: {d}")
+
     score = verdict.get("score")
     try:
         score = int(score)
@@ -182,6 +271,7 @@ def review_docs(listing: dict, resume_md: str, cover_md: str,
         "blockers": blockers,
         "warnings": warnings,
         "deterministic_problems": det_problems,
+        "false_positives": dropped_fp,
         "alignment": {
             "jd_score": (alignment.get("jd_match") or {}).get("overall_score"),
             "quantified_pct": ((alignment.get("ats_audit") or {}).get("metrics") or {}).get("quantified_pct"),

@@ -82,5 +82,30 @@
     },
     "model": "openai/gpt-oss-120b",
     "reviewed": "2026-12-04T03:14:40+11:00"
+  },
+  "L-jora-c60b189281": {
+    "listing_id": "L-jora-c60b189281",
+    "company": "Talent International",
+    "role": "M365 Level 2 Support Technician",
+    "verdict": "rejected",
+    "score": 30,
+    "blockers": [
+      "Fabricated metric 'saving 100+ hours of repetitive manual data entry monthly' under Australia Post role – Australia Post is not allowed to have numeric metrics.",
+      "score below threshold: 30 < 70"
+    ],
+    "warnings": [
+      "Career transition entry is present but lacks explicit label 'Career Transition & Technical Consolidation' as required.",
+      "Cover letter contains generic phrasing and repeats resume content."
+    ],
+    "notes": "The resume includes a numeric claim for Australia Post, which violates the verified fact rules, leading to automatic rejection. Additional minor issues noted but the fabrication is a blocker.",
+    "deterministic_problems": [],
+    "false_positives": [],
+    "alignment": {
+      "jd_score": 90,
+      "quantified_pct": 50.0,
+      "company_in_cover": true
+    },
+    "model": "openai/gpt-oss-120b",
+    "reviewed": "2026-12-04T12:20:37+11:00"
   }
 }
