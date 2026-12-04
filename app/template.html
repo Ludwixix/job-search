@@ -1509,12 +1509,26 @@ function matchListing(id, opts) {
   if (!(opts && opts.norender)) render();
 }
 
+function priorityMatchListing(id, opts) {
+  if (!id) return;
+  matchListing(id, opts);
+  o('L:' + id).priority = true;
+  o('L:' + id).updated_at = new Date().toISOString();
+  save();
+  setListingCategory(id, 'Shortlisted / Priority');
+  if (!(opts && opts.quiet)) {
+    toast('⭐ Prioritized — moved to Shortlisted / Priority', { duration: 4000 });
+  }
+  if (!(opts && opts.norender)) render();
+}
+
 function clearListingDecision(id, opts) {
   if (!id) return;
   const e = ov['L:' + id];
   if (!e) return;
   delete e.decision;
   delete e.decided_at;
+  delete e.priority;
   delete e.hidden;
   save();
   setVerifyIndicator('local', 'Decision cleared');
@@ -2564,7 +2578,7 @@ function openJob(id) {
 // and the existing actions, so swiping and tapping stay consistent.
 const SWIPE_DECIDE_PX = 90;    // horizontal travel that counts as a decision
 let swipeIdx = 0;
-let swipeLastRejected = null;
+let swipeHistory = [];         // undo stack: [{id, decision, prevCategory, wasMatched}, ...]
 let swipeLayerEl = null;
 let swipeSheetEl = null;
 let swipeFabEl = null;
@@ -2698,10 +2712,10 @@ function renderSwipeDeck() {
   const total = pool.length;
   const head = `<div class="swipe-top">
       <span class="swipe-count" aria-live="polite">${total ? Math.min(swipeIdx + 1, total) + ' / ' + total : '0 / 0'}</span>
-      <span class="swipe-hintbar">← reject · → match (auto-generates docs) · ↑ details</span>
+      <span class="swipe-hintbar">← reject · → match · ↑ priority · tap → details</span>
       <button type="button" class="btn sm swipe-close" onclick="closeSwipeDeck()" aria-label="Close swipe view">✕</button>
     </div>`;
-  const tail = swipeLastRejected
+  const hasUndo = swipeHistory.length > 0
     ? `<button type="button" class="btn" onclick="swipeUndo()">↺ Undo</button>` : '';
 
   if (!total || swipeIdx >= total) {
@@ -2710,7 +2724,7 @@ function renderSwipeDeck() {
         <div style="font-size:34px">${done ? '🎉' : '🤷'}</div>
         <p><b>${done ? 'Deck finished.' : 'Nothing to swipe.'}</b></p>
         <p class="sm mut">${done ? 'You have been through every job in the current filter.' : 'Every job is hidden or filtered out. Reset filters or show hidden jobs.'}</p>
-        <div class="swipe-acts" style="justify-content:center">${tail}
+        <div class="swipe-acts" style="justify-content:center">${hasUndo}
           <button type="button" class="btn pri" onclick="closeSwipeDeck()">Back to queue</button>
         </div>
       </div>`;
@@ -2733,9 +2747,10 @@ function renderSwipeDeck() {
     </div>
     <div class="swipe-acts">
       <button type="button" class="btn bad" onclick="swipeDecide(-1)">✕ Reject</button>
-      ${tail || '<button type="button" class="btn" disabled>↺ Undo</button>'}
-      <button type="button" class="btn pri" onclick="swipeDecide(1)">💚 Match</button>
+      ${hasUndo || '<button type="button" class="btn" disabled>↺ Undo</button>'}
       <button type="button" class="btn" onclick="swipeDecide(0)">📋 Details</button>
+      <button type="button" class="btn ok" onclick="swipeDecide(2)">⭐ Priority</button>
+      <button type="button" class="btn pri" onclick="swipeDecide(1)">💚 Match</button>
     </div>`;
   bindSwipeDrag();
 }
@@ -2793,23 +2808,37 @@ function bindSwipeDrag() {
   el.addEventListener('pointercancel', finish);
 }
 
-// dir > 0: match — immediately writes decision, generates docs, advances deck
-// dir < 0: reject — immediately writes decision, hides from queue, advances deck
-// dir = 0: details — open the full job card sheet, deck stays in background
+// dir > 0: match — writes decision, generates docs, advances deck
+// dir > 1: priority match — match + prioritized + category set
+// dir < 0: reject — writes decision, hides, advances deck
+// dir = 0: details — open job card sheet, deck stays in background
 // (el is the DOM node if swiped; called without it for button taps)
 function swipeDecide(dir, el) {
   const l = swipeCurrent();
   if (!l) return;
   const id = l.id;
+  const curCat = inferCategory(l);
+  if (dir === 2) {
+    swipeHistory.push({ id, decision: 'match', prevCategory: curCat, wasPriority: false });
+    if (swipeHistory.length > 20) swipeHistory.shift();
+    priorityMatchListing(id, { quiet: true, norender: true });
+    swipeIdx += 1;
+    renderSwipeDeck();
+    if (el) {
+      el.classList.add('gone', 'dragging');
+      el.style.transform = 'translate(0, -120%) rotate(0deg)';
+    }
+    return;
+  }
   if (dir > 0) {
-    swipeLastRejected = null;
+    swipeHistory.push({ id, decision: 'match', prevCategory: curCat, wasPriority: false });
+    if (swipeHistory.length > 20) swipeHistory.shift();
     matchListing(id, { quiet: true, norender: true });
     swipeIdx += 1;
     renderSwipeDeck();
     if (el) {
       el.classList.add('gone', 'dragging');
       el.style.transform = 'translate(120%, 0) rotate(18deg)';
-      setTimeout(() => {}, 170);
     }
     return;
   }
@@ -2817,8 +2846,9 @@ function swipeDecide(dir, el) {
     openSwipeSheet(id);
     return;
   }
-  swipeLastRejected = id;
   const remove = () => {
+    swipeHistory.push({ id, decision: 'reject', prevCategory: curCat, wasPriority: false });
+    if (swipeHistory.length > 20) swipeHistory.shift();
     rejectListing(id, { quiet: true, norender: true });
     const pool = swipePool();
     const at = pool.findIndex(x => x.id === id);
@@ -2836,14 +2866,20 @@ function swipeDecide(dir, el) {
 }
 
 function swipeUndo() {
-  const id = swipeLastRejected;
-  if (!id) return;
-  swipeLastRejected = null;
-  clearListingDecision(id, { quiet: true, norender: true });
+  if (!swipeHistory.length) return;
+  const entry = swipeHistory.pop();
+  if (!entry) return;
+  clearListingDecision(entry.id, { quiet: true, norender: true });
+  if (entry.prevCategory && entry.prevCategory !== 'Shortlisted / Priority') {
+    setListingCategory(entry.id, entry.prevCategory);
+  }
   const pool = swipePool();
-  const at = pool.findIndex(x => x.id === id);
+  const at = pool.findIndex(x => x.id === entry.id);
   if (at >= 0) swipeIdx = at;
-  if (swipeIsOpen()) renderSwipeDeck();
+  if (swipeIsOpen()) {
+    renderSwipeDeck();
+    toast('↺ Undo successful');
+  }
 }
 
 function openSwipeSheet(id) {
@@ -2907,7 +2943,7 @@ document.addEventListener('keydown', (e) => {
   if (swipeSheetEl && swipeSheetEl.classList.contains('on')) return;
   if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); swipeDecide(-1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); swipeDecide(1); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); swipeDecide(0); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); swipeDecide(2); }
 }, true);
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureSwipeEls);

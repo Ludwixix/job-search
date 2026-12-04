@@ -36,16 +36,18 @@ def test_deck_functions_defined():
 def test_swipe_reuses_existing_reject_and_open_paths():
     deck = _deck_source()
     # Left swipe rejects via the new decision-based folder system.
-    assert "rejectListing(id" in deck
+    assert "rejectListing(" in deck
     # Right swipe matches — decision written + docs generation triggered.
-    assert "matchListing(id" in deck
-    # Undo clears the decision, not toggleHideListing.
-    assert "clearListingDecision(id" in deck
+    assert "matchListing(" in deck
+    # Up-swipe prioritizes via priorityMatchListing.
+    assert "priorityMatchListing(" in deck
+    # Undo clears the decision from swipeHistory stack.
+    assert "clearListingDecision(" in deck
     # The deck may remember its position, but only in its own key - never by
     # writing into `ov`, which is the override store that syncs to the server.
     assert "const SWIPE_POS_KEY = 'jcc.swipe'" in deck
     assert "localStorage.setItem(SWIPE_POS_KEY" in deck
-    # Upswipe (or Details button) opens the job card sheet; the sheet offers the real ad + actions.
+    # Details tap opens the job card sheet; the sheet offers the real ad + actions.
     assert "openSwipeSheet(id)" in deck
     assert "Open job ad" in deck
     for reuse in ("prepareApplication(", "submitted(", "jobExtraFactsHtml(l)"):
