@@ -86,8 +86,16 @@ def _make_synthetic_pdf(text: str, use_bfrange_array: bool = False) -> bytes:
 
 
 class TestM1Pipeline(unittest.TestCase):
+    _ARTIFACTS = (
+        ROOT / "app" / "command_center.html",
+        ROOT / "app" / "protected" / "index.html",
+    )
+
     @classmethod
     def setUpClass(cls) -> None:
+        # The build writes both generated artifacts in place. Snapshot them so a
+        # test run never leaves the working tree dirty (timestamp-only churn).
+        cls._artifacts_snapshot = {p: p.read_bytes() for p in cls._ARTIFACTS if p.exists()}
         res = subprocess.run(
             [sys.executable, str(ROOT / "scripts" / "build_dashboard.py")],
             cwd=str(ROOT),
@@ -99,6 +107,15 @@ class TestM1Pipeline(unittest.TestCase):
         cls.build_result = res
         cls.html = (ROOT / "app" / "command_center.html").read_text(encoding="utf-8")
         cls.state = _extract_state(cls.html)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        for path, blob in getattr(cls, "_artifacts_snapshot", {}).items():
+            try:
+                if path.read_bytes() != blob:
+                    path.write_bytes(blob)
+            except OSError:
+                pass
 
     def test_build_and_markers(self) -> None:
         self.assertEqual(self.build_result.returncode, 0)

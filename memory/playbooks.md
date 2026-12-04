@@ -71,6 +71,9 @@ still feed the conversion metrics.
   unknown pay is never treated as hourly, so nothing is dropped on a guess.
 - **Archive on evidence only** (404/410/closed page). Time-based hiding stays the
   dashboard's 14-day rule, never the scraper's decision.
+- **Re-verify stale rows:** `python3 scripts/verify_ads.py --days 10 --limit 20`
+  (bounded, politely paced; runs in the daily workflow). Blocked/limited responses
+  are "unknown" and never archive anything.
 
 
 ## Adding a listing field the UI needs

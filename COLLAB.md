@@ -52,6 +52,15 @@ verified, what is still open.
 - **UI:** added a **🔁 Retry Failed Docs** header button (confirm + cap 12) to regenerate all failed/pending docs after the fix deploys.
 - Verified: `bespoke_docs.py` parses; quality/bespoke **51 passed**; docs-filter + headless load **3 passed**; `build_dashboard` OK; `guardrail_check` OK. (The TS worker is compiled/bundled by the Netlify build — Node isn't on this machine to type-check locally.)
 
+### 2026-12-04 — Cline (V2 release: audit, design overhaul, pipeline upgrades)
+- **Audit (`docs/audit_v2.md`).** 12 findings with dispositions: 6 fixed, 1 mitigated, 5 open (passphrase rotation, Netlify parity for the prepare API, bundle size, axe/Lighthouse, per-channel follow-up SLAs). Each item cites where it was fixed.
+- **Design system V2 (`app/template.html`).** Tokenised palette with **light/dark themes** (pre-paint bootstrap from `localStorage`/`prefers-color-scheme`, header toggle), gradient accents, elevation scale, track-coloured rails on job cards, segmented nav with an active underline, unified buttons/badges/pills, table/kanban/modal polish, `prefers-reduced-motion`, mobile density tweaks. Markup contract unchanged, so every test still applies.
+- **Scrapers:** new `scripts/verify_ads.py` — evidence-only liveness (404/410/closed markers archive; 200 bumps `last_verified`; 403/429/timeout are "unknown" and untouched), bounded + paced, wired into the daily workflow. Completes the ingest story alongside `dedupe.py` and `pay_parse.py`.
+- **Tracker:** `job_cli.py due` / `stale` documented in `memory/playbooks.md`.
+- **Hygiene:** `test_m1_pipeline` no longer rewrites the generated artifacts (snapshot in `setUpClass`, restore in `tearDownClass`); verified hash-identical after a full run.
+- **Release:** `RELEASE_NOTES_V2.md`, `meta app-version 2.0.0`, header badge `v2.0`.
+- Verified: unit **183 passed / 23 subtests**, `guardrail_check` OK, `dev.py doctor` 0 fails, headless UI zero JS errors, Netlify + Pages deployments hash/status verified.
+
 ### 2026-12-04 — Cline (scrapers: cross-source dedupe + pay parser; tracker: due/stale)
 - **`scripts/pay_parse.py` (new).** Parses advertised pay properly: `$33.05/hr`, `33.05 per hour`, `p/h`, ranges (`$32 - $36 an hour`) — and refuses to read annual (`$65,000 + super`, `$65k p.a.`) or daily rates as hourly. `below_floor()` returns True only for a **stated** hourly rate below the floor, so unknown pay is never dropped on a guess.
 - **`scripts/dedupe.py` (new).** Cross-source duplicate detection: company match (Pty/Ltd normalised) + role similarity ≥ 0.9 + compatible locality (postcodes/suburbs; "Melbourne"/"VIC" treated as broad). A duplicate is **absorbed** — missing description/pay filled, most direct URL/channel kept, alternates recorded in `also_seen_on` — instead of creating a second card.

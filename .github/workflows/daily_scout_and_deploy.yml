@@ -86,6 +86,12 @@ jobs:
           # cover-letter generation. Best-effort: blocked sources must not
           # break the deploy.
           python3 scripts/fetch_ads_backfill.py || true
+      - name: Verify stale listings (archive only proven-closed ads)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          # Positive evidence only: 404/410/closed page archives the listing;
+          # 403/429/timeouts are "unknown" and leave it untouched. Bounded + paced.
+          python3 scripts/verify_ads.py --days 10 --limit 20 || true
       - name: Apply freshness rule - archive active listings older than 7 days
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
