@@ -204,16 +204,14 @@ def doctor(as_json: bool = False) -> int:
 
 def cmd_build(verify_only: bool = False) -> int:
     if not verify_only:
-        steps = [
-            ("build_dashboard", [PY, "scripts/build_dashboard.py"]),
-            ("encrypt_page", [PY, "scripts/encrypt_page.py"]),
-        ]
-        for name, cmd in steps:
-            res = _run(cmd)
-            if res.returncode != 0:
-                fail(name, _tail(res.stderr or res.stdout, 6).replace("\n", " | "))
-                return 1
-            pass_(name, _tail(res.stdout, 1) or "ok")
+        # build_dashboard.py encrypts internally when the content actually
+        # changes. Running encrypt_page again here would re-encrypt an unchanged
+        # bundle (new IV) and dirty the tree on every build.
+        res = _run([PY, "scripts/build_dashboard.py"])
+        if res.returncode != 0:
+            fail("build_dashboard", _tail(res.stderr or res.stdout, 6).replace("\n", " | "))
+            return 1
+        pass_("build_dashboard", _tail(res.stdout, 1) or "ok")
     sealed = ROOT / "app" / "protected" / "index.html"
     built = ROOT / "app" / "command_center.html"
     if not built.exists() or not sealed.exists():
@@ -221,6 +219,14 @@ def cmd_build(verify_only: bool = False) -> int:
         return 1
     html = sealed.read_text(encoding="utf-8", errors="ignore")
     missing = [m for m in ("AES-GCM", "PBKDF2") if m not in html]
+    if missing and not verify_only:
+        # First build on a fresh machine: encrypt once, then re-verify.
+        res = _run([PY, "scripts/encrypt_page.py"])
+        if res.returncode != 0:
+            fail("encrypt_page", _tail(res.stderr or res.stdout, 6).replace("\n", " | "))
+            return 1
+        html = sealed.read_text(encoding="utf-8", errors="ignore")
+        missing = [m for m in ("AES-GCM", "PBKDF2") if m not in html]
     if missing:
         fail("encryption markers", f"missing {', '.join(missing)}")
         return 1

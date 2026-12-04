@@ -60,6 +60,7 @@ verified, what is still open.
 - **Rejected:** rotating fingerprints/"stealth" headers, Apify residential-proxy failover and the Jora native adapter that depends on it (anti-bot evasion, AGENTS.md §7); React components and client-side jsPDF (different runtime, would fork the renderer).
 - **Resume makers:** confirmed no port needed — `text_quality.eradicate_fluff`, `SLOP_PATTERNS`, `validate_classified` and `analyze_alignment` already enforce the reference doc's anti-fluff, single-column, metric-led and alignment rules. Flagged the "swappability test" as a future, carefully-defined gate.
 - Verified: unit suite **200 passed / 23 subtests** (+17 new), `compileall` clean, guardrail OK. No UI change, so no rebuild/redeploy was required.
+- **Root-cause fix (build churn):** `build_dashboard` now skips writing when the only difference from disk is the `generated` clock, and `dev.py build` no longer re-encrypts an unchanged bundle. A full test run now leaves `app/command_center.html` and `app/protected/index.html` untouched (was the last source of dirty-tree noise). Added `tests/unit/test_build_idempotent.py`.
 
 ### 2026-12-04 — Cline (V2 release: audit, design overhaul, pipeline upgrades)
 - **Audit (`docs/audit_v2.md`).** 12 findings with dispositions: 6 fixed, 1 mitigated, 5 open (passphrase rotation, Netlify parity for the prepare API, bundle size, axe/Lighthouse, per-channel follow-up SLAs). Each item cites where it was fixed.

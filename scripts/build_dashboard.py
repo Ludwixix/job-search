@@ -781,6 +781,17 @@ def main() -> None:
             print(f"  - {v}", file=sys.stderr)
 
     out = ROOT / "app" / "command_center.html"
+    if _content_unchanged(out, html):
+        # Same content except the "generated" clock: do not rewrite the file (or
+        # re-encrypt), so repeated builds and test runs leave the tree clean.
+        print(f"unchanged {out} (no rewrite)")
+        sealed = ROOT / "app" / "protected" / "index.html"
+        if (not sealed.exists() or sealed.stat().st_size == 0) and (
+            (DATA / ".jcc_passphrase").exists() or os.environ.get("JCC_PASSPHRASE")
+        ):
+            subprocess.run([sys.executable, str(ROOT / "scripts" / "encrypt_page.py")], check=True)
+        return
+
     out.write_text(html, encoding="utf-8")
     if ART and ART.exists():
         (ART / "job_command_center.html").write_text(html, encoding="utf-8")
@@ -790,6 +801,19 @@ def main() -> None:
     )
     if (DATA / ".jcc_passphrase").exists() or os.environ.get("JCC_PASSPHRASE"):
         subprocess.run([sys.executable, str(ROOT / "scripts" / "encrypt_page.py")], check=True)
+
+
+_GENERATED_RE = re.compile(r'"generated":\s*"[^"]*"')
+
+
+def _content_unchanged(path: Path, html: str) -> bool:
+    """True when the only difference from the file on disk is the 'generated' clock."""
+    try:
+        old = path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    strip = lambda s: _GENERATED_RE.sub('"generated": ""', s, count=1)  # noqa: E731
+    return strip(old) == strip(html)
 
 
 if __name__ == "__main__":
