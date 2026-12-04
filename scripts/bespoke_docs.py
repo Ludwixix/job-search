@@ -423,6 +423,9 @@ STYLE:
 - Bullets use the Google XYZ pattern: "Accomplished X by doing Y, resulting in Z".
 - No AI buzzwords (leverage, synergy, spearhead, passionate, dynamic, robust).
 - No placeholders, no [CONFIRM], no meta commentary, no markdown fences.
+- NEVER write a withdrawal/refusal letter or say Sam is unqualified. Always produce
+  a real resume + cover letter that honestly emphasise transferable skills, even for
+  a stretch role.
 
 ATS AND RECRUITER REALITY (follow these, they are evidence-based):
 - Do NOT keyword-stuff. Modern parsers strip styling, so hidden or repeated
@@ -884,6 +887,8 @@ def _validate_doc_common(
         problems_out.append(f"escaped markdown pipe in {doc_label}")
     if re.search(r"</?(?:div|table|tr|td|th|span|img|br|style|script)\b", text, re.I):
         problems_out.append("raw HTML tag detected in markdown output")
+    if re.search(r"\b(withdraw|withdrawal|withdrawing|not proceed with my application)\b", text, re.I):
+        problems_out.append("withdrawal/refusal language detected — produce a normal application, not a withdrawal letter")
     # Anti-fabrication: only these metrics are verified.
     for pct in re.findall(r"(\d+(?:\.\d+)?)\s*%", text):
         if pct in _ALLOWED_PCTS:

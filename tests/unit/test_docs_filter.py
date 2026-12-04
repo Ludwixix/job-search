@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 def test_docs_filter_wired_into_template():
     t = (ROOT / "app" / "template.html").read_text(encoding="utf-8")
     for marker in ("showDocsJobs", "docs-jobs-btn", "q-docs-btn",
-                   "hasGeneratedDocs", "qOnlyDocs"):
+                   "hasGeneratedDocs", "qOnlyDocs", "retryFailedDocs", "retry-docs-btn"):
         assert marker in t, f"missing {marker}"
 
 

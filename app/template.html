@@ -482,6 +482,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
         <button class="btn sm" id="ab-btn" type="button" onclick="toggleAb()" aria-expanded="false" aria-controls="ab-drawer" title="Quick-Fill Answer Bank (b)">📋 Answer Bank</button>
         <button class="btn sm" id="pdfs-btn" type="button" onclick="openPdfPicker()">📄 All PDFs (13)</button>
         <button class="btn sm" id="docs-jobs-btn" type="button" onclick="showDocsJobs()" title="Show job ads that already have generated application docs (tailored resume + cover)">📄 Jobs with Docs</button>
+        <button class="btn sm" id="retry-docs-btn" type="button" onclick="retryFailedDocs()" title="Regenerate all failed or pending application docs">🔁 Retry Failed Docs</button>
         <button class="btn sm ghost" id="kbd-btn" type="button" onclick="openKbdModal()" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">⌨️</button>
       </div>
     </div>
@@ -3479,6 +3480,19 @@ function showDocsJobs() {
   sel = 0;
   render();
   window.scrollTo(0, 0);
+}
+
+// One-click batch retry of failed/pending application docs (user-confirmed, capped).
+function retryFailedDocs() {
+  const ids = Object.keys(bespokeState || {}).filter((lid) => {
+    const b = bespokeState[lid];
+    if (!b || !(b.status === 'failed' || b.status === 'pending_approval')) return false;
+    return (S.listings || []).some((l) => l.id === lid);
+  }).slice(0, 12);
+  if (!ids.length) { toast('No failed or pending docs to retry'); return; }
+  if (!window.confirm(`Regenerate ${ids.length} failed/pending document set(s)? This runs in the background and uses OpenRouter credits.`)) return;
+  toast(`Queued ${ids.length} regeneration(s)…`);
+  ids.forEach((lid) => makeBespoke(lid, true));
 }
 
 function viewSources() {

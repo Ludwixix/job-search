@@ -45,6 +45,13 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-04 — Cline (fix widespread resume generation failures)
+- **Root cause of the recent failures: a resume length cap in the deployed worker.** `netlify/functions/bespoke-worker-background.mts` hard-rejected resumes over **680 words** (message said "<=620"); Sonnet reliably writes 640–760, so `L-jora-01da558e4a` (699) and `L-seek-95739962` (700) failed on **length alone**. Raised the worker cap to **780** (the renderer's 2-A4-page overflow check remains the real gate) and set the writer target to 480–680 (hard 760).
+- **Ported the reviewer false-positive filter to the TS worker** (plain URLs misread as markdown, ad-derived headline title read as a held title, year-only end dates read as December, held credentials flagged as fabrication) — mirrors `recruiter_agent._drop_false_positive_blockers`.
+- **Anti-withdrawal guard:** the worker now flags and rewrites any withdrawal/refusal letter (Silverchain produced a bogus "application withdrawn" doc that was wrongly approved); `scripts/bespoke_docs.py` mirrors this in the prompt + validator.
+- **UI:** added a **🔁 Retry Failed Docs** header button (confirm + cap 12) to regenerate all failed/pending docs after the fix deploys.
+- Verified: `bespoke_docs.py` parses; quality/bespoke **51 passed**; docs-filter + headless load **3 passed**; `build_dashboard` OK; `guardrail_check` OK. (The TS worker is compiled/bundled by the Netlify build — Node isn't on this machine to type-check locally.)
+
 ### 2026-12-04 — Cline (UI: "Jobs with Docs" filter)
 - Added a **📄 Jobs with Docs** button in the header (one-click → Apply Queue filtered to jobs with generated application docs) and a **📄 Has Docs (N)** toggle in the Apply Queue refine controls. Counts reflect `bespokeState` docs (ready/validated/pending_approval; drafts count; generating/failed without PDFs do not).
 - Implemented via `qOnlyDocs` filter in `qBaseFiltered`, `hasGeneratedDocs(l)`, `showDocsJobs()`, resettable in `resetQueueFilters()`/`goToListing()`. Rebuilt dashboards; `guardrail_check` OK. Test: `tests/unit/test_docs_filter.py`.

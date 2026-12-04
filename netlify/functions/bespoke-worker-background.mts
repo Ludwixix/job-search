@@ -218,11 +218,52 @@ function deterministicCheck(resumeMd: string, coverMd: string): string[] {
   if (/^\s*([-*_])\1{2,}\s*$/m.test(combined)) {
     issues.push("Contains raw '---' horizontal rule lines — omit '---' dividers");
   }
+  if (/\b(withdraw|withdrawal|withdrawing|not proceed with my application)\b/i.test(combined)) {
+    issues.push("Do not produce a withdrawal/refusal letter — produce a normal application (resume + cover letter). If the role is a stretch, emphasise honestly transferable skills.");
+  }
   const resWords = resumeMd.trim().split(/\s+/).length;
   const covWords = coverMd.trim().split(/\s+/).length;
-  if (resWords > 680) issues.push(`Resume too long (${resWords} words; trim to <= 620 words to fit cleanly on 2 A4 pages)`);
-  if (covWords > 380) issues.push(`Cover letter too long (${covWords} words; trim to <= 340 words to fit cleanly on 1 A4 page)`);
+  // The real constraint is 2 A4 pages (enforced by the render overflow check).
+  // The word cap is a guardrail only; Sonnet lands ~640-760 words, so cap at 780
+  // instead of rejecting legitimate 2-page resumes at 680.
+  if (resWords > 780) issues.push(`Resume too long (${resWords} words; trim to <= 760 words — the renderer keeps it to 2 A4 pages)`);
+  if (covWords > 400) issues.push(`Cover letter too long (${covWords} words; trim to <= 360 words to fit on 1 A4 page)`);
   return issues;
+}
+
+// Strip reviewer false positives (plain URLs misread as markdown, an ad-derived
+// headline title read as a held title, year-only end dates read as December,
+// and held credentials flagged as fabrication). Mirrors the Python filter.
+function filterFalsePositiveBlockers(
+  blockers: string[],
+  resumeMd: string,
+  coverMd: string,
+  listing: any
+): { kept: string[]; dropped: string[] } {
+  const text = resumeMd + "\n" + coverMd;
+  const hasMdLink = /\[[^\]]+\]\([^)]+\)/.test(text);
+  const role = String((listing && (listing.role || listing.title)) || "").toLowerCase();
+  const yearOnly = /\b20\d{2}\s*[-\u2013]\s*20\d{2}\b/.test(resumeMd);
+  const gap = /career\s+transition|availability\s*(?:&|and)\s*transition/i.test(resumeMd);
+  const heldCues = ["acma", "cabler", "white card", "cpccwhs101", "az-900", "az-104",
+    "itil", "csm", "iso 27001", "driver", "vehicle", "licence", "license"];
+  const kept: string[] = [];
+  const dropped: string[] = [];
+  for (const b of blockers) {
+    const bl = b.toLowerCase();
+    let fp = false;
+    if ((bl.includes("markdown link") || bl.includes("raw markdown") || bl.includes("[text](url)")) && !hasMdLink) {
+      fp = true;
+    } else if (role && bl.includes(role) && (bl.includes("invented job title") || bl.includes("never held") || bl.includes("claimed job title") || bl.includes("job title"))) {
+      fp = true;
+    } else if (yearOnly && gap && bl.includes("2026") && (bl.includes("december 2026") || bl.includes("through dec") || bl.includes("through december") || bl.includes("current date") || bl.includes("extends into") || bl.includes("continuing employment"))) {
+      fp = true;
+    } else if ((bl.includes("fabrication") || bl.includes("not held") || bl.includes("not verified") || bl.includes("unverified")) && heldCues.some((t) => bl.includes(t))) {
+      fp = true;
+    }
+    if (fp) dropped.push(b); else kept.push(b);
+  }
+  return { kept, dropped };
 }
 
 const WRITER_SYSTEM =
@@ -230,7 +271,8 @@ const WRITER_SYSTEM =
   "Output valid JSON with keys: resume_md, cover_letter_md, tailoring_notes.\n" +
   "CRITICAL RULES FOR resume_md:\n" +
   "- TAILOR DIRECTLY TO THE TARGET ROLE & EMPLOYER: Rewrite the Professional Summary specifically for the target role/company/industry, and prioritise/reframe the 4-5 most relevant roles' XYZ impact bullets to match the target role's responsibilities and notes. Keep older/less relevant roles to 1 line or omit.\n" +
-  "- Word budget: 450-580 words total so it fits cleanly on 2 A4 pages with zero truncation.\n" +
+  "- Word budget: 480-680 words total (hard cap 760); the renderer keeps it to 2 A4 pages. Count the words before returning — if over 760, cut the least-relevant bullets/roles.\n" +
+  "- NEVER produce a withdrawal/refusal letter or tell the employer you are unqualified — always output a real resume and cover letter that honestly emphasise transferable skills.\n" +
   "- Australian English, year-only dates, verified facts ONLY from the master profile. Exact role dates (copy verbatim, NEVER change years): Australia Post (2026); St John of God Health Care (2025 - 2026); Empired / Capgemini Australia (2021 - 2026); Knosys (2020 - 2021); Engage Squared (2018 - 2020); NBN HFC Project (2016 - 2017); PolaAir Commercial HVAC (2016 - 2018).\n" +
   "- Clean formatting: use '# Samuel Ludwig', '## SECTION', '### Role — Company (Years)', and '- bullet'.\n" +
   "- NEVER use raw Markdown links like [text](url) — write plain text: 'linkedin.com/in/sam-ludwig | github.com/Ludwixix'.\n" +
@@ -362,10 +404,12 @@ export default async (req: Request, context: Context) => {
 
       const revOut = await callOpenRouter(apiKey, REVIEWER_MODEL, RECRUITER_SYSTEM, reviewPrompt);
       const rp = revOut.parsed || {};
-      const blockers = Array.isArray(rp.blockers) ? rp.blockers.map(String) : [];
+      const rawBlockers = Array.isArray(rp.blockers) ? rp.blockers.map(String) : [];
       const warnings = Array.isArray(rp.warnings) ? rp.warnings.map(String) : [];
       const score = Number(rp.score ?? 0);
       const verdict = String(rp.verdict || "rejected").toLowerCase();
+      const { kept: blockers, dropped } = filterFalsePositiveBlockers(rawBlockers, resumeMd, coverMd, listing);
+      if (dropped.length) warnings.push(...dropped.map((d) => `ignored false-positive: ${d}`));
 
       review = {
         verdict: verdict === "approved" && score >= 72 && blockers.length === 0 ? "approved" : "rejected",
