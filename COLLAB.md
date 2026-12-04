@@ -59,6 +59,7 @@ verified, what is still open.
 - **Tracker:** `job_cli.py due` / `stale` documented in `memory/playbooks.md`.
 - **Hygiene:** `test_m1_pipeline` no longer rewrites the generated artifacts (snapshot in `setUpClass`, restore in `tearDownClass`); verified hash-identical after a full run.
 - **Release:** `RELEASE_NOTES_V2.md`, `meta app-version 2.0.0`, header badge `v2.0`.
+- **Design QA (headless screenshots).** A CDP screenshot pass caught two real regressions the tests could not see — header action buttons clipping at 1440 px, and an invisible gradient `h1` in light mode. Fixed (sync bar gets its own row; explicit light-theme `h1` colour) and re-verified visually in both themes.
 - Verified: unit **183 passed / 23 subtests**, `guardrail_check` OK, `dev.py doctor` 0 fails, headless UI zero JS errors, Netlify + Pages deployments hash/status verified.
 
 ### 2026-12-04 — Cline (scrapers: cross-source dedupe + pay parser; tracker: due/stale)

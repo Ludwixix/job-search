@@ -695,7 +695,25 @@ html[data-theme="light"] .cat-group{background:var(--panel)}
 html[data-theme="light"] header{background:rgba(255,255,255,.82)}
 html[data-theme="light"] nav{background:var(--panel2)}
 html[data-theme="light"] code{background:var(--panel2)}
+/* Header layout: brand + actions on row 1, sync status on its own row.
+   Prevents the action row from clipping at common laptop widths. */
+.hdr-top{flex-wrap:wrap;row-gap:8px}
+.hdr-brand{flex:1 1 340px;min-width:0}
+.hdr-actions{margin-left:auto;flex-wrap:wrap;justify-content:flex-end;row-gap:6px}
+.hdr-actions .btn{white-space:nowrap}
+.sync-bar{order:3;flex:1 1 100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+@media (min-width:1700px){
+  .sync-bar{order:0;flex:0 1 auto;margin-left:auto}
+}
 html[data-theme="light"] ::-webkit-scrollbar-thumb{background:rgba(15,23,42,.18)}
+/* Gradient text needs an explicit light-theme treatment (otherwise invisible). */
+html[data-theme="light"] h1{
+  background:none;-webkit-text-fill-color:var(--tx);color:var(--tx);
+}
+html[data-theme="light"] .poolwarn,html[data-theme="light"] .warnbox{color:#7A3E00}
+html[data-theme="light"] .kobox{color:#8C1030}
+
+
 </style>
 </head>
 
