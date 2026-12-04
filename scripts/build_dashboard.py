@@ -577,12 +577,17 @@ def enrich_listing(l: dict, today_date: date, profile_text: str | None = None) -
         else ""
     )
 
-    if "pool_warning" not in l:
-        l["pool_warning"] = (
-            "Generic SEEK search / high-applicant pool — pair with direct outreach"
-            if ch_type == "seek_search"
-            else None
-        )
+    if not l.get("pool_warning"):
+        # Any tier-2 channel (SEEK ad links *and* LinkedIn/Indeed/Jora/Adzuna
+        # alerts) is a high-applicant pool — warn so Sam pairs it with direct
+        # outreach. Only genuine direct employer portals stay warning-free, and
+        # an existing custom warning string is preserved.
+        if ch_type == "seek_search":
+            l["pool_warning"] = "Generic SEEK search / high-applicant pool — pair with direct outreach"
+        elif ch_type == "seek_direct":
+            l["pool_warning"] = "SEEK/aggregator ad (high applicant pool) — pair with direct outreach"
+        else:
+            l["pool_warning"] = None
     if not l.get("outreach_target"):
         l["outreach_target"] = f"Hiring Manager — {l['company']}"
     if not l.get("outreach_hint"):

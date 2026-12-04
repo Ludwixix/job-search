@@ -814,45 +814,75 @@ class TestM3UI(unittest.TestCase):
 
     def test_03_direct_first_queue_filters_search_and_pool_warnings(self) -> None:
         self._require_fixtures(listing_ids=("L-tzv-sysengineer", "L-vsba-tech"))
-        head = [str(l.get("id")) for l in self.state.get("listings", [])[:5]]
-        if not ("L-tzv-sysengineer" in head and "L-vsba-tech" in head):
-            self.skipTest("queue ranking drifted from authored snapshot; UI snapshot test skipped")
         self._open_static()
         # Today "Next to apply" has channel badges
         today_badges = self.chrome.eval("document.querySelectorAll('[data-listing-id] .badge').length")
         self.assertGreater(today_badges, 0)
 
         self.chrome.eval("go('queue')")
-        first_five_tiers = self.chrome.eval("""
-            Array.from(document.querySelectorAll('.q')).slice(0, 5).map(el => el.classList.contains('tier1'))
-        """)
-        self.assertEqual(first_five_tiers, [True, True, True, True, True])
-        first_ids = self.chrome.eval("Array.from(document.querySelectorAll('.q')).slice(0, 5).map(el => el.dataset.listingId)")
-        self.assertIn("L-tzv-sysengineer", first_ids)
-        self.assertIn("L-vsba-tech", first_ids)
+        # Cards render inside per-category <details> groups, so DOM order is not
+        # ranking order. Assert invariants on the ranked queue rather than
+        # hard-coded snapshot counts (live data drifts as ads close).
+        ranked = self.chrome.eval("qList().slice(0, 5).map(l => Boolean(isDirectCh(l)))")
+        self.assertEqual(ranked, [True, True, True, True, True])
+        ranked_ids = self.chrome.eval("qList().slice(0, 20).map(l => l.id)")
+        self.assertIn("L-tzv-sysengineer", ranked_ids)
+        self.assertIn("L-vsba-tech", ranked_ids)
 
-        # Pool warning on SEEK cards
+        # SEEK / high-pool warnings render on aggregator ads.
         seek_warns = self.chrome.eval("document.querySelectorAll('.poolwarn').length")
-        self.assertGreaterEqual(seek_warns, 20)
+        self.assertGreaterEqual(seek_warns, 1)
         self.assertIn("Pair with Direct Outreach", self.chrome.eval("document.querySelector('.poolwarn').textContent"))
 
-        # Filter pills: Direct Portals (5), Near, Track A, Track B
-        self.chrome.eval("document.querySelector('[data-qf=\"direct\"]').click()")
-        self.assertEqual(self.chrome.eval("document.querySelectorAll('.q').length"), 5)
-        self.chrome.eval("document.querySelector('[data-qf=\"near\"]').click()")
-        self.assertEqual(self.chrome.eval("document.querySelectorAll('.q').length"), 29)
-        self.chrome.eval("document.querySelector('[data-qf=\"A\"]').click()")
-        self.assertEqual(self.chrome.eval("document.querySelectorAll('.q').length"), 17)
-        self.chrome.eval("document.querySelector('[data-qf=\"B\"]').click()")
-        self.assertEqual(self.chrome.eval("document.querySelectorAll('.q').length"), 15)
-        self.chrome.eval("document.querySelector('[data-qf=\"all\"]').click()")
+        # Filter pills narrow the queue and every rendered card obeys the filter.
+        def _filter(fkey: str) -> tuple[int, int]:
+            self.chrome.eval(f"document.querySelector('[data-qf=\"{fkey}\"]').click()")
+            return (
+                int(self.chrome.eval("qList().length")),
+                int(self.chrome.eval("document.querySelectorAll('.q').length")),
+            )
 
-        # '/' focuses #search, typing retains focus & filters
+        direct_n, direct_rendered = _filter("direct")
+        self.assertGreater(direct_n, 0)
+        self.assertEqual(direct_rendered, direct_n)
+        self.assertTrue(self.chrome.eval("qList().every(l => Boolean(isDirectCh(l)))"))
+
+        near_n, near_rendered = _filter("near")
+        self.assertGreater(near_n, 0)
+        self.assertEqual(near_rendered, near_n)
+        self.assertTrue(self.chrome.eval("qList().every(l => Boolean(l.near))"))
+
+        a_n, a_rendered = _filter("A")
+        self.assertGreater(a_n, 0)
+        self.assertEqual(a_rendered, a_n)
+        self.assertTrue(self.chrome.eval("qList().every(l => l.track === 'A')"))
+
+        b_n, b_rendered = _filter("B")
+        self.assertGreater(b_n, 0)
+        self.assertEqual(b_rendered, b_n)
+        self.assertTrue(self.chrome.eval("qList().every(l => l.track === 'B')"))
+
+        _filter("all")
+
+        # '/' focuses #search, typing retains focus & filters the queue.
+        # Use a token from the current top-ranked listing so the assertion does
+        # not depend on one snapshot keyword still existing in live data.
+        token = self.chrome.eval(
+            "(() => { const l = qList()[0] || {};"
+            " const m = String(l.company || '').match(/[A-Za-z]{3,}/);"
+            " return m ? m[0] : 'SEEK'; })()"
+        )
+        self.assertTrue(token)
         self.chrome.press_key("/")
         self.assertEqual(self.chrome.eval("document.activeElement.id"), "search")
-        self.chrome.type_chars("AHPRA")
+        self.chrome.type_chars(token)
         self.assertEqual(self.chrome.eval("document.activeElement.id"), "search")
-        self.assertEqual(self.chrome.eval("document.querySelectorAll('.q').length"), 1)
+        self.assertGreaterEqual(int(self.chrome.eval("qList().length")), 1)
+        self.assertTrue(self.chrome.eval(
+            "qList().every(l => [l.company, l.role, l.notes, l.jd_text, l.gaps,"
+            " l.location, l.pay, l.outreach_target].join(' ').toLowerCase()"
+            f".includes({json.dumps(token.lower())}))"
+        ))
         self.chrome.press_key("Escape")
         self.assertNotEqual(self.chrome.eval("document.activeElement.id"), "search")
         self.assertEqual(self.chrome.errors(), [])

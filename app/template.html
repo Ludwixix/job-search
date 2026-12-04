@@ -1736,18 +1736,12 @@ function jdBlockHtml(l) {
   // Skip pills the card already shows (pay/type) to avoid duplication.
   const dupes = new Set([String(l.pay || '').toLowerCase(), String(l.type || '').toLowerCase()]);
   const metaPills = [
+    // Only pills NOT already surfaced on the card (see jobExtraFactsHtml).
     meta.work_type && !dupes.has(String(meta.work_type).toLowerCase()) ? `<span class="job-pill mut">💼 ${esc(meta.work_type)}</span>` : '',
-    meta.work_arrangement ? `<span class="job-pill mut">🏠 ${esc(meta.work_arrangement)}</span>` : '',
     meta.pay && !dupes.has(String(meta.pay).toLowerCase()) ? `<span class="job-pill ok">💰 ${esc(meta.pay)}</span>` : '',
-    meta.level_signal ? `<span class="job-pill mut">🧭 ${esc(meta.level_signal)}</span>` : '',
-    meta.closes_text ? `<span class="job-pill warn">⏳ ${esc(meta.closes_text)}</span>` : '',
-    meta.contact_email ? `<span class="job-pill mut">✉️ ${esc(meta.contact_email)}</span>` : '',
     meta.agency_signal ? `<span class="job-pill warn">📞 ${esc(meta.agency_signal)}</span>` : ''
   ].filter(Boolean).join('');
   const reqs = (meta.key_requirements || []).slice(0, 6);
-  const reqHtml = reqs.length
-    ? `<div class="sm mut" style="margin-top:6px"><b style="color:var(--tx2)">Key requirements:</b><ul style="margin:4px 0 0;padding-left:18px">${reqs.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>`
-    : '';
   const wc = l.jd_word_count ? `<span class="sm mut" style="margin-left:auto">${l.jd_word_count} words</span>` : '';
   return `<details class="jd-block" style="margin-top:8px;border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 12px;background:var(--panel2)" onclick="event.stopPropagation()">
     <summary style="cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none">
@@ -1760,8 +1754,58 @@ function jdBlockHtml(l) {
       ${reqs.length ? `<button type="button" class="btn sm" onclick="copyText(${jsArg(reqs.join('\n'))}, 'Key requirements copied')">📋 Copy requirements</button>` : ''}
     </div>
     <pre class="cli-code" style="max-height:260px;overflow:auto;white-space:pre-wrap;margin-top:8px">${esc(jd)}</pre>
-    ${reqHtml}
   </details>`;
+}
+
+// ---- Rich job-info renderers shared by the queue cards --------------------
+function _cleanTxt(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+
+// A real ad summary (prefers the full JD body; falls back to the teaser note).
+function jobSummaryHtml(l) {
+  const jd = _cleanTxt(l.jd_text || l.description || '');
+  const text = jd || _cleanTxt(l.notes || '');
+  if (!text) return '';
+  const n = 340;
+  const snippet = text.length > n ? text.slice(0, n - 1).replace(/[\s,;:.–-]+$/, '') + '…' : text;
+  return `<div class="sm q-compact-note">${esc(snippet)}</div>`;
+}
+
+// Key requirements extracted from the ad body (visible, not hidden in a drawer).
+function jobKeyReqHtml(l) {
+  const reqs = ((l.ad_meta || {}).key_requirements || []).slice(0, 5);
+  if (!reqs.length) return '';
+  const chips = reqs.map(r => {
+    const t = String(r).trim();
+    const disp = t.length > 90 ? t.slice(0, 87) + '…' : t;
+    return `<span class="job-pill mut" title="${esc(t)}" style="max-width:100%">✓ ${esc(disp)}</span>`;
+  }).join('');
+  return `<div class="job-meta-grid" style="margin-top:6px" aria-label="Key requirements"><span class="sm mut" style="font-weight:600;align-self:center">Key requirements:</span>${chips}</div>`;
+}
+
+// Why this matches: JD concepts evidenced vs gaps (from the glass-box matcher).
+function jobMatchWhyHtml(l) {
+  const sm = l.semantic_match || {};
+  const matched = (sm.matched || []).slice(0, 4);
+  const gaps = (sm.gaps || []).slice(0, 3);
+  if (!matched.length && !gaps.length) return '';
+  const out = [];
+  if (matched.length) out.push(`<span class="badge ok" title="Concepts from the ad that match your verified profile">✅ Matches: ${esc(matched.join(' · '))}</span>`);
+  if (gaps.length) out.push(`<span class="badge warn" title="Concepts the ad asks for that your resume doesn't clearly evidence">⚠ Gaps: ${esc(gaps.join(' · '))}</span>`);
+  return `<div class="job-meta-grid" style="margin-top:6px">${out.join('')}</div>`;
+}
+
+// Extra job facts not already shown in the core pills.
+function jobExtraFactsHtml(l) {
+  const meta = l.ad_meta || {};
+  const pills = [];
+  if (meta.level_signal) pills.push(`<span class="job-pill mut">📶 ${esc(meta.level_signal)}</span>`);
+  if (meta.work_arrangement) pills.push(`<span class="job-pill mut">🏠 ${esc(meta.work_arrangement)}</span>`);
+  if (meta.closes_text && !l.closes) pills.push(`<span class="job-pill warn" title="Closing date from the ad">⏳ ${esc(meta.closes_text)}</span>`);
+  if (meta.contact_email) pills.push(`<span class="job-pill mut">✉️ ${esc(meta.contact_email)}</span>`);
+  if (l.posted) pills.push(`<span class="job-pill mut">🗓 Posted ${esc(String(l.posted).slice(0, 10))}</span>`);
+  if (l.ats_platform) pills.push(`<span class="job-pill mut">🏛️ ${esc(String(l.ats_platform).replace(/_/g, ' '))}</span>`);
+  if (l.relevance_score != null) pills.push(`<span class="job-pill mut" title="Relevance score (0-100) from the classifier">📈 Relevance ${esc(l.relevance_score)}</span>`);
+  return pills.join('');
 }
 
 function cardQuickChips(l) {
@@ -2845,8 +2889,6 @@ function viewQueue() {
       <button type="button" class="btn sm" onclick="toggleHideListing(${jsArg(l.id)}, ${!isHid})" title="${isHid ? 'Restore to queue' : 'Hide from queue'}">${isHid ? '👁' : '🙈'}</button>
     </div>`;
     if (qCompact) {
-      const noteSnippet = (l.notes || '').trim();
-      const shortNote = noteSnippet.length > 170 ? noteSnippet.slice(0, 167) + '…' : noteSnippet;
       return `<div class="card q compact ${esc(l.track)} ${tierCls} ${i === sel ? 'sel' : ''}" id="q${i}" data-listing-id="${esc(l.id)}" onclick="selectQueueCard(${i}, event)">
         <div class="q-compact-layout">
           <div class="q-compact-main">
@@ -2861,9 +2903,12 @@ function viewQueue() {
               ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
             </div>
             <h3>${esc(l.company)} – ${esc(l.role)}</h3>
-            ${shortNote ? `<div class="sm q-compact-note">${esc(shortNote)}</div>` : ''}
+            ${jobSummaryHtml(l)}
+            ${jobKeyReqHtml(l)}
+            ${jobMatchWhyHtml(l)}
             ${jdBlockHtml(l)}
             ${l.knockout_warning ? `<div class="kobox sm" style="margin:4px 0">🚫 <b>Knockout:</b> ${esc(l.knockout_warning)}</div>` : ''}
+            ${l.pool_warning ? `<div class="poolwarn sm" style="margin:4px 0">⚠️ <b>Pool Warning:</b> ${esc(l.pool_warning)} — <b>Pair with Direct Outreach</b>${l.outreach_hint ? ` · ${esc(l.outreach_hint)}` : ''}</div>` : ''}
             <div class="job-meta-grid">
               ${l.apply_url ? `<a class="job-pill" href="${esc(l.apply_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation();markStep(${jsArg(l.id)},'open')">🔗 Ad (${esc(urlHost(l.apply_url) || 'link')}) ↗</a>` : ''}
               ${l.pay ? `<span class="job-pill ok">💰 ${esc(l.pay)}</span>` : ''}
@@ -2872,6 +2917,7 @@ function viewQueue() {
               <span class="job-pill">⭐ ${'★'.repeat(l.fit || 0)}${'☆'.repeat(Math.max(0, 5 - (l.fit || 0)))}</span>
               ${l.resume_pdf ? `<span class="job-pill mut">📄 ${esc(l.resume_pdf.replace(/^Sam_Ludwig_Resume_/, '').replace(/\.pdf$/i, '').replace(/_/g, ' '))}</span>` : ''}
               ${bespokePill(l)}
+              ${jobExtraFactsHtml(l)}
             </div>
             <div class="q-prog-row" style="margin-top:8px">
               <div class="q-prog"><div class="q-prog-fill" style="width:${pct}%"></div></div>
@@ -2919,12 +2965,16 @@ function viewQueue() {
             ${l.outreach_target ? `<span class="job-pill mut">👤 ${esc(l.outreach_target)}</span>` : ''}
             ${l.last_verified ? `<span class="job-pill mut">✓ Verified ${esc(l.last_verified)}</span>` : ''}
             ${bespokePill(l)}
+            ${jobExtraFactsHtml(l)}
           </div>
         </div>
         ${catSelectHtml}
       </div>
       <div class="sm tx2" style="margin-top:6px">${esc(l.notes)}</div>
       <div class="sm mut">Gap: ${esc(l.gaps)}</div>
+      ${jobSummaryHtml(l)}
+      ${jobKeyReqHtml(l)}
+      ${jobMatchWhyHtml(l)}
       ${jdBlockHtml(l)}
       ${l.ats_tip ? `<div class="sm mut" style="margin-top:3px">🧭 <b>Portal Tip:</b> ${esc(l.ats_tip)}</div>` : ''}
       ${l.work_refusal_gate ? `<div class="sm warn" style="margin-top:3px">⚖️ <b>Track B Gate (Oct 2026):</b> Confirm shift roster, Balaclava commute &amp; pay acceptability BEFORE submitting (Services Australia work-refusal rule).</div>` : ''}
