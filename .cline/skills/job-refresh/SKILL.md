@@ -10,8 +10,10 @@ Load `prompt-upgrader` first. The upgraded spec decides scope
 
 ## Command
 ```bash
-cd /Users/s/job-search && python3 scripts/refresh.py
+cd /Users/s/job-search && .venv/bin/python3 scripts/refresh.py
 ```
+Always use the venv interpreter: a bare `python3` can resolve to the system
+Python and fail on missing modules.
 Flags: `--no-gmail` (skip Gmail), `--no-drive` (skip Drive/Sheet/Doc push),
 `--dry-run` (validate + merge in memory only), `--no-rebuild` (skip dashboard).
 
@@ -31,8 +33,8 @@ Flags: `--no-gmail` (skip Gmail), `--no-drive` (skip Drive/Sheet/Doc push),
 
 ## Verify
 ```bash
-python3 scripts/guardrail_check.py          # must print OK
-python3 -m unittest tests.unit.test_m1_pipeline
+.venv/bin/python3 scripts/dev.py check   # guardrails + environment doctor
+.venv/bin/python3 scripts/dev.py test    # fast unit suite
 ```
 Check `data/last_run.json`: `drive.ok` / `backend.ok` should be `true` when
 Drive is configured. If they are `false` with a gdrive auth error, that is a

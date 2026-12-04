@@ -66,6 +66,18 @@ Two agents work this repo. Read `/Users/s/job-search/COLLAB.md` before writing
 and append an entry when done. Pull before you write; never hand-edit
 generated files (`app/command_center.html`, `app/protected/index.html`,
 `data/*.jsonl`).
+## 7. Environment & verification
+- Interpreter: always `/Users/s/job-search/.venv/bin/python3`. A bare `python3`
+  can silently resolve to the system Python and fail on missing modules.
+- One command surface: `scripts/dev.py` — `doctor`, `build`, `check`, `test`,
+  `clean`. Run `dev.py check` before every commit and `dev.py test` after any
+  template/script change (`--ui` for the headless-Chrome suite).
+- `app/command_center.html`, `app/protected/index.html` and `data/*.jsonl` are
+  **generated** — edit `app/template.html` / `scripts/*.py`, then rebuild.
+- If shell integration drops, run the work detached (`nohup … </dev/null &`) and
+  read the log; kill stray headless Chrome before re-running UI tests.
+  Full recipes: `memory/playbooks.md`.
+
 ## 9. Bespoke generation & recruiter gate (added Dec 2026)
 - Bespoke resume/cover-letter generation is automated:
   `python3 scripts/bespoke_docs.py --listing <id>` (writer -> validator ->

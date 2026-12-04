@@ -50,6 +50,45 @@ Thinking standards:
 
 ---
 
+## 2A. Environment, build & verification
+
+**Interpreter:** always use `/Users/s/job-search/.venv/bin/python3`. A bare `python3`
+lost the venv mid-session once and silently ran the system interpreter.
+
+**One command surface — `scripts/dev.py`:**
+
+| Command | Does |
+|---|---|
+| `dev.py doctor` | Python/venv, `cryptography`, Node, Gmail CLI, passphrase, data files, build freshness, git state. WARN ≠ broken. |
+| `dev.py build` | `build_dashboard.py` → `encrypt_page.py`, then verifies `AES-GCM`/`PBKDF2` markers and the embedded state. |
+| `dev.py check` | `guardrail_check.py` + `doctor`. The pre-commit gate. |
+| `dev.py test` | Fast unit suite (no browser). `--ui` for the headless-Chrome suite, `--all` for both. |
+| `dev.py clean` | `__pycache__`, `.pytest_cache`, `nohup.out` (`--deep` also clears `deploy_netlify/`). |
+
+**Working rules**
+- Change `app/template.html` / `scripts/*.py`; **never** hand-edit the generated
+  `app/command_center.html`, `app/protected/index.html` or `data/*.jsonl`.
+- After any template/script change: `dev.py build` → `dev.py check` → `dev.py test`.
+- Generated-vs-source drift is a real bug class: `doctor` warns when
+  `template.html` is newer than the built HTML.
+- Derived fields must be **recomputed**, not skipped when the key exists with a
+  `null` value (that is how `pool_warning` silently disappeared). Prefer
+  `if not l.get("field")` over `if "field" not in l`.
+- Node is not installed locally; it is only needed for the browser extension and
+  for Netlify to bundle the functions server-side. Never report it as a code bug.
+
+**When the terminal misbehaves** (shell integration drops, commands appear to hang):
+run the work detached and read the log instead of retrying blindly:
+```bash
+nohup sh -c 'cd /Users/s/job-search && .venv/bin/python3 scripts/dev.py check > /tmp/check.log 2>&1 </dev/null' &
+cat /tmp/check.log
+```
+The `</dev/null` matters: `encrypt_page.py` fails with `init_sys_streams: Bad file
+descriptor` when a detached child inherits a dead stdin. Kill stray headless Chrome
+before re-running UI tests (`pkill -f "Chrome for Testing"`).
+
+---
+
 ## 3. Job-search playbook principles
 
 Tailor these to the actual skills and scripts in your folder.
@@ -134,11 +173,12 @@ Location: `/Users/s/job-search/memory/` (alongside `user_preferences.json`). Rea
 | File | Purpose |
 |---|---|
 | `user_preferences.json` | Existing. Structured settings and guardrails. Edit only with Sam's approval. |
-| `lessons.md` | Mistakes, root causes, and the rules that prevent them |
-| `writing_style.md` | Sam's voice, phrasing he likes and dislikes, length norms, per document type |
-| `outcomes.md` | Applications and results, with what worked and what didn't |
-| `playbooks.md` | Proven step-by-step procedures for recurring task types |
+| `adaptation_rules.md` | Active behavioural rules distilled from outcomes and corrections |
+| `lessons_learned.md` | Mistakes, root causes, rules that prevent them, and conversion patterns |
+| `feedback_log.jsonl` | Append-only structured feedback log (`job_cli.py log-feedback`) |
+| `playbooks.md` | Proven step-by-step procedures (build/verify, refresh, bespoke docs, recovery) |
 | `open_questions.md` | Unresolved items to confirm with Sam |
+| `writing_style.md`, `outcomes.md` | Create on demand: Sam's voice/length norms; applications and results |
 
 Entry format:
 ```

@@ -19,3 +19,40 @@
 ## Open Hypotheses to Test
 - Does pairing Direct applications with a short, customized Hiring Manager note improve screen rate from 4.1% to >10%?
 - Does focusing on 5–10 high-fit roles/week (with full `role-scout` + `application-tailor` workflow) outperform high-volume board applications?
+
+## Operational lessons (2026-12)
+
+### Derived fields must recompute, not skip on null
+- Rule/fact: When deriving a pipeline field, use `if not l.get("field")` — a stored `"field": null` does not mean "already set".
+- Why: `pool_warning` vanished from 72 listings after aggregators were reclassified, because the old guard was `if "pool_warning" not in l`.
+- Scope: tool (build_dashboard / enrich)
+- Confidence: confirmed
+- Last verified: 2026-12-04
+
+### DOM order is not queue order
+- Rule/fact: In UI tests assert ranking via `qList()`, never via `document.querySelectorAll('.q')` order.
+- Why: cards render inside per-category `<details>` groups, so DOM order follows category, not priority.
+- Scope: tool (tests)
+- Confidence: confirmed
+- Last verified: 2026-12-04
+
+### Bare `python3` can lose the venv
+- Rule/fact: Always invoke `.venv/bin/python3` (or `scripts/dev.py`, which pins it).
+- Why: PATH `python3` dropped the venv mid-session and produced confusing missing-module errors.
+- Scope: tool
+- Confidence: confirmed
+- Last verified: 2026-12-04
+
+### Detached children need stdin closed
+- Rule/fact: Wrap detached runs as `nohup sh -c '... > log 2>&1 </dev/null' &`.
+- Why: `encrypt_page.py` died with `init_sys_streams: Bad file descriptor` when it inherited a dead pty stdin.
+- Scope: tool
+- Confidence: confirmed
+- Last verified: 2026-12-04
+
+### Snapshot UI tests should encode invariants, not counts
+- Rule/fact: Assert properties (direct-first ranking, filter obeys, search matches) instead of fixed counts/ids from one month's data.
+- Why: hard-coded 5/29/17/15 and `AHPRA=1` failed on live-data drift and hid the real regressions.
+- Scope: tool (tests)
+- Confidence: confirmed
+- Last verified: 2026-12-04

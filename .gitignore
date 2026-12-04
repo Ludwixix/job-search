@@ -12,6 +12,13 @@ __pycache__/
 .venv/
 venv/
 
+# Tooling / local state
+.pytest_cache/
+.perplexicode/
+.vscode/
+nohup.out
+*.swp
+
 # OpenRouter API key (never commit)
 data/.openrouter_key
 data/refresh_launchd.log

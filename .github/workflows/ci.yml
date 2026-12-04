@@ -1,0 +1,48 @@
+name: CI (fast)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'tests/**'
+      - 'app/template.html'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install test dependencies
+        run: python -m pip install --quiet pytest cryptography
+
+      - name: Byte-compile scripts and tests
+        run: python -m compileall -q scripts app/server.py tests/unit
+
+      - name: Fast unit suite (no browser)
+        # The headless-Chrome suite (tests/unit/test_m3_ui.py) needs the local CDP
+        # harness and is run on the workstation, not in CI.
+        run: python -m pytest tests/unit -q --ignore=tests/unit/test_m3_ui.py
+
+      - name: Guardrails (report only)
+        # Guardrails inform; they never block the deploy (Sam, 2026-12-04).
+        run: python scripts/guardrail_check.py || true
