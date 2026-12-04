@@ -1522,11 +1522,11 @@ Return the JSON object only."""
     # routable, which is exactly the kind of outage that must not lose the work.
     letter_model = (os.environ.get("BESPOKE_LETTER_MODEL") or "").strip()
     if not letter_model:
-        letter_model = model_id or orc.pick_model(api_key)["id"]
+        letter_model = model_id or orc.route("cover_letter")[0]
     try:
         out = orc.chat(
             messages,
-            model=letter_model, json_mode=True, max_tokens=6000,
+            model=letter_model, task="cover_letter", json_mode=True, max_tokens=6000,
             temperature=temperature, reasoning_effort="low", key=api_key,
         )
     except Exception:
@@ -1537,7 +1537,7 @@ Return the JSON object only."""
             raise
         out = orc.chat(
             messages,
-            model=model_id, json_mode=True, max_tokens=6000,
+            model=model_id, task="cover_letter", json_mode=True, max_tokens=6000,
             temperature=temperature, reasoning_effort="low", key=api_key,
         )
     raw_text = out["text"]
@@ -1665,11 +1665,12 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
 
     try:
         _model_override = (os.environ.get("BESPOKE_MODEL") or "").strip()
-        model = {"id": _model_override} if _model_override else orc.pick_model(api_key)
+        model = {"id": _model_override or orc.route("resume_cover_letter")[0]}
         result = orc.chat(
             [{"role": "system", "content": SYSTEM_PROMPT},
              {"role": "user", "content": build_prompt(listing, profile)}],
-            model=model["id"], json_mode=True, max_tokens=12000, temperature=0.35,
+            model=model["id"], task="resume_cover_letter", json_mode=True,
+            max_tokens=12000, temperature=0.35,
             reasoning_effort="low", key=api_key,
         )
         docs = _parse_json_dict(result["text"], "model did not return JSON")
@@ -1730,7 +1731,8 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                      {"role": "user", "content": build_prompt(listing, profile)},
                      {"role": "assistant", "content": json.dumps(docs, ensure_ascii=False)},
                      {"role": "user", "content": fix}],
-                    model=model["id"], json_mode=True, max_tokens=12000, temperature=0.25,
+                    model=model["id"], task="resume_repair", json_mode=True,
+                    max_tokens=12000, temperature=0.25,
                     reasoning_effort="low", key=api_key,
                 )
                 rewritten = _parse_json_dict(result["text"], "model did not return JSON on retry")
@@ -1762,7 +1764,8 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                  {"role": "user", "content": build_prompt(listing, profile)},
                  {"role": "assistant", "content": json.dumps(docs, ensure_ascii=False)},
                  {"role": "user", "content": fix}],
-                model=model["id"], json_mode=True, max_tokens=12000, temperature=0.25,
+                model=model["id"], task="resume_repair", json_mode=True,
+                max_tokens=12000, temperature=0.25,
                 reasoning_effort="low", key=api_key,
             )
             rewritten = _parse_json_dict(result["text"], "model did not return JSON on retry")
@@ -1860,7 +1863,8 @@ def generate(listing_id: str, *, force: bool = False, dry_run: bool = False,
                          {"role": "user", "content": build_prompt(listing, profile)},
                          {"role": "assistant", "content": json.dumps(cand_docs, ensure_ascii=False)},
                          {"role": "user", "content": fix}],
-                        model=model["id"], json_mode=True, max_tokens=12000,
+                        model=model["id"], task="doc_rewrite_after_review",
+                        json_mode=True, max_tokens=12000,
                         temperature=0.25, reasoning_effort="low", key=api_key,
                     )
                     rewritten = _parse_json_dict(

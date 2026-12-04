@@ -31,3 +31,7 @@ deploy_netlify/
 resumes/bespoke/
 data/bespoke_docs.json
 data/.adzuna_key
+
+# Per-call model telemetry (append-only, machine-local, no prompt text)
+memory/model_log.jsonl
+

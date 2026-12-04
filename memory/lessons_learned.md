@@ -56,3 +56,18 @@
 - Scope: tool (tests)
 - Confidence: confirmed
 - Last verified: 2026-12-04
+
+### Cheapest-capable is not the same as reliable (model routing)
+- Rule/fact: Choose models for personal-data drafting by measured output-shape reliability, not by price; `qwen/qwen3.7-flash` returned empty completions and a provider 400 on 4 of 5 benchmark tasks, and `qwen/qwen3-235b-a22b-2507` corrupted a JSON key into `wrong游戏副本`.
+- Why: benchmark of 2026-12-04 (`memory/model_benchmark.md`), 30 calls, $0.0021 - `deepseek-v4.1-flash-1017`, `glm-5.3-flash` and `deepseek-v3.2` scored 5/5; `glm-5.3` scored 4/5 by inventing a shell command instead of editing code.
+- Scope: tool (scripts/openrouter_client.py, memory/model_routing.json)
+- Confidence: tentative (one run, one sample per task)
+- Last verified: 2026-12-04
+
+### A too-strict check looks exactly like a model failure
+- Rule/fact: Read the model's actual output before recording a benchmark failure; a correct `range(1, len(values))` fix was scored as failing because the check demanded one literal spelling, and a third "failure" came from an overwritten `return` in my own harness.
+- Why: first benchmark run of 2026-12-04; two of three reported failures were bugs in the grading code, not the models.
+- Scope: tool (any eval harness)
+- Confidence: confirmed
+- Last verified: 2026-12-04
+

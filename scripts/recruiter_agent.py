@@ -228,8 +228,8 @@ def review_docs(listing: dict, resume_md: str, cover_md: str,
     result = orc.chat(
         [{"role": "system", "content": RECRUITER_SYSTEM},
          {"role": "user", "content": _review_prompt(listing, profile, resume_md, cover_md)}],
-        model=model_id, json_mode=True, max_tokens=2500, temperature=0.2,
-        reasoning_effort="low", key=api_key,
+        model=model_id, task="recruiter_review", json_mode=True, max_tokens=2500,
+        temperature=0.2, reasoning_effort="low", key=api_key,
     )
     text = result["text"]
     try:
