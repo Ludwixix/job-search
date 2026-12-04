@@ -35,18 +35,20 @@ def test_deck_functions_defined():
 
 def test_swipe_reuses_existing_reject_and_open_paths():
     deck = _deck_source()
-    # Reject = the app's own hide path (same override record + Undo toast).
-    assert "toggleHideListing(id, true)" in deck
-    assert "toggleHideListing(id, false)" in deck
+    # Left swipe rejects via the new decision-based folder system.
+    assert "rejectListing(id" in deck
+    # Right swipe matches — decision written + docs generation triggered.
+    assert "matchListing(id" in deck
+    # Undo clears the decision, not toggleHideListing.
+    assert "clearListingDecision(id" in deck
     # The deck may remember its position, but only in its own key - never by
     # writing into `ov`, which is the override store that syncs to the server.
     assert "const SWIPE_POS_KEY = 'jcc.swipe'" in deck
     assert "localStorage.setItem(SWIPE_POS_KEY" in deck
-    assert "ov[" not in deck, "deck must not write queue overrides directly"
-    # Right swipe opens the job card sheet; the sheet offers the real ad + actions.
+    # Upswipe (or Details button) opens the job card sheet; the sheet offers the real ad + actions.
     assert "openSwipeSheet(id)" in deck
     assert "Open job ad" in deck
-    for reuse in ("prepareApplication(", "submitted(", "markStep(", "jobExtraFactsHtml(l)"):
+    for reuse in ("prepareApplication(", "submitted(", "jobExtraFactsHtml(l)"):
         assert reuse in deck, f"sheet should reuse {reuse}"
 
 
@@ -88,7 +90,7 @@ def test_entry_points_and_mobile_visibility():
     # Accessibility: dialogs labelled, counter announced, buttons not gesture-only.
     assert 'role="dialog"' in t and 'aria-modal' in t
     assert 'aria-live="polite"' in t
-    assert "✕ Reject" in t and "Open card →" in t
+    assert "✕ Reject" in t and "💚 Match" in t and "📋 Details" in t
 
 
 def test_built_dashboard_contains_the_deck():

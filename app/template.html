@@ -804,8 +804,10 @@ header.topbar::after{display:none}
 @media (max-width:900px){ .qtable .hide-sm{display:none} }
 .qview{display:inline-flex;gap:2px;padding:3px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
 .qview button{border:0;background:transparent;color:var(--mut);padding:5px 10px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600}
+.folder-bar{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.folder-bar .btn{font-size:12px}
 
-/* ---------- mobile swipe deck: left = reject, right = open the job card ---------- */
+/* ---------- mobile swipe deck: left = reject, right = match (auto-generate docs) ---------- */
 .swipe-fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:140;
   display:none;align-items:center;gap:6px;padding:12px 16px;border-radius:999px;border:1px solid var(--line);
   background:var(--panel2);color:var(--fg,#e8eefc);font:600 13px/1 inherit;cursor:pointer;
@@ -1361,6 +1363,7 @@ const CAT_ORDER = [
 ];
 const CAT_ICONS = Object.fromEntries(CAT_ORDER);
 let qCat = 'all', qGroup = true, qCompact = true, qType = 'all', qMinFit = 0, qOnlyNew = false, qOnlyClosing = false, qOnlyDocs = false, qShowHidden = false, qAllOpen = false;
+let qFolder = 'all';   // swipe folders: 'all' (working queue) | 'matched' | 'rejected'
 let qView = 'cards';   // v2.5: 'cards' | 'table'
 const qOpenCats = new Set();
 function toggleCatGroup(c, isOpen) {
@@ -1440,8 +1443,72 @@ function toggleHideListing(id, hide) {
   render();
 }
 
+/* ---------- swipe decisions: the Matched and Rejected folders ----------
+   Both folders are UI-only fields on the queue override record. `status` is
+   deliberately NOT written here: sync_ui_overrides() turns an 'L:' entry with
+   status 'rejected' into an archived *application* record, and swiping left
+   means "not interested in this ad", not "the employer rejected me". */
+function listingDecision(l) {
+  const e = l && ov['L:' + (l.id || l)];
+  return (e && e.decision) || '';
+}
+const isListingRejected = l => listingDecision(l) === 'reject';
+const isListingMatched = l => listingDecision(l) === 'match';
+
+function rejectListing(id, opts) {
+  if (!id) return;
+  const e = o('L:' + id);
+  e.decision = 'reject';
+  e.decided_at = new Date().toISOString();
+  e.updated_at = e.decided_at;
+  e.hidden = true;                      // keeps it out of the working queue
+  save();
+  setVerifyIndicator('local', 'Moved to Rejected');
+  if (!(opts && opts.quiet)) {
+    toast('🚫 Moved to Rejected', { actionLabel: 'Undo', duration: 5000, onAction: () => clearListingDecision(id) });
+  }
+  if (!(opts && opts.norender)) render();
+}
+
+// Swiping right is the generation trigger: the tailored resume and cover letter
+// start straight away so they are waiting by the time the queue is worked.
+function matchListing(id, opts) {
+  if (!id) return;
+  const e = o('L:' + id);
+  e.decision = 'match';
+  e.decided_at = new Date().toISOString();
+  e.updated_at = e.decided_at;
+  delete e.hidden;
+  save();
+  setVerifyIndicator('local', 'Moved to Matched');
+  const l = (S.listings || []).find(x => x.id === id);
+  const b = bespokeState[String(id)] || null;
+  const busy = Boolean(b && (b.status === 'generating' || b.status === 'started'));
+  const already = Boolean(l && hasGeneratedDocs(l));
+  if (!busy && !already) makeBespoke(id);
+  if (!(opts && opts.quiet)) {
+    toast(already ? '💚 Moved to Matched (docs already generated)' : '💚 Matched — generating resume + cover letter',
+      { actionLabel: 'Undo', duration: 5000, onAction: () => clearListingDecision(id) });
+  }
+  if (!(opts && opts.norender)) render();
+}
+
+function clearListingDecision(id, opts) {
+  if (!id) return;
+  const e = ov['L:' + id];
+  if (!e) return;
+  delete e.decision;
+  delete e.decided_at;
+  delete e.hidden;
+  save();
+  setVerifyIndicator('local', 'Decision cleared');
+  if (!(opts && opts.quiet)) toast('Back in the Apply Queue');
+  if (!(opts && opts.norender)) render();
+}
+
 function resetQueueFilters() {
   qf = 'all'; qCat = 'all'; qType = 'all'; qMinFit = 0; qOnlyNew = false; qOnlyClosing = false; qOnlyDocs = false; qShowHidden = false;
+  qFolder = 'all';
   sel = 0;
   render();
 }
@@ -1456,7 +1523,11 @@ function matchesWorkType(l, wt) {
 }
 
 const qBaseFiltered = () => queue().filter(hit).filter(l => {
-  if (!qShowHidden && isListingHidden(l)) return false;
+  // Folder first: Rejected is hidden by definition, so it has to bypass the
+  // hidden gate rather than be filtered out by it.
+  if (qFolder === 'rejected') { if (!isListingRejected(l)) return false; }
+  else if (qFolder === 'matched') { if (!isListingMatched(l)) return false; }
+  else if (!qShowHidden && isListingHidden(l)) return false;
   if (qf === 'direct' && !isDirectCh(l)) return false;
   else if (qf === 'near' && !l.near) return false;
   else if ((qf === 'A' || qf === 'B') && l.track !== qf) return false;
@@ -2537,7 +2608,7 @@ function swipeCardBody(l) {
 function swipeCardHtml(l) {
   return `<div class="swipe-stamps" aria-hidden="true">
       <span class="swipe-stamp rej">REJECT</span>
-      <span class="swipe-stamp acc">OPEN</span>
+      <span class="swipe-stamp acc">MATCH</span>
     </div>
     <h3>${esc(l.company)} – ${esc(l.role)}</h3>
     ${swipeCardBody(l)}`;
@@ -2586,7 +2657,7 @@ function renderSwipeDeck() {
   const total = pool.length;
   const head = `<div class="swipe-top">
       <span class="swipe-count" aria-live="polite">${total ? Math.min(swipeIdx + 1, total) + ' / ' + total : '0 / 0'}</span>
-      <span class="swipe-hintbar">← reject · → open card</span>
+      <span class="swipe-hintbar">← reject · → match (auto-generates docs) · ↑ details</span>
       <button type="button" class="btn sm swipe-close" onclick="closeSwipeDeck()" aria-label="Close swipe view">✕</button>
     </div>`;
   const tail = swipeLastRejected
@@ -2622,7 +2693,8 @@ function renderSwipeDeck() {
     <div class="swipe-acts">
       <button type="button" class="btn bad" onclick="swipeDecide(-1)">✕ Reject</button>
       ${tail || '<button type="button" class="btn" disabled>↺ Undo</button>'}
-      <button type="button" class="btn pri" onclick="swipeDecide(1)">Open card →</button>
+      <button type="button" class="btn pri" onclick="swipeDecide(1)">💚 Match</button>
+      <button type="button" class="btn" onclick="swipeDecide(0)">📋 Details</button>
     </div>`;
   bindSwipeDrag();
 }
@@ -2669,24 +2741,36 @@ function bindSwipeDrag() {
   el.addEventListener('pointercancel', finish);
 }
 
-// dir < 0 rejects (hides from the queue, reusing the app's own path + Undo toast);
-// dir > 0 opens the full job card sheet and advances the deck behind it.
+// dir > 0: match — immediately writes decision, generates docs, advances deck
+// dir < 0: reject — immediately writes decision, hides from queue, advances deck
+// dir = 0: details — open the full job card sheet, deck stays in background
+// (el is the DOM node if swiped; called without it for button taps)
 function swipeDecide(dir, el) {
   const l = swipeCurrent();
   if (!l) return;
   const id = l.id;
   if (dir > 0) {
-    openSwipeSheet(id);
+    swipeLastRejected = null;
+    matchListing(id, { quiet: true, norender: true });
     swipeIdx += 1;
     renderSwipeDeck();
+    if (el) {
+      el.classList.add('gone', 'dragging');
+      el.style.transform = 'translate(120%, 0) rotate(18deg)';
+      setTimeout(() => {}, 170);
+    }
+    return;
+  }
+  if (dir === 0) {
+    openSwipeSheet(id);
     return;
   }
   swipeLastRejected = id;
   const remove = () => {
-    toggleHideListing(id, true);
+    rejectListing(id, { quiet: true, norender: true });
     const pool = swipePool();
     const at = pool.findIndex(x => x.id === id);
-    if (at >= 0) swipeIdx = at + 1;   // still listed (e.g. Hidden filter on) -> step past it
+    if (at >= 0) swipeIdx = at + 1;
     if (swipeIdx > pool.length - 1) swipeIdx = pool.length - 1;
     renderSwipeDeck();
   };
@@ -2703,7 +2787,7 @@ function swipeUndo() {
   const id = swipeLastRejected;
   if (!id) return;
   swipeLastRejected = null;
-  toggleHideListing(id, false);
+  clearListingDecision(id, { quiet: true, norender: true });
   const pool = swipePool();
   const at = pool.findIndex(x => x.id === id);
   if (at >= 0) swipeIdx = at;
@@ -2726,9 +2810,10 @@ function openSwipeSheet(id) {
         href="${esc(l.apply_url)}" target="_blank" rel="noopener"
         onclick="markStep(${jsArg(l.id)},'open')">🔗 Open job ad ↗</a>` : ''}
     <div class="swipe-acts" style="margin-top:8px">
+      <button type="button" class="btn pri" onclick="matchListing(${jsArg(l.id)});closeSwipeSheet()">💚 Move to Matched</button>
       <button type="button" class="btn" onclick="prepareApplication(${jsArg(l.id)})">⚡ Prepare</button>
       <button type="button" class="btn ok" onclick="submitted(${jsArg(l.id)});closeSwipeSheet()">✓ Applied</button>
-      <button type="button" class="btn bad" onclick="swipeRejectId(${jsArg(l.id)})">✕ Reject</button>
+      <button type="button" class="btn bad" onclick="rejectListing(${jsArg(l.id)});closeSwipeSheet()">✕ Reject</button>
     </div>`;
   swipeSheetEl.classList.add('on');
   if (swipeBackdropEl) swipeBackdropEl.classList.add('on');
@@ -2741,16 +2826,6 @@ function closeSwipeSheet() {
   if (swipeBackdropEl) swipeBackdropEl.classList.remove('on');
 }
 
-function swipeRejectId(id) {
-  closeSwipeSheet();
-  swipeLastRejected = id;
-  toggleHideListing(id, true);
-  const pool = swipePool();
-  const at = pool.findIndex(x => x.id === id);
-  if (at >= 0) swipeIdx = at + 1;
-  if (swipeIdx > pool.length - 1) swipeIdx = pool.length - 1;
-  if (swipeIsOpen()) renderSwipeDeck();
-}
 
 function openSwipeDeck() {
   ensureSwipeEls();
@@ -2780,6 +2855,7 @@ document.addEventListener('keydown', (e) => {
   if (swipeSheetEl && swipeSheetEl.classList.contains('on')) return;
   if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); swipeDecide(-1); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); swipeDecide(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); swipeDecide(0); }
 }, true);
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureSwipeEls);
@@ -3630,17 +3706,31 @@ function viewQueue() {
   const allqVisible = allq.filter(l => qShowHidden || !isListingHidden(l));
   const hiddenCount = allq.filter(isListingHidden).length;
   const docsCount = allq.filter(hasGeneratedDocs).length;
+  const matchedCount = allq.filter(isListingMatched).length;
+  const rejectedCount = allq.filter(isListingRejected).length;
+  const untriagedCount = allq.filter(l => !listingDecision(l) && !isListingHidden(l)).length;
+  const folders = [
+    ['all', `📥 Queue (${allqVisible.length})`, `Everything still to apply for — ${untriagedCount} not swiped on yet`],
+    ['matched', `💚 Matched (${matchedCount})`, 'Swiped right: tailored resume + cover letter generated'],
+    ['rejected', `🚫 Rejected (${rejectedCount})`, 'Swiped left: out of the working queue, restorable']
+  ];
+  const folderBar = `<div class="folder-bar" role="group" aria-label="Swipe folders">
+      ${folders.map(([k, lbl, tip]) =>
+        `<button type="button" class="btn sm ${qFolder === k ? 'pri' : ''}" data-qfolder="${esc(k)}" title="${esc(tip)}" onclick="qFolder=${jsArg(k)};qCat='all';sel=0;render()">${lbl}</button>`
+      ).join('')}
+    </div>`;
   const baseFiltered = qBaseFiltered();
   const catCounts = new Map();
   for (const l of baseFiltered) {
     const c = inferCategory(l);
     catCounts.set(c, (catCounts.get(c) || 0) + 1);
   }
-  const hasActiveFilters = qf !== 'all' || qCat !== 'all' || qType !== 'all' || qMinFit > 0 || qOnlyNew || qOnlyClosing || qOnlyDocs || qShowHidden;
+  const hasActiveFilters = qf !== 'all' || qCat !== 'all' || qType !== 'all' || qMinFit > 0 || qOnlyNew || qOnlyClosing || qOnlyDocs || qShowHidden || qFolder !== 'all';
   const catPills = CAT_ORDER.filter(([c]) => catCounts.has(c)).map(([c, ico]) =>
     `<button type="button" class="btn sm ${qCat === c ? 'pri' : ''}" data-qcat="${esc(c)}" onclick="qCat=${jsArg(c)};sel=0;render()">${ico} ${esc(c)} (${catCounts.get(c)})</button>`
   ).join('');
   const fbar = `<div class="refine-panel" aria-label="Job refinement and categorisation controls">
+    ${folderBar}
     <div class="q-toolbar" style="margin-bottom:0">
       <div class="q-filters">${pills.map(([k, lbl]) =>
         `<button type="button" class="btn sm ${qf === k ? 'pri' : ''}" data-qf="${esc(k)}" onclick="qf=${jsArg(k)};qCat='all';sel=0;render()">${esc(lbl)}</button>`
@@ -4536,7 +4626,7 @@ const go = t => { tab = t; sel = 0; render(); window.scrollTo(0, 0); };
 function showDocsJobs() {
   tab = 'queue';
   qf = 'all'; qCat = 'all'; qType = 'all'; qMinFit = 0;
-  qOnlyNew = false; qOnlyClosing = false; qShowHidden = false;
+  qOnlyNew = false; qOnlyClosing = false; qShowHidden = false; qFolder = 'all';
   qOnlyDocs = true;
   sel = 0;
   render();
