@@ -3334,11 +3334,15 @@ function prepFallbackSheet(l) {
     value: String(value || ''),
     note: value ? '' : 'not stored — fill at the portal',
   }));
+  const warnings = [];
+  if (l.track === 'B') warnings.push('Track B gate: confirm shift roster, Balaclava commute and pay acceptability before submitting.');
+  if (l.knockout_warning) warnings.push(`Knockout guard: ${l.knockout_warning}`);
+  if (l.pool_warning) warnings.push(`High applicant pool: ${l.pool_warning}`);
   return {
     listing_id: l.id, company: l.company, role: l.role,
     track: l.track || '', ad_url: l.apply_url || '', source: l.source || '',
     ats_platform: l.ats_platform || '', resume_pdf: l.resume_pdf || '',
-    cover_pdf: l.cover_letter_pdf || '', fields, warnings: [],
+    cover_pdf: l.cover_letter_pdf || '', fields, warnings,
     ready_text: fields.filter(f => f.value).map(f => `${f.label}: ${f.value}`).join('\n'),
   };
 }
@@ -3347,7 +3351,7 @@ async function prepareApplication(id) {
   const l = (S.listings || []).find(x => x.id === id);
   if (!l) return;
   lastFocus = document.activeElement;
-  prepCtx = { listingId: String(id), sheet: prepFallbackSheet(l), blocked: false };
+  prepCtx = { listingId: String(id), sheet: prepFallbackSheet(l), blocked: l.track === 'B' };
   renderPrep();
   const modal = $('#prepmodal');
   if (!modal) return;
@@ -3407,9 +3411,24 @@ function copyPrepAll() {
   copyText(text, 'Application fields copied');
 }
 
+function offlineTrackBConfirm() {
+  // Static/Netlify path: the gate is still enforced, just locally.
+  if (!prepCtx) return;
+  const ok = window.confirm(
+    'Track B gate — confirm shift roster, Balaclava commute and pay acceptability '
+    + '(>= $33.05/hr casual) before submitting?'
+  );
+  if (!ok) return;
+  prepCtx.blocked = false;
+  renderPrep();
+  toast('Track B confirmed — fill the portal and submit');
+}
+
 async function confirmPrepTrackB() {
   if (!prepCtx) return;
   const lid = prepCtx.listingId;
+  const canApi = (srv && srv.connected && (srv.mode === 'local' || srv.mode === 'netlify')) || shouldProbeApi();
+  if (!canApi) { offlineTrackBConfirm(); return; }
   try {
     const r = await fetch('/api/apply/prepare', {
       method: 'POST',
@@ -3426,7 +3445,7 @@ async function confirmPrepTrackB() {
     }
     toast((d && d.error) || 'Could not confirm Track B');
   } catch (e) {
-    toast('Local server required to confirm Track B');
+    offlineTrackBConfirm();
   }
 }
 
