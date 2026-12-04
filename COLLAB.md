@@ -45,6 +45,11 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-04 — Cline (UI: "Jobs with Docs" filter)
+- Added a **📄 Jobs with Docs** button in the header (one-click → Apply Queue filtered to jobs with generated application docs) and a **📄 Has Docs (N)** toggle in the Apply Queue refine controls. Counts reflect `bespokeState` docs (ready/validated/pending_approval; drafts count; generating/failed without PDFs do not).
+- Implemented via `qOnlyDocs` filter in `qBaseFiltered`, `hasGeneratedDocs(l)`, `showDocsJobs()`, resettable in `resetQueueFilters()`/`goToListing()`. Rebuilt dashboards; `guardrail_check` OK. Test: `tests/unit/test_docs_filter.py`.
+- Note: on the static/offline build the filter uses the embedded `S.bespoke_docs` snapshot + any cached state; on local/Netlify it also includes live `/api/bespoke/status`.
+
 ### 2026-12-04 — Cline (targeting: aggregator channels + Gmail CLI resolution)
 - **Channel classification fix (`build_dashboard.infer_channel`).** LinkedIn/Indeed/Jora/Adzuna/SEEK-alert channels were falling through to `"direct"` (tier 1), so aggregator email ads masqueraded as direct employer portals and crowded the priority queue. They now map to `seek_direct` (tier 2); only genuine direct employer portals stay tier 1. Verified built state: channel_type ∈ {direct, seek_direct} (10 real direct / 279 tier-2), scores descending, tiers ascending, first 5 queue cards all tier-1.
 - **Gmail CLI resolution bug (`gmail_scan`, `job_scout`).** Both called bare `gmail`, which is not on PATH (the binary is `~/.gemini/antigravity/bin/gmail`), so read-only email/alert scanning could silently fail. Added `gmail_scan.resolve_gmail()` (env `GCLI_BIN` → Antigravity path → PATH) and used it in `gmail_scan.run()` and `job_scout.fetch_gmail_alert_candidates()`.

@@ -481,6 +481,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
         <button class="btn ok sm" id="hdr-add-btn" type="button" onclick="openAddApp()" title="Add application (n)">+ Add App</button>
         <button class="btn sm" id="ab-btn" type="button" onclick="toggleAb()" aria-expanded="false" aria-controls="ab-drawer" title="Quick-Fill Answer Bank (b)">📋 Answer Bank</button>
         <button class="btn sm" id="pdfs-btn" type="button" onclick="openPdfPicker()">📄 All PDFs (13)</button>
+        <button class="btn sm" id="docs-jobs-btn" type="button" onclick="showDocsJobs()" title="Show job ads that already have generated application docs (tailored resume + cover)">📄 Jobs with Docs</button>
         <button class="btn sm ghost" id="kbd-btn" type="button" onclick="openKbdModal()" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">⌨️</button>
       </div>
     </div>
@@ -878,7 +879,7 @@ const CAT_ORDER = [
   ['Immediate Income (Other)', '💵']
 ];
 const CAT_ICONS = Object.fromEntries(CAT_ORDER);
-let qCat = 'all', qGroup = true, qCompact = true, qType = 'all', qMinFit = 0, qOnlyNew = false, qOnlyClosing = false, qShowHidden = false, qAllOpen = false;
+let qCat = 'all', qGroup = true, qCompact = true, qType = 'all', qMinFit = 0, qOnlyNew = false, qOnlyClosing = false, qOnlyDocs = false, qShowHidden = false, qAllOpen = false;
 const qOpenCats = new Set();
 function toggleCatGroup(c, isOpen) {
   if (isOpen) qOpenCats.add(c);
@@ -958,7 +959,7 @@ function toggleHideListing(id, hide) {
 }
 
 function resetQueueFilters() {
-  qf = 'all'; qCat = 'all'; qType = 'all'; qMinFit = 0; qOnlyNew = false; qOnlyClosing = false; qShowHidden = false;
+  qf = 'all'; qCat = 'all'; qType = 'all'; qMinFit = 0; qOnlyNew = false; qOnlyClosing = false; qOnlyDocs = false; qShowHidden = false;
   sel = 0;
   render();
 }
@@ -981,6 +982,7 @@ const qBaseFiltered = () => queue().filter(hit).filter(l => {
   if (qMinFit > 0 && (Number(l.fit) || 0) < qMinFit) return false;
   if (qOnlyNew && !l.is_new) return false;
   if (qOnlyClosing && !(l.closes_in != null && l.closes_in <= 7)) return false;
+  if (qOnlyDocs && !hasGeneratedDocs(l)) return false;
   return true;
 });
 
@@ -2361,6 +2363,7 @@ function goToListing(id) {
   qMinFit = 0;
   qOnlyNew = false;
   qOnlyClosing = false;
+  qOnlyDocs = false;
   const list = qList();
   const idx = list.findIndex(x => x.id === id);
   if (idx >= 0) {
@@ -2765,13 +2768,14 @@ function viewQueue() {
   ];
   const allqVisible = allq.filter(l => qShowHidden || !isListingHidden(l));
   const hiddenCount = allq.filter(isListingHidden).length;
+  const docsCount = allq.filter(hasGeneratedDocs).length;
   const baseFiltered = qBaseFiltered();
   const catCounts = new Map();
   for (const l of baseFiltered) {
     const c = inferCategory(l);
     catCounts.set(c, (catCounts.get(c) || 0) + 1);
   }
-  const hasActiveFilters = qf !== 'all' || qCat !== 'all' || qType !== 'all' || qMinFit > 0 || qOnlyNew || qOnlyClosing || qShowHidden;
+  const hasActiveFilters = qf !== 'all' || qCat !== 'all' || qType !== 'all' || qMinFit > 0 || qOnlyNew || qOnlyClosing || qOnlyDocs || qShowHidden;
   const catPills = CAT_ORDER.filter(([c]) => catCounts.has(c)).map(([c, ico]) =>
     `<button type="button" class="btn sm ${qCat === c ? 'pri' : ''}" data-qcat="${esc(c)}" onclick="qCat=${jsArg(c)};sel=0;render()">${ico} ${esc(c)} (${catCounts.get(c)})</button>`
   ).join('');
@@ -2806,6 +2810,7 @@ function viewQueue() {
         <option value="4"${qMinFit === 4 ? ' selected' : ''}>★★★★+ High Fit</option>
         <option value="5"${qMinFit === 5 ? ' selected' : ''}>★★★★★ Top Fit Only</option>
       </select>
+      <button type="button" class="btn sm ${qOnlyDocs ? 'pri' : ''}" id="q-docs-btn" onclick="qOnlyDocs=!qOnlyDocs;sel=0;render()" title="Show only jobs that already have generated application docs (tailored resume + cover letter)">📄 Has Docs (${docsCount})</button>
       <button type="button" class="btn sm ${qOnlyNew ? 'pri' : ''}" onclick="qOnlyNew=!qOnlyNew;sel=0;render()">✨ New</button>
       <button type="button" class="btn sm ${qOnlyClosing ? 'pri' : ''}" onclick="qOnlyClosing=!qOnlyClosing;sel=0;render()">⏳ Closing ≤7d</button>
       ${hiddenCount ? `<button type="button" class="btn sm ${qShowHidden ? 'pri' : ''}" onclick="qShowHidden=!qShowHidden;sel=0;render()">🙈 Hidden (${hiddenCount})</button>` : ''}
@@ -2992,6 +2997,17 @@ function saveBespokeCache(map) {
 }
 let bespokeState = Object.assign({}, loadBespokeCache(), (S && S.bespoke_docs) || {});
 let bespokePoll = null;
+
+// True when a listing has generated application docs (tailored resume + cover).
+// Ready/validated/pending_approval all mean docs were produced (pending keeps
+// drafts); 'generating'/'failed' with no PDFs do not count.
+function hasGeneratedDocs(l) {
+  const b = (typeof bespokeState !== 'undefined' && bespokeState[String(l && l.id)]) || null;
+  if (!b) return false;
+  if (b.status === 'ready' || b.status === 'validated' || b.status === 'pending_approval') return true;
+  if (b.status === 'generating' || b.status === 'started') return false;
+  return Boolean(b.resume_pdf || b.cover_pdf);
+}
 
 function bespokeFileUrl(lid, b, kind) {
   const ids = (b && b.drive_file_ids) || {};
@@ -3453,6 +3469,17 @@ function viewInsights() {
 
 /* ---------- shell & focus-preserving render ---------- */
 const go = t => { tab = t; sel = 0; render(); window.scrollTo(0, 0); };
+
+// One-click "show job ads with generated application docs".
+function showDocsJobs() {
+  tab = 'queue';
+  qf = 'all'; qCat = 'all'; qType = 'all'; qMinFit = 0;
+  qOnlyNew = false; qOnlyClosing = false; qShowHidden = false;
+  qOnlyDocs = true;
+  sel = 0;
+  render();
+  window.scrollTo(0, 0);
+}
 
 function viewSources() {
   const st = S.seekStatus || {};
