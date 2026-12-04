@@ -804,6 +804,69 @@ header.topbar::after{display:none}
 @media (max-width:900px){ .qtable .hide-sm{display:none} }
 .qview{display:inline-flex;gap:2px;padding:3px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
 .qview button{border:0;background:transparent;color:var(--mut);padding:5px 10px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600}
+
+/* ---------- mobile swipe deck: left = reject, right = open the job card ---------- */
+.swipe-fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:140;
+  display:none;align-items:center;gap:6px;padding:12px 16px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--fg,#e8eefc);font:600 13px/1 inherit;cursor:pointer;
+  box-shadow:0 10px 26px rgba(0,0,0,.45)}
+.swipe-fab:active{transform:scale(.97)}
+.swipe-layer{position:fixed;inset:0;z-index:160;display:none;flex-direction:column;gap:8px;
+  padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+.swipe-layer.on{display:flex}
+.swipe-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.swipe-count{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;font-weight:700}
+.swipe-top .swipe-hintbar{font-size:11px;color:var(--mut)}
+.swipe-top .swipe-close{margin-left:auto}
+.swipe-stage{position:relative;flex:1;min-height:0;touch-action:pan-y}
+.swipe-card{position:absolute;inset:0;margin:0 auto;max-width:520px;overflow:auto;
+  background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;
+  box-shadow:0 18px 40px rgba(0,0,0,.38);will-change:transform;cursor:grab;
+  transition:transform .22s cubic-bezier(.2,.8,.3,1),opacity .22s ease-out}
+.swipe-card.dragging{cursor:grabbing;transition:none}
+.swipe-card.peek{transform:scale(.94) translateY(12px);opacity:.5;pointer-events:none}
+.swipe-card.gone{opacity:0}
+.swipe-card h3{margin:6px 0 4px;font-size:16px;line-height:1.3}
+.swipe-stamps{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;
+  pointer-events:none}
+.swipe-stamp{padding:4px 10px;border-radius:8px;border:2px solid currentColor;font:800 12px/1 inherit;
+  letter-spacing:.08em;opacity:0;transition:opacity .12s linear}
+.swipe-stamp.rej{color:var(--bad);transform:rotate(-12deg)}
+.swipe-stamp.acc{color:var(--ok);transform:rotate(12deg)}
+.swipe-acts{display:flex;gap:8px}
+.swipe-acts .btn{flex:1;justify-content:center}
+.swipe-done{margin:auto;max-width:460px;text-align:center;padding:18px}
+.swipe-prog{height:4px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 0 6px}
+.swipe-prog>div{height:100%;background:var(--ok);transition:width .2s ease-out}
+.chan-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;
+  padding:7px 2px;border-bottom:1px solid var(--line)}
+.chan-row:last-child{border-bottom:0}
+.chan-name{font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.chan-num{font-variant-numeric:tabular-nums;font-size:13px;color:var(--mut)}
+.swipe-sheet .swipe-top b{flex:1;min-width:0;padding-right:6px}
+.swipe-backdrop{position:fixed;inset:0;z-index:165;display:none;background:rgba(3,6,12,.62)}
+.swipe-backdrop.on{display:block}
+.swipe-sheet{position:fixed;left:0;right:0;bottom:0;z-index:170;display:none;max-height:86vh;overflow:auto;
+  background:var(--panel);border-top:1px solid var(--line);border-radius:18px 18px 0 0;
+  padding:12px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -18px 40px rgba(0,0,0,.45)}
+.swipe-sheet.on{display:block}
+.swipe-sheet .sheet-grab{width:44px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 10px}
+@media (max-width:820px){
+  .swipe-fab{display:inline-flex;padding:10px 14px;font-size:12px}
+  .swipe-card{padding:12px;border-radius:16px}
+  .swipe-card h3{font-size:15px}
+  /* Keep the floating Swipe button off the controls it used to cover. */
+  #main{padding-bottom:92px}
+  /* One scrollable row of header actions instead of three stacked rows. */
+  .hdr-actions{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .hdr-actions .btn{flex:0 0 auto}
+  /* Keyboard hints are noise on a touch device. */
+  .kbd-hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .swipe-card{transition:none}
+  .swipe-stamp{transition:none}
+}
 .qview button.on{background:var(--acc-soft);color:var(--tx)}
 
 /* ---- Command palette ---- */
@@ -890,7 +953,6 @@ html[data-theme="light"] #cmdk{background:rgba(15,23,42,.4)}
     <div id="ab-body"></div>
   </div>
 </section>
-<main id="main"></main>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <div id="cmdk" role="dialog" aria-modal="true" aria-label="Command palette" aria-hidden="true" onclick="if(event.target===this)closeCmdk()">
@@ -2410,6 +2472,319 @@ function openJob(id) {
   render();
 }
 
+/* ---------- mobile swipe deck: left = reject, right = open the job card ---------- */
+// Reuses the queue's own pool (qList), the existing reject path (toggleHideListing)
+// and the existing actions, so swiping and tapping stay consistent.
+const SWIPE_DECIDE_PX = 90;    // horizontal travel that counts as a decision
+let swipeIdx = 0;
+let swipeLastRejected = null;
+let swipeLayerEl = null;
+let swipeSheetEl = null;
+let swipeFabEl = null;
+let swipeBackdropEl = null;
+let swipeDrag = null;
+
+const swipePool = () => qList();
+const swipeIsOpen = () => Boolean(swipeLayerEl && swipeLayerEl.classList.contains('on'));
+
+// Resumable triage: one small key of its own. Never written into `ov`, which is
+// the queue override store that syncs to the server.
+const SWIPE_POS_KEY = 'jcc.swipe';
+function swipeRemember(id) {
+  try { localStorage.setItem(SWIPE_POS_KEY, JSON.stringify({ id: id, at: Date.now() })); } catch (e) {}
+}
+function swipeResumeIdx(pool) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SWIPE_POS_KEY) || 'null');
+    if (saved && saved.id) {
+      const at = pool.findIndex(x => x.id === saved.id);
+      if (at >= 0) return at;
+    }
+  } catch (e) {}
+  return 0;
+}
+
+function swipeCurrent() {
+  const pool = swipePool();
+  if (!pool.length) return null;
+  if (swipeIdx > pool.length - 1) swipeIdx = pool.length - 1;
+  return pool[swipeIdx] || null;
+}
+
+function swipeCardBody(l) {
+  const curCat = inferCategory(l);
+  return `<div class="q-compact-badges">
+      ${channelBadge(l)}
+      <span class="badge ${esc(l.track)}">Track ${esc(l.track)}</span>
+      <span class="badge">${CAT_ICONS[curCat] || '📂'} ${esc(curCat)}</span>
+      ${l.semantic_match && l.semantic_match.score != null ? `<span class="badge ${l.semantic_match.score >= 70 ? 'ok' : (l.semantic_match.score >= 50 ? 'warn' : '')}">🎯 ${l.semantic_match.score}%</span>` : ''}
+      ${l.is_new ? '<span class="badge new">NEW</span>' : ''}
+      ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
+      ${isListingHidden(l) ? '<span class="badge warn">🙈 hidden</span>' : ''}
+    </div>
+    <div class="job-meta-grid">
+      ${l.pay ? `<span class="job-pill ok">💰 ${esc(l.pay)}</span>` : ''}
+      ${l.type ? `<span class="job-pill">💼 ${esc(l.type)}</span>` : ''}
+      ${l.location ? `<span class="job-pill">📍 ${esc(l.location)}</span>` : ''}
+      <span class="job-pill">⭐ ${'★'.repeat(l.fit || 0)}${'☆'.repeat(Math.max(0, 5 - (l.fit || 0)))}</span>
+    </div>
+    ${jobSummaryHtml(l)}
+    ${jobKeyReqHtml(l)}
+    ${jobMatchWhyHtml(l)}
+    ${l.knockout_warning ? `<div class="kobox sm" style="margin:4px 0">🚫 <b>Knockout:</b> ${esc(l.knockout_warning)}</div>` : ''}`;
+}
+
+function swipeCardHtml(l) {
+  return `<div class="swipe-stamps" aria-hidden="true">
+      <span class="swipe-stamp rej">REJECT</span>
+      <span class="swipe-stamp acc">OPEN</span>
+    </div>
+    <h3>${esc(l.company)} – ${esc(l.role)}</h3>
+    ${swipeCardBody(l)}`;
+}
+
+function ensureSwipeEls() {
+  if (!swipeLayerEl) {
+    swipeLayerEl = document.createElement('div');
+    swipeLayerEl.id = 'swipe-layer';
+    swipeLayerEl.className = 'swipe-layer';
+    swipeLayerEl.setAttribute('role', 'dialog');
+    swipeLayerEl.setAttribute('aria-modal', 'true');
+    swipeLayerEl.setAttribute('aria-label', 'Swipe through job ads');
+    document.body.appendChild(swipeLayerEl);
+  }
+  if (!swipeSheetEl) {
+    swipeSheetEl = document.createElement('div');
+    swipeSheetEl.id = 'swipe-sheet';
+    swipeSheetEl.className = 'swipe-sheet';
+    swipeSheetEl.setAttribute('role', 'dialog');
+    swipeSheetEl.setAttribute('aria-label', 'Job card');
+    document.body.appendChild(swipeSheetEl);
+  }
+  if (!swipeFabEl) {
+    swipeFabEl = document.createElement('button');
+    swipeFabEl.id = 'swipe-fab';
+    swipeFabEl.type = 'button';
+    swipeFabEl.className = 'swipe-fab';
+    swipeFabEl.setAttribute('aria-label', 'Swipe through job ads: left rejects, right opens');
+    swipeFabEl.innerHTML = '👆 Swipe';
+    swipeFabEl.addEventListener('click', () => openSwipeDeck());
+    document.body.appendChild(swipeFabEl);
+  }
+  if (!swipeBackdropEl) {
+    swipeBackdropEl = document.createElement('div');
+    swipeBackdropEl.id = 'swipe-backdrop';
+    swipeBackdropEl.className = 'swipe-backdrop';
+    swipeBackdropEl.addEventListener('click', () => closeSwipeSheet());
+    document.body.appendChild(swipeBackdropEl);
+  }
+}
+
+function renderSwipeDeck() {
+  ensureSwipeEls();
+  const pool = swipePool();
+  const total = pool.length;
+  const head = `<div class="swipe-top">
+      <span class="swipe-count" aria-live="polite">${total ? Math.min(swipeIdx + 1, total) + ' / ' + total : '0 / 0'}</span>
+      <span class="swipe-hintbar">← reject · → open card</span>
+      <button type="button" class="btn sm swipe-close" onclick="closeSwipeDeck()" aria-label="Close swipe view">✕</button>
+    </div>`;
+  const tail = swipeLastRejected
+    ? `<button type="button" class="btn" onclick="swipeUndo()">↺ Undo</button>` : '';
+
+  if (!total || swipeIdx >= total) {
+    const done = total > 0;
+    swipeLayerEl.innerHTML = `${head}<div class="swipe-done card">
+        <div style="font-size:34px">${done ? '🎉' : '🤷'}</div>
+        <p><b>${done ? 'Deck finished.' : 'Nothing to swipe.'}</b></p>
+        <p class="sm mut">${done ? 'You have been through every job in the current filter.' : 'Every job is hidden or filtered out. Reset filters or show hidden jobs.'}</p>
+        <div class="swipe-acts" style="justify-content:center">${tail}
+          <button type="button" class="btn pri" onclick="closeSwipeDeck()">Back to queue</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const cur = swipeCurrent();
+  const next = pool[swipeIdx + 1] || null;
+  swipeRemember(cur.id);
+  const pct = Math.round((swipeIdx / Math.max(1, total)) * 100);
+  swipeLayerEl.innerHTML = `${head}
+    <div class="swipe-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${total}"
+         aria-valuenow="${Math.min(swipeIdx + 1, total)}" aria-label="Triage progress">
+      <div style="width:${pct}%"></div>
+    </div>
+    <div class="swipe-stage" id="swipe-stage">
+      ${next ? `<div class="swipe-card peek" aria-hidden="true">${swipeCardHtml(next)}</div>` : ''}
+      <div class="swipe-card" id="swipe-card" data-listing-id="${esc(cur.id)}"
+           role="group" aria-label="${esc(cur.company)} – ${esc(cur.role)}">${swipeCardHtml(cur)}</div>
+    </div>
+    <div class="swipe-acts">
+      <button type="button" class="btn bad" onclick="swipeDecide(-1)">✕ Reject</button>
+      ${tail || '<button type="button" class="btn" disabled>↺ Undo</button>'}
+      <button type="button" class="btn pri" onclick="swipeDecide(1)">Open card →</button>
+    </div>`;
+  bindSwipeDrag();
+}
+
+function bindSwipeDrag() {
+  const el = document.getElementById('swipe-card');
+  if (!el) return;
+  const rej = el.querySelector('.swipe-stamp.rej');
+  const acc = el.querySelector('.swipe-stamp.acc');
+  const paint = (dx) => {
+    const rot = Math.max(-14, Math.min(14, dx / 14));
+    el.style.transform = `translate(${dx}px, ${Math.abs(dx) * 0.03}px) rotate(${rot}deg)`;
+    if (rej) rej.style.opacity = String(dx < 0 ? Math.min(1, -dx / SWIPE_DECIDE_PX) : 0);
+    if (acc) acc.style.opacity = String(dx > 0 ? Math.min(1, dx / SWIPE_DECIDE_PX) : 0);
+  };
+  const unpaint = () => {
+    el.classList.remove('dragging');
+    el.style.transform = '';
+    if (rej) rej.style.opacity = '0';
+    if (acc) acc.style.opacity = '0';
+  };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button != null && e.button !== 0) return;
+    if (e.target.closest('a,button,select,input')) return;
+    swipeDrag = { x0: e.clientX, t0: Date.now(), dx: 0 };
+    el.classList.add('dragging');
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!swipeDrag) return;
+    swipeDrag.dx = e.clientX - swipeDrag.x0;
+    paint(swipeDrag.dx);
+  });
+  const finish = () => {
+    if (!swipeDrag) return;
+    const dx = swipeDrag.dx;
+    const flick = Date.now() - swipeDrag.t0 < 280 && Math.abs(dx) > 34;
+    swipeDrag = null;
+    if (dx <= -SWIPE_DECIDE_PX || (flick && dx < 0)) { swipeDecide(-1, el); return; }
+    if (dx >= SWIPE_DECIDE_PX || (flick && dx > 0)) { swipeDecide(1, el); return; }
+    unpaint();
+  };
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', finish);
+}
+
+// dir < 0 rejects (hides from the queue, reusing the app's own path + Undo toast);
+// dir > 0 opens the full job card sheet and advances the deck behind it.
+function swipeDecide(dir, el) {
+  const l = swipeCurrent();
+  if (!l) return;
+  const id = l.id;
+  if (dir > 0) {
+    openSwipeSheet(id);
+    swipeIdx += 1;
+    renderSwipeDeck();
+    return;
+  }
+  swipeLastRejected = id;
+  const remove = () => {
+    toggleHideListing(id, true);
+    const pool = swipePool();
+    const at = pool.findIndex(x => x.id === id);
+    if (at >= 0) swipeIdx = at + 1;   // still listed (e.g. Hidden filter on) -> step past it
+    if (swipeIdx > pool.length - 1) swipeIdx = pool.length - 1;
+    renderSwipeDeck();
+  };
+  if (el) {
+    el.classList.add('gone', 'dragging');
+    el.style.transform = 'translate(-120%, 0) rotate(-18deg)';
+    setTimeout(remove, 170);
+  } else {
+    remove();
+  }
+}
+
+function swipeUndo() {
+  const id = swipeLastRejected;
+  if (!id) return;
+  swipeLastRejected = null;
+  toggleHideListing(id, false);
+  const pool = swipePool();
+  const at = pool.findIndex(x => x.id === id);
+  if (at >= 0) swipeIdx = at;
+  if (swipeIsOpen()) renderSwipeDeck();
+}
+
+function openSwipeSheet(id) {
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l) return;
+  ensureSwipeEls();
+  swipeSheetEl.innerHTML = `
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="swipe-top">
+      <b style="font-size:14px">${esc(l.company)} – ${esc(l.role)}</b>
+      <button type="button" class="btn sm swipe-close" onclick="closeSwipeSheet()" aria-label="Close job card">✕</button>
+    </div>
+    ${swipeCardBody(l)}
+    <div class="job-meta-grid" style="margin-top:8px">${jobExtraFactsHtml(l)}</div>
+    ${l.apply_url ? `<a class="btn pri" style="width:100%;justify-content:center;margin-top:10px"
+        href="${esc(l.apply_url)}" target="_blank" rel="noopener"
+        onclick="markStep(${jsArg(l.id)},'open')">🔗 Open job ad ↗</a>` : ''}
+    <div class="swipe-acts" style="margin-top:8px">
+      <button type="button" class="btn" onclick="prepareApplication(${jsArg(l.id)})">⚡ Prepare</button>
+      <button type="button" class="btn ok" onclick="submitted(${jsArg(l.id)});closeSwipeSheet()">✓ Applied</button>
+      <button type="button" class="btn bad" onclick="swipeRejectId(${jsArg(l.id)})">✕ Reject</button>
+    </div>`;
+  swipeSheetEl.classList.add('on');
+  if (swipeBackdropEl) swipeBackdropEl.classList.add('on');
+  const btn = swipeSheetEl.querySelector('.swipe-close');
+  if (btn) btn.focus({ preventScroll: true });
+}
+
+function closeSwipeSheet() {
+  if (swipeSheetEl) swipeSheetEl.classList.remove('on');
+  if (swipeBackdropEl) swipeBackdropEl.classList.remove('on');
+}
+
+function swipeRejectId(id) {
+  closeSwipeSheet();
+  swipeLastRejected = id;
+  toggleHideListing(id, true);
+  const pool = swipePool();
+  const at = pool.findIndex(x => x.id === id);
+  if (at >= 0) swipeIdx = at + 1;
+  if (swipeIdx > pool.length - 1) swipeIdx = pool.length - 1;
+  if (swipeIsOpen()) renderSwipeDeck();
+}
+
+function openSwipeDeck() {
+  ensureSwipeEls();
+  swipeIdx = swipeResumeIdx(swipePool());
+  swipeLayerEl.classList.add('on');
+  swipeLayerEl.setAttribute('aria-hidden', 'false');
+  renderSwipeDeck();
+}
+
+function closeSwipeDeck() {
+  closeSwipeSheet();
+  if (!swipeLayerEl) return;
+  swipeLayerEl.classList.remove('on');
+  swipeLayerEl.setAttribute('aria-hidden', 'true');
+}
+
+// Arrow keys mirror the gesture for keyboards and desktop testing; Escape backs out.
+document.addEventListener('keydown', (e) => {
+  if (!swipeIsOpen()) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    if (swipeSheetEl && swipeSheetEl.classList.contains('on')) closeSwipeSheet();
+    else closeSwipeDeck();
+    return;
+  }
+  if (swipeSheetEl && swipeSheetEl.classList.contains('on')) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); swipeDecide(-1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); swipeDecide(1); }
+}, true);
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureSwipeEls);
+else ensureSwipeEls();
+
 function getResume(id) {
   const l = (S.listings || []).find(x => x.id === id);
   if (!l) return;
@@ -3479,12 +3854,13 @@ function viewQueue() {
       <span class="qview" role="group" aria-label="Queue view">
         <button type="button" class="${qView === 'cards' ? 'on' : ''}" onclick="qView='cards';render()">▤ Cards</button>
         <button type="button" class="${qView === 'table' ? 'on' : ''}" onclick="qView='table';render()">☰ Table</button>
+        <button type="button" onclick="openSwipeDeck()" title="Swipe through ads one at a time: left rejects, right opens the job card" aria-label="Open swipe view">👆 Swipe</button>
       </span>
       <span class="qview" role="group" aria-label="Card density">
         <button type="button" class="${qCompact ? 'on' : ''}" onclick="qCompact=true;render()">Compact</button>
         <button type="button" class="${!qCompact ? 'on' : ''}" onclick="qCompact=false;render()">Detailed</button>
       </span>
-    </div><div class="sm mut" style="margin-bottom:8px">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> select · <kbd>o</kbd> open job · <kbd>r</kbd> resume PDF · <kbd>c</kbd> copy cover/pitch · <kbd>e</kbd> outreach · <kbd>a</kbd> mark submitted · <kbd>⌘K</kbd> palette · <kbd>/</kbd> search · <kbd>?</kbd> all</div>${fbar}
+    </div><div class="sm mut kbd-hint" style="margin-bottom:8px">Keyboard: <kbd>j</kbd>/<kbd>k</kbd> select · <kbd>o</kbd> open job · <kbd>r</kbd> resume PDF · <kbd>c</kbd> copy cover/pitch · <kbd>e</kbd> outreach · <kbd>a</kbd> mark submitted · <kbd>⌘K</kbd> palette · <kbd>/</kbd> search · <kbd>?</kbd> all</div>${fbar}
     ${listHtml}
     ${done.length ? '<h2>Submitted via this page</h2>' + done.map(l => `<div class="card sm" style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">✅ ${esc(l.company)} – ${esc(l.role)} <span class="mut">${esc(l.created_at)} · ${esc(l.channel)}</span> <button type="button" class="btn sm" onclick="undo(${jsArg(l.id.slice(2))})">undo</button></div>`).join('') : ''}`;
 }
@@ -4185,7 +4561,45 @@ function viewSources() {
   const lr = st.last_run || {};
   const running = !!st.running;
   const lastResult = lr.code === 0 ? 'ok' : (lr.code ? 'failed' : '');
-  return `
+
+  // Channel mix, from the live listings the page already holds.
+  const list = S.listings || [];
+  const totalL = list.length || 1;
+  const chans = {};
+  list.forEach((l) => {
+    const c = inferChannel(l);
+    const row = chans[c] || (chans[c] = { n: 0, docs: 0, near: 0, fresh: 0 });
+    row.n += 1;
+    if (l.resume_pdf) row.docs += 1;
+    if (l.near) row.near += 1;
+    if (l.is_new) row.fresh += 1;
+  });
+  const chanRows = Object.entries(chans).sort((a, b) => b[1].n - a[1].n);
+  const directN = list.filter(isDirectCh).length;
+  const pctOf = (n) => Math.round((n / totalL) * 100);
+  const seekN = list.filter(l => String(inferChannel(l)).startsWith('seek')).length;
+  const seekAds = list.filter(l => Boolean(l.jd_text || l.description)).length;
+  const chanCard = `<section class="card">
+    <h2 style="margin-top:0">📊 Channel mix</h2>
+    <p class="sm tx2" style="margin:6px 0 10px">Where the ${list.length} listings came from. Direct portals convert best; aggregators carry the highest applicant pool.</p>
+    <div class="job-meta-grid" style="margin-bottom:10px">
+      <span class="job-pill ok">🎯 Direct ${directN} (${pctOf(directN)}%)</span>
+      <span class="job-pill">📄 Docs ready ${list.filter(l => l.resume_pdf).length}</span>
+      <span class="job-pill">📍 Near home ${list.filter(l => l.near).length}</span>
+      <span class="job-pill">✨ New ${list.filter(l => l.is_new).length}</span>
+    </div>
+    ${chanRows.map(([c, v]) => `<div class="chan-row">
+        <span class="chan-name">${esc(String(c).replace(/_/g, ' '))}</span>
+        <span class="chan-num"><b>${v.n}</b> · ${pctOf(v.n)}%</span>
+        <span class="chan-num" title="Listings with generated docs">📄 ${v.docs}</span>
+        <span class="chan-num" title="Within 15km">📍 ${v.near}</span>
+      </div>`).join('')}
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button type="button" class="btn pri sm" onclick="tab='queue';qf='direct';qOnlyDocs=false;sel=0;render();window.scrollTo(0,0)">Show direct portals</button>
+      <button type="button" class="btn sm" onclick="tab='queue';qf='all';sel=0;render();window.scrollTo(0,0)">Show all jobs</button>
+    </div>
+  </section>`;
+  return `${chanCard}
   <section class="card">
     <h2 style="margin-top:0">📡 SEEK Scraper</h2>
     <p class="sm tx2" style="margin:6px 0 12px">Pulls full job ads from SEEK's public API into the pipeline (search + ad body, backoff + polite pacing, idempotent merge).</p>
@@ -4194,7 +4608,9 @@ function viewSources() {
       <span class="sm">${running ? 'Scrape running…'
         : st.seek_listings != null
           ? `${st.seek_listings} SEEK listings · ${st.seek_with_ads} with full ad text · ${st.total_listings} total`
-          : 'No SEEK data yet — run a scrape.'}</span>
+          : seekN
+            ? `${seekN} SEEK listings · ${seekAds} with ad text (from the loaded data — live status needs the local server)`
+            : 'No SEEK data yet — run a scrape.'}</span>
     </div>
     ${lr.started ? `<div class="sm mut" style="margin-top:8px">last run: ${esc(lr.started)}${lr.finished ? ` → ${esc(lr.finished)}` : ' (running)'}${lr.error ? ` · <span style="color:var(--warn)">${esc(lr.error.slice(0, 120))}</span>` : ''}</div>` : ''}
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">

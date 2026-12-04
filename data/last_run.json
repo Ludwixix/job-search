@@ -1,23 +1,25 @@
 {
  "date": "2026-12-05",
  "active": 16,
- "archived_now": 0,
- "archive_total": 303,
+ "archived_now": 1,
+ "archive_total": 304,
  "gmail": {
   "new": [
-   "iSelect – (see email)"
+   "Bank First – (see email)"
   ],
   "updated": [],
   "closed": [
    "Emerging IT",
    "Amazon Web Services (AWS) / Talent International"
   ],
-  "rejected": []
+  "rejected": [
+   "Whitehorse City Council"
+  ]
  },
  "gmail_status": {
   "ok": true,
-  "skipped": true,
-  "reason": "--no-gmail"
+  "skipped": false,
+  "reason": ""
  },
  "by_status": {
   "applied": 15,
@@ -25,36 +27,38 @@
  },
  "enrich": {
   "ok": true,
-  "total": 349,
-  "touched": 28,
+  "total": 351,
+  "touched": 22,
   "filled": {
-   "fit": 28,
-   "priority_tier": 12,
-   "ats_platform": 12,
-   "relevance_score": 8,
-   "track": 7,
-   "resume_pdf": 7,
-   "semantic_match": 2,
-   "ad_meta": 1
+   "fit": 22,
+   "track": 2,
+   "priority_tier": 2,
+   "ats_platform": 2,
+   "resume_pdf": 2
   },
   "dry_run": false
  },
  "drive": {
-  "ok": true,
-  "skipped": true,
-  "reason": "--no-drive",
+  "ok": false,
+  "skipped": false,
+  "reason": "R3 guardrail violation: Listings[L-edadv-portmelb]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-jv-syarra]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-95853395]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-95775699]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-96069305]: forbidden token 'WWCC' matched ('WWCC')",
   "file_id": "1HtY-JPdHRywqv4eHEXHdxtOZTxn0njI7"
  },
  "backend": {
-  "ok": true,
-  "skipped": true,
-  "reason": "--no-drive",
+  "ok": false,
+  "skipped": false,
+  "sheet_id": "1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0",
+  "sheet_url": "https://docs.google.com/spreadsheets/d/1O3zUet3TFtK-2afAXd6UL-chvoIe0UP86XCH9-AVED0/edit",
+  "doc_id": "1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE",
+  "doc_url": "https://docs.google.com/document/d/1DAbwfmIFehfyqgoutc-xrFjrkm3hCzOk1rW_iFFBaGE/edit",
+  "permissions_ok": false,
   "merged": {
    "created": 0,
    "updated": 0,
    "archived": 0,
    "restored": 0,
    "skipped_stale": 0
-  }
+  },
+  "error": "R3 guardrail violation: Listings[L-edadv-portmelb]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-jv-syarra]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-95853395]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-95775699]: forbidden token 'WWCC' matched ('WWCC'); Listings[L-seek-96069305]: forbidden token 'WWCC' matched ('WWCC')"
  }
 }

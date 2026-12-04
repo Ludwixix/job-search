@@ -19817,7 +19817,15 @@
     "added": "2026-12-04T13:46:51+00:00",
     "last_verified": "2026-12-04",
     "closes": null,
-    "score": 0
+    "score": 0,
+    "source": "SEEK",
+    "ats_platform": "SEEK_Native",
+    "near": true,
+    "jd_word_count": 0,
+    "track": "A",
+    "priority_tier": 2,
+    "resume_pdf": "Sam_Ludwig_Resume_AHPRA_Cloud_Infra.pdf",
+    "cover_letter_pdf": "Sam_Ludwig_Cover_Letter_AHPRA_Cloud_Infra.pdf"
   },
   {
     "id_hint": "L-seek-96297604",
@@ -19838,6 +19846,13 @@
     "added": "2026-12-04T13:46:51+00:00",
     "last_verified": "2026-12-04",
     "closes": null,
-    "score": 0
+    "score": 0,
+    "source": "SEEK",
+    "ats_platform": "SEEK_Native",
+    "near": false,
+    "jd_word_count": 0,
+    "track": "B",
+    "priority_tier": 2,
+    "resume_pdf": "Sam_Ludwig_Resume_Casual_Warehouse_Ops.pdf"
   }
 ]
