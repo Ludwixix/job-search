@@ -22,7 +22,7 @@ def test_v2_design_layer_present():
 
 def test_theme_bootstrap_and_toggle_wired():
     t = _template()
-    assert '<meta name="app-version" content="2.0.0">' in t
+    assert '<meta name="app-version" content="2.5.0">' in t
     assert "localStorage.getItem('jcc.theme')" in t
     assert 'id="theme-btn"' in t
     assert "function toggleTheme" in t
@@ -33,4 +33,15 @@ def test_theme_bootstrap_and_toggle_wired():
 def test_version_badge_is_v2():
     t = _template()
     assert 'class="ver-badge"' in t
-    assert ">v2.0<" in t
+    assert ">v2.5<" in t
+
+
+def test_v25_shell_and_features_wired():
+    t = _template()
+    for marker in (
+        'class="app-shell"', 'class="rail"', 'id="rail-stats"',
+        'id="cmdk"', "function openCmdk", "function renderCmdk",
+        "function qTableHtml", "let qView = 'cards'",
+        'class="kpi-grid"', "function kpiDeck", "function renderRail",
+    ):
+        assert marker in t, f"missing {marker}"

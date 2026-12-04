@@ -52,6 +52,14 @@ verified, what is still open.
 - **UI:** added a **🔁 Retry Failed Docs** header button (confirm + cap 12) to regenerate all failed/pending docs after the fix deploys.
 - Verified: `bespoke_docs.py` parses; quality/bespoke **51 passed**; docs-filter + headless load **3 passed**; `build_dashboard` OK; `guardrail_check` OK. (The TS worker is compiled/bundled by the Netlify build — Node isn't on this machine to type-check locally.)
 
+### 2026-12-04 — Cline (v2.5: new app shell, KPI deck, command palette, table view)
+- **Shell rebuild (`app/template.html`).** Left rail (brand, vertical nav, live stats: to-apply/active/due/ghost/docs, quick controls) + sticky command bar (search, sync badges, actions). Mobile collapses to two rows with a scrolling tab strip. All existing IDs kept, so every test and keyboard shortcut still applies.
+- **KPI deck on Today:** six headline numbers (to apply, active, follow-ups due, ghost risk, docs ready, fresh <72h) replacing the four duplicated summary cards.
+- **Queue view modes:** Cards ↔ **Table** and Compact ↔ Detailed. The table shows track, role/company, pay, location, closing date, match % and ⚡ Prepare / ↗ Open per row; `table-layout:fixed` keeps all columns on screen.
+- **Command palette (⌘K / Ctrl+K):** tabs, actions (add app, answer bank, retry docs, theme, shortcuts) and the top queue jobs; ↑↓/↵/esc wired, plus a rail entry point and top-bar trigger.
+- **QA fixes from screenshots:** mobile overflow at 390px (grid `minmax(0,1fr)`, table fixed layout) and duplicate hero cards removed.
+- Verified: unit suite **204 passed / 23 subtests**, headless `test_02` + `test_03` pass (desktop + mobile, zero JS errors), `build_dashboard`/`guardrail_check` OK; v2.5 deployed to Netlify + Pages.
+
 ### 2026-12-04 — Cline (port from reference `Ludwixix/job-dashboard`)
 - **Reviewed** the reference monorepo (Python backend + React SPA, Cloud Run) with a shallow clone; wrote up `docs/reference_port.md` covering what was ported and what was deliberately rejected.
 - **Ported — `scripts/jsonld.py` (new):** universal Schema.org `JobPosting` extraction (title, company, location, description, posted/closing date, salary with hourly/yearly units, remote). Wired into `fetch_ads_backfill.fetch_generic_url`, so Greenhouse/Lever/company career pages now yield clean ad bodies instead of nav-cluttered text.
