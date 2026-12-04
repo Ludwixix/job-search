@@ -5,9 +5,10 @@ Uses `gmail readonly read "<query>" --max N`, parses only the Date/From/Subject 
 (never the HTML body), and uses Gmail search operators for filtering (no grep/awk).
 """
 from __future__ import annotations
-import re, subprocess, html
+import os, re, subprocess, html
 from datetime import datetime
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 
 DAYS = 30
 BASE = f"newer_than:{DAYS}d -category:promotions -category:social -category:forums"
@@ -23,8 +24,24 @@ NOISE = re.compile(r"(black friday|coupon|% off|newsletter|webinar|invoice|recei
 JOBISH = re.compile(r"(appl|interview|screen|assess|candidate|position|role|recruit|reference|closed|viewed|verify key)", re.I)
 
 
+def resolve_gmail() -> str:
+    """Locate the `gmail` CLI: env override -> Antigravity plugin path -> PATH.
+
+    The CLI is not always on PATH (it lives under ~/.gemini/antigravity/bin),
+    so a bare "gmail" invocation can fail silently. Resolve it once here.
+    """
+    env = os.environ.get("GCLI_BIN", "").strip()
+    if env and Path(env).exists():
+        return env
+    p = Path.home() / ".gemini" / "antigravity" / "bin" / "gmail"
+    if p.exists():
+        return str(p)
+    return "gmail"
+
+
 def run(query: str, n: int = 40) -> str:
-    p = subprocess.run(["gmail", "readonly", "read", query, "--max", str(n)], capture_output=True, text=True, timeout=120)
+    p = subprocess.run([resolve_gmail(), "readonly", "read", query, "--max", str(n)],
+                       capture_output=True, text=True, timeout=120)
     return p.stdout
 
 

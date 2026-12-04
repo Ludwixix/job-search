@@ -45,6 +45,11 @@ verified, what is still open.
 
 ## Log
 
+### 2026-12-04 — Cline (targeting: aggregator channels + Gmail CLI resolution)
+- **Channel classification fix (`build_dashboard.infer_channel`).** LinkedIn/Indeed/Jora/Adzuna/SEEK-alert channels were falling through to `"direct"` (tier 1), so aggregator email ads masqueraded as direct employer portals and crowded the priority queue. They now map to `seek_direct` (tier 2); only genuine direct employer portals stay tier 1. Verified built state: channel_type ∈ {direct, seek_direct} (10 real direct / 279 tier-2), scores descending, tiers ascending, first 5 queue cards all tier-1.
+- **Gmail CLI resolution bug (`gmail_scan`, `job_scout`).** Both called bare `gmail`, which is not on PATH (the binary is `~/.gemini/antigravity/bin/gmail`), so read-only email/alert scanning could silently fail. Added `gmail_scan.resolve_gmail()` (env `GCLI_BIN` → Antigravity path → PATH) and used it in `gmail_scan.run()` and `job_scout.fetch_gmail_alert_candidates()`.
+- **Tests:** new `tests/unit/test_targeting_fixes.py` (aggregator mapping + resolver). Verified: fast bundle 57 passed; m1 + targeting 13 passed; `build_dashboard` OK; `guardrail_check` OK; dashboards rebuilt.
+
 ### 2026-12-04 — Cline (tighten scraping/data completeness + resume/cover quality)
 - **Unified enrichment (`scripts/enrich.py`, new).** Guarantees every listing carries all required fields: `source`, `ats_platform`, `near`, `track`, `fit`, `relevance_score`, `priority_tier`, `ad_meta`, `closes` (stdlib parser → ISO), `semantic_match`, `resume_pdf`. CLI: `--report` (coverage), `--fetch-ads`, `--ids`, `--force`, `--dry-run`. Wired into `refresh.run_refresh` so future scouting/sync always enriches.
 - **Ran enrichment on live data:** `source` 46→289/289; `track` filled 117 (email-alert rows now 28 with track, 60 with fit, 58 with semantic vs 0/0/0); `fit` filled 213; `semantic_match` 277; `closes` parsed 17. Verified all parsed closes are future dates (no jobs wrongly hidden).

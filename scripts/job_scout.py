@@ -1148,8 +1148,13 @@ def fetch_gmail_alert_candidates() -> tuple[list[dict[str, Any]], list[str]]:
         'OR from:jobalerts@seek.com.au OR from:careers.vic.gov.au OR from:ethicaljobs.com.au)'
     )
     try:
+        try:
+            from gmail_scan import resolve_gmail
+            gcli = resolve_gmail()
+        except Exception:  # noqa: BLE001
+            gcli = "gmail"
         proc = subprocess.run(
-            ["gmail", "readonly", "read", query, "--max", "15"],
+            [gcli, "readonly", "read", query, "--max", "15"],
             capture_output=True,
             text=True,
             timeout=60,

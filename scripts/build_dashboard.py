@@ -273,6 +273,13 @@ def infer_channel(l: dict) -> str:
     explicit = l.get("channel_type")
     if explicit in CHANNEL_TIER_MAP:
         return explicit
+    # Aggregator / alert channels (LinkedIn, Indeed, Jora, Adzuna, SEEK alerts)
+    # are NOT direct employer portals — treat them as SEEK-tier (tier 2) so real
+    # direct jobs keep priority. EthicalJobs stays direct (one-click apply).
+    if explicit in {"linkedin", "linkedin_alert", "seek_alert", "indeed",
+                    "indeed_alert", "adzuna", "jora", "jora_alert",
+                    "glassdoor", "apsjobs"}:
+        return "seek_direct"
     url = (l.get("apply_url") or "").lower()
     if "seek.com" in url:
         return "seek_direct" if "/job/" in url else "seek_search"
