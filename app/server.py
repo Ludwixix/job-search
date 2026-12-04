@@ -27,7 +27,7 @@ if str(REPO_ROOT) not in sys.path:
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from scripts import bespoke_docs, build_dashboard, guardrail_check, job_cli, refresh  # noqa: E402
+from scripts import apply_prepare, bespoke_docs, build_dashboard, guardrail_check, job_cli, refresh  # noqa: E402
 
 # In-flight bespoke generation threads, keyed by listing id.
 _BESPOKE_JOBS: dict[str, threading.Thread] = {}
@@ -634,6 +634,34 @@ class Handler(BaseHTTPRequestHandler):
                 _BESPOKE_JOBS[listing_id] = t
                 t.start()
             self._send_json({"ok": True, "status": "started", "listing_id": listing_id}, status=HTTPStatus.ACCEPTED)
+            return
+        if path == "/api/apply/prepare":
+            # Everything the portal will ask for, from verified facts only.
+            # Preparation never submits: the human clicks Submit on the portal.
+            try:
+                body = self._read_json_body()
+            except ValueError as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                return
+            listing_id = str(body.get("listing_id") or "").strip()
+            if not listing_id:
+                self._send_json({"ok": False, "error": "listing_id required"}, status=HTTPStatus.BAD_REQUEST)
+                return
+            try:
+                result = apply_prepare.prepare(
+                    base_dir,
+                    listing_id,
+                    confirm_track_b=bool(body.get("confirm_track_b")),
+                    docs_state=bespoke_docs.load_state(),
+                )
+            except Exception as exc:  # noqa: BLE001
+                self._send_json(
+                    {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:400]},
+                    status=HTTPStatus.INTERNAL_SERVER_ERROR,
+                )
+                return
+            status = result.pop("status", HTTPStatus.OK)
+            self._send_json(result, status=status)
             return
 
         self.send_error(HTTPStatus.NOT_FOUND)

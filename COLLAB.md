@@ -52,6 +52,14 @@ verified, what is still open.
 - **UI:** added a **🔁 Retry Failed Docs** header button (confirm + cap 12) to regenerate all failed/pending docs after the fix deploys.
 - Verified: `bespoke_docs.py` parses; quality/bespoke **51 passed**; docs-filter + headless load **3 passed**; `build_dashboard` OK; `guardrail_check` OK. (The TS worker is compiled/bundled by the Netlify build — Node isn't on this machine to type-check locally.)
 
+### 2026-12-04 — Cline (Prepare Application: one click, human submits)
+- **`scripts/apply_prepare.py` (new).** Builds an application sheet from `profile/fact_inventory.json` + `memory/user_preferences.json` **only**: unknown values return blank with a warning, `certifications_never_claim` is never emitted, and generated bespoke PDFs override the listing's default resume when present.
+- **`app/server.py`:** `POST /api/apply/prepare {listing_id, confirm_track_b?}` → `{ok, sheet}`; Track B returns **409** until `confirm_track_b` is passed (work-refusal gate). Nothing is submitted.
+- **UI (`app/template.html`):** **⚡ Prepare** on every queue card (compact actions + detailed steps) opens a panel with every portal field and per-field copy, ⬇ Resume/⬇ Cover when docs exist, ✨ Generate docs, 🔗 Open Ad and **✓ I submitted it**; Escape/backdrop close. Static/offline builds fall back to the embedded answer bank.
+- **Tests:** `test_apply_prepare.py` (facts-only, blanks, never-claim, Track B gate, bespoke PDFs), `test_apply_prepare_api.py` (HTTP 200 / 409 / 400), static wiring in `test_job_cards.py`.
+- **Docs:** `docs/auto_apply_feasibility.md` marks Option B implemented; `memory/open_questions.md` records the decision (no unattended submit; extension deferred).
+- Verified: `dev.py build` OK (5334 KB / 7114 KB), `guardrail_check` OK, unit suite **159 passed / 23 subtests**, m3 `test_02` + `test_03` pass with zero JS errors.
+
 ### 2026-12-04 — Cline (env upgrade: dev CLI, doctor, playbooks, CI)
 - **`scripts/dev.py` (new, stdlib only).** One command surface: `doctor` (interpreter + venv, `cryptography`, Node, Gmail CLI, passphrase, data-file integrity, template-vs-build drift, git state), `build` (dashboard → encrypt → verify `AES-GCM`/`PBKDF2` + embedded state), `check` (guardrails + doctor), `test` (`--fast` default, `--ui`, `--all`), `clean`. Exit code is non-zero only on FAIL; WARN means "works, fix later".
 - **`AGENTS.md`.** New **§2A Environment, build & verification**: `.venv/bin/python3` is mandatory, the `dev.py` table, the build→check→test loop, the "derived fields must recompute, not skip on `null`" rule (the `pool_warning` bug class), and the detached-`</dev/null` recovery recipe. Memory table corrected (`lessons.md` → `lessons_learned.md`; added `adaptation_rules`, `feedback_log`, `playbooks`, `open_questions`).

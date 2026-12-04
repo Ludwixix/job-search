@@ -395,13 +395,13 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .ab-sec h3{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
 
 /* ---------- Modals ---------- */
-#pdfmodal,#outreachmodal,#addappmodal,#kbdmodal{
+#pdfmodal,#outreachmodal,#addappmodal,#kbdmodal,#prepmodal{
   position:fixed;inset:0;background:rgba(5,8,16,.78);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   z-index:25;display:none;align-items:center;justify-content:center;padding:16px;
 }
-#pdfmodal.on,#outreachmodal.on,#addappmodal.on,#kbdmodal.on{display:flex}
-#pdfbox,#om-box,#aa-box,#kbd-box{
+#pdfmodal.on,#outreachmodal.on,#addappmodal.on,#kbdmodal.on,#prepmodal.on{display:flex}
+#pdfbox,#om-box,#aa-box,#kbd-box,#pm-box{
   background:var(--panel);border:1px solid rgba(148,163,184,.24);border-radius:var(--r-lg);
   box-shadow:var(--shadow-modal);animation:modalIn .16s ease;
   display:flex;flex-direction:column;overflow:hidden;
@@ -414,8 +414,14 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 #om-box{width:min(720px,100%);max-height:90vh}
 #aa-box{width:min(560px,100%);max-height:90vh}
 #kbd-box{width:min(580px,100%);max-height:88vh}
-#om-bar,#om-foot,#aa-bar,#aa-foot,#kbd-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
-#om-foot,#aa-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
+#pm-box{width:min(760px,100%);max-height:90vh}
+#om-bar,#om-foot,#aa-bar,#aa-foot,#kbd-bar,#pm-bar,#pm-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}
+#om-foot,#aa-foot,#pm-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end}
+#pm-body{padding:16px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+#pm-body .pm-row{display:grid;grid-template-columns:minmax(140px,34%) 1fr auto;gap:8px;align-items:center;border-bottom:1px solid rgba(255,255,255,.05);padding:5px 0}
+#pm-body .pm-row b{font-weight:600;color:var(--tx2);font-size:12.5px}
+#pm-body .pm-val{font-size:12.5px;word-break:break-word}
+#pm-body .pm-val.empty{color:var(--warn)}
 #om-form,#aa-form,#kbd-body{padding:16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
 #om-form input,#om-form textarea,#aa-form input,#aa-form select,#aa-form textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 11px}
 #om-form input,#aa-form input,#aa-form select{min-height:40px}
@@ -458,8 +464,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
   .q-compact-acts{justify-content:flex-start}
   .q-compact-acts .btn{flex:1 1 auto}
   .toast-act{min-height:40px;padding:6px 12px}
-  #pdfmodal,#outreachmodal,#addappmodal,#kbdmodal{padding:8px}
-  #pdfbox,#om-box{height:92vh;max-height:92vh}
+  #pdfmodal,#outreachmodal,#addappmodal,#kbdmodal,#prepmodal{padding:8px}
+  #pdfbox,#om-box,#pm-box{height:92vh;max-height:92vh}
   #aa-box,#kbd-box{max-height:92vh}
 }
 </style>
@@ -523,6 +529,28 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
     </div>
     <div id="pdfhint" class="sm mut" style="padding:6px 14px;border-bottom:1px solid var(--line);display:none">Mobile &amp; preview panes can restrict inline PDFs — tap <b>Open PDF in New Tab</b> or <b>Save PDF</b> (or <b>Data URL Backup</b>).</div>
     <iframe id="pdfframe" title="PDF Preview" src="about:blank"></iframe>
+  </div>
+</div>
+
+<div id="prepmodal" role="dialog" aria-modal="true" aria-labelledby="pm-title" aria-hidden="true" onclick="if(event.target===this)closePrep()">
+  <div id="pm-box">
+    <div id="pm-bar">
+      <div style="margin-right:auto;min-width:0">
+        <div class="sm mut" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Prepare Application</div>
+        <b id="pm-title" style="font-size:15px"></b>
+        <div id="pm-sub" class="sm mut"></div>
+      </div>
+      <button class="btn sm" id="pm-close" type="button" onclick="closePrep()" aria-label="Close prepare application dialog">✕ Close</button>
+    </div>
+    <div id="pm-body"></div>
+    <div id="pm-foot">
+      <button class="btn sm" type="button" onclick="copyPrepAll()">📋 Copy all fields</button>
+      <a id="pm-resume" class="btn sm" href="#" download style="display:none" onclick="event.preventDefault();download($('#pm-resume').dataset.pdf)">⬇ Resume</a>
+      <a id="pm-cover" class="btn sm" href="#" download style="display:none" onclick="event.preventDefault();download($('#pm-cover').dataset.pdf)">⬇ Cover</a>
+      <button class="btn sm" type="button" onclick="makeBespoke(prepCtx && prepCtx.listingId)">✨ Generate docs</button>
+      <a id="pm-ad" class="btn pri sm" href="#" target="_blank" rel="noopener">🔗 Open Ad</a>
+      <button class="btn ok sm" type="button" id="pm-done" onclick="prepSubmitted()">✓ I submitted it</button>
+    </div>
   </div>
 </div>
 
@@ -2928,6 +2956,7 @@ function viewQueue() {
           <div class="q-compact-side">
             ${catSelectHtml}
             <div class="q-compact-acts" onclick="event.stopPropagation()">
+              <button type="button" class="btn pri sm" data-action="prepare" onclick="prepareApplication(${jsArg(l.id)})" title="Prepare everything for this application — you click Submit">⚡ Prepare</button>
               <button type="button" class="btn pri sm" data-action="open-job" onclick="openJob(${jsArg(l.id)})">Open ↗</button>
               <button type="button" class="btn sm" data-action="preview-resume" onclick="viewResume(${jsArg(l.id)})">👁 PDF</button>
               <button type="button" class="btn sm" data-action="outreach" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Outreach</button>
@@ -2986,6 +3015,7 @@ function viewQueue() {
         <span class="sm mut" style="font-variant-numeric:tabular-nums">${doneSteps}/${totalSteps} prep steps</span>
       </div>
       <div class="steps">
+        <div class="step"><b>⚡</b>Prepare application <button type="button" class="btn pri sm" data-action="prepare" onclick="prepareApplication(${jsArg(l.id)})" title="Docs, attachments and every field the portal asks for — you click Submit">⚡ Prepare Application</button></div>
         <div class="step ${st.open ? 'd' : ''}"><b>${st.open ? '✓' : '1'}</b>Open job <button type="button" class="btn pri sm" onclick="openJob(${jsArg(l.id)})">Open ↗</button></div>
         <div class="step ${st.resume ? 'd' : ''}"><b>${st.resume ? '✓' : '2'}</b>${esc((l.resume_pdf || '').replace('Sam_Ludwig_Resume_', '').replace('.pdf', ''))} <button type="button" class="btn sm" onclick="getResume(${jsArg(l.id)})">⬇ Resume PDF</button><button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})" title="Preview PDF">👁 Preview</button></div>
         ${hasStep3 ? `<div class="step ${st.cover ? 'd' : ''}"><b>${st.cover ? '✓' : '3'}</b>${hasCover ? 'Cover letter' : 'Quick pitch'} <button type="button" class="btn sm" data-action="copy-cover" onclick="copyCover(${jsArg(l.id)})">📋 ${hasCover ? 'Copy Cover' : 'Copy Pitch'}</button>${l.cover_letter_pdf ? `<button type="button" class="btn sm" onclick="getCoverPdf(${jsArg(l.id)})">⬇ PDF</button>` : ''}</div>` : ''}
@@ -3275,6 +3305,147 @@ async function makeBespoke(id, force) {
     bespokeState[String(id)] = { status: 'failed', error: String(e) };
     if (typeof render === 'function') render();
   }
+}
+
+// ---- Prepare Application (everything except the final Submit) -----------
+// Generates/attaches the docs, lists every field the portal will ask for, and
+// opens the ad. The human clicks Submit on the portal — this never submits.
+let prepCtx = null;      // { listingId, sheet, blocked }
+
+function prepFallbackSheet(l) {
+  // Static/offline path: build from the embedded answer bank (no invention).
+  const ab = (S && S.answer_bank) || {};
+  const b = ab.basics || {};
+  const pay = ab.pay_expectations || {};
+  const pairs = [
+    ['Full name', b.name],
+    ['Email', b.email],
+    ['Phone', b.phone],
+    ['Suburb', b.commute_base || b.location],
+    ['Work rights', b.work_rights],
+    ['Experience', b.experience_years],
+    ['Notice', b.notice_period],
+    ['Licences', (ab.licences_held || []).join('; ')],
+    ['Certs', (ab.certs_held || []).join('; ')],
+    [l.track === 'B' ? 'Track B pay' : 'Track A pay', l.track === 'B' ? pay.track_b : pay.track_a],
+  ];
+  const fields = pairs.map(([label, value]) => ({
+    label,
+    value: String(value || ''),
+    note: value ? '' : 'not stored — fill at the portal',
+  }));
+  return {
+    listing_id: l.id, company: l.company, role: l.role,
+    track: l.track || '', ad_url: l.apply_url || '', source: l.source || '',
+    ats_platform: l.ats_platform || '', resume_pdf: l.resume_pdf || '',
+    cover_pdf: l.cover_letter_pdf || '', fields, warnings: [],
+    ready_text: fields.filter(f => f.value).map(f => `${f.label}: ${f.value}`).join('\n'),
+  };
+}
+
+async function prepareApplication(id) {
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l) return;
+  lastFocus = document.activeElement;
+  prepCtx = { listingId: String(id), sheet: prepFallbackSheet(l), blocked: false };
+  renderPrep();
+  const modal = $('#prepmodal');
+  if (!modal) return;
+  modal.classList.add('on');
+  modal.setAttribute('aria-hidden', 'false');
+  const canApi = (srv && srv.connected && (srv.mode === 'local' || srv.mode === 'netlify')) || shouldProbeApi();
+  if (!canApi) return;
+  try {
+    const r = await fetch('/api/apply/prepare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listing_id: String(id), confirm_track_b: false }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (d && d.sheet) {
+      prepCtx.sheet = d.sheet;
+      prepCtx.blocked = Boolean(d.blocked);
+      renderPrep();
+    }
+  } catch (e) { /* offline: keep the locally built sheet */ }
+}
+
+function renderPrep() {
+  const s = (prepCtx && prepCtx.sheet) || {};
+  const title = [s.company, s.role].filter(Boolean).join(' — ') || 'Prepare application';
+  $('#pm-title').textContent = title;
+  $('#pm-sub').textContent = [s.track ? `Track ${s.track}` : '', s.ats_platform, s.source].filter(Boolean).join(' · ');
+  const rows = (s.fields || []).map((f, i) => `<div class="pm-row">
+      <b>${esc(f.label)}</b>
+      <span class="pm-val ${f.value ? '' : 'empty'}">${esc(f.value || (f.note || '—'))}</span>
+      ${f.value ? `<button type="button" class="btn sm" onclick="copyPrepField(${i})" title="Copy ${esc(f.label)}">📋</button>` : '<span></span>'}
+    </div>`).join('');
+  const warns = (s.warnings || []).length
+    ? `<div class="warnbox sm" style="margin-bottom:6px">${s.warnings.slice(0, 6).map(w => `⚠️ ${esc(w)}`).join('<br>')}</div>`
+    : '';
+  $('#pm-body').innerHTML = warns + (rows || '<div class="sm mut">No verified fields found.</div>');
+  const ad = $('#pm-ad');
+  if (ad) { ad.href = s.ad_url || '#'; ad.style.display = s.ad_url ? '' : 'none'; }
+  const res = $('#pm-resume');
+  if (res) { res.style.display = s.resume_pdf ? '' : 'none'; res.dataset.pdf = s.resume_pdf || ''; }
+  const cov = $('#pm-cover');
+  if (cov) { cov.style.display = s.cover_pdf ? '' : 'none'; cov.dataset.pdf = s.cover_pdf || ''; }
+  const done = $('#pm-done');
+  if (done) done.textContent = (prepCtx && prepCtx.blocked) ? '⚠ Confirm Track B first' : '✓ I submitted it';
+}
+
+function copyPrepField(i) {
+  const f = prepCtx && prepCtx.sheet && (prepCtx.sheet.fields || [])[i];
+  if (f && f.value) copyText(f.value, `${f.label} copied`);
+}
+
+function copyPrepAll() {
+  const s = prepCtx && prepCtx.sheet;
+  const text = (s && s.ready_text)
+    || ((s && s.fields) || []).filter(f => f.value).map(f => `${f.label}: ${f.value}`).join('\n');
+  if (!text) { toast('Nothing to copy yet'); return; }
+  copyText(text, 'Application fields copied');
+}
+
+async function confirmPrepTrackB() {
+  if (!prepCtx) return;
+  const lid = prepCtx.listingId;
+  try {
+    const r = await fetch('/api/apply/prepare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ listing_id: String(lid), confirm_track_b: true }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (d && d.ok && d.sheet) {
+      prepCtx.sheet = d.sheet;
+      prepCtx.blocked = false;
+      renderPrep();
+      toast('Track B confirmed — fill the portal and submit');
+      return;
+    }
+    toast((d && d.error) || 'Could not confirm Track B');
+  } catch (e) {
+    toast('Local server required to confirm Track B');
+  }
+}
+
+function prepSubmitted() {
+  if (!prepCtx) return;
+  if (prepCtx.blocked) { confirmPrepTrackB(); return; }
+  const lid = prepCtx.listingId;
+  closePrep();
+  submitted(lid);
+}
+
+function closePrep() {
+  const modal = $('#prepmodal');
+  if (!modal) return;
+  modal.classList.remove('on');
+  modal.setAttribute('aria-hidden', 'true');
+  prepCtx = null;
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+  lastFocus = null;
 }
 
 function viewPipeline() {
@@ -3622,18 +3793,20 @@ document.addEventListener('keydown', e => {
   const kbdOpen = $('#kbdmodal')?.classList.contains('on');
   const addOpen = $('#addappmodal')?.classList.contains('on');
   const outOpen = $('#outreachmodal')?.classList.contains('on');
+  const prepOpen = $('#prepmodal')?.classList.contains('on');
   const pdfOpen = $('#pdfmodal')?.classList.contains('on');
   const abDrawerOpen = abOpen || $('#ab-drawer')?.classList.contains('on');
   if (e.key === 'Escape') {
     if (kbdOpen) { e.preventDefault(); closeKbdModal(); return; }
     if (addOpen) { e.preventDefault(); closeAddApp(); return; }
     if (outOpen) { e.preventDefault(); closeOutreach(); return; }
+    if (prepOpen) { e.preventDefault(); closePrep(); return; }
     if (pdfOpen) { e.preventDefault(); closePdf(); return; }
     if (abDrawerOpen) { e.preventDefault(); toggleAb(false); return; }
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) e.target.blur();
     return;
   }
-  if (kbdOpen || addOpen || outOpen || pdfOpen || abDrawerOpen) return;
+  if (kbdOpen || addOpen || outOpen || prepOpen || pdfOpen || abDrawerOpen) return;
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === '?') { e.preventDefault(); openKbdModal(); return; }

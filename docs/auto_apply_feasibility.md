@@ -1,6 +1,7 @@
 # Feasibility: one-click "Auto-apply" (generate docs → upload → submit)
 
-_Date: 2026-12-04 · Status: investigation only, nothing implemented_
+_Date: 2026-12-04 · Status: **Option B implemented** (`scripts/apply_prepare.py`,
+`POST /api/apply/prepare`, `⚡ Prepare` on every card). Options C/D remain unbuilt._
 
 ## Short answer
 
@@ -103,6 +104,24 @@ experiment limited to no-login portals. Keep "Submit" human in all phases.
   "⬇ Resume", "⬇ Cover", "📋 Copy all fields", "🔗 Open Ad", "✓ Mark as submitted".
 - Guardrails: refuse for Track B without the work-refusal confirmation modal;
   refuse when `knockout_warning` is set until reviewed; log every prepare attempt.
+
+## Implemented (2026-12-04)
+
+- `scripts/apply_prepare.py` builds the sheet from `profile/fact_inventory.json`
+  + `memory/user_preferences.json`. Unknown values are returned **blank with a
+  warning**, never guessed; `certifications_never_claim` is never emitted.
+- `POST /api/apply/prepare {listing_id, confirm_track_b?}` in `app/server.py`
+  returns `{ok, sheet}`; Track B returns **409** until confirmed.
+- UI: **⚡ Prepare** on every queue card (compact + detailed) opens a panel with
+  every field (one-click copy each), ⬇ Resume / ⬇ Cover when docs exist,
+  ✨ Generate docs, 🔗 Open Ad, and **✓ I submitted it**. Works offline from the
+  embedded answer bank; the server adds the full verified fact set.
+- Tests: `tests/unit/test_apply_prepare.py` (facts only, blanks, never-claim,
+  Track B gate, bespoke PDFs), `tests/unit/test_apply_prepare_api.py` (HTTP 200 /
+  409 / 400), static wiring in `tests/unit/test_job_cards.py`.
+
+**What it still cannot do:** fill or submit the portal form. That is Options C/D.
+
 
 ## Open questions for Sam
 

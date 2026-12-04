@@ -15,3 +15,19 @@ def test_job_card_helpers_defined_and_used():
     assert t.count("jobKeyReqHtml(l)") >= 2
     assert t.count("jobMatchWhyHtml(l)") >= 2
     assert "key_requirements" in t
+
+
+def test_prepare_application_wired():
+    t = (ROOT / "app" / "template.html").read_text(encoding="utf-8")
+    for marker in (
+        'id="prepmodal"',
+        "function prepareApplication",
+        "function renderPrep",
+        "function copyPrepAll",
+        "/api/apply/prepare",
+        'data-action="prepare"',
+    ):
+        assert marker in t, f"missing {marker}"
+    # Both card variants expose the Prepare button.
+    assert t.count('data-action="prepare"') >= 2
+

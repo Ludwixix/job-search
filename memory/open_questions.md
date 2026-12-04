@@ -4,12 +4,12 @@ Unresolved items to confirm with Sam. One question per bullet, with the default
 we will use if there is no answer.
 
 ## Auto-apply (see `docs/auto_apply_feasibility.md`)
-- **Goal:** less typing, or applying while away from the laptop? Default: assume
-  less typing → build "Prepare Application", not a click-to-submit agent.
-- **Portals:** which ATSes matter most in the next 30 days (sets adapter order)?
-  Default: Greenhouse/Lever, then agency web forms.
+- **Decided 2026-12-04:** Sam chose Option 1 — one-click **Prepare Application**
+  (docs + sheet + open ad), human clicks Submit. Implemented; no unattended submit.
+- **Still open:** whether to add the MV3 pre-fill extension later (Option 2).
+  Default: not until Prepare has been used in anger for a few weeks.
 - **Logged-in SEEK:** may a future helper ever act inside Sam's SEEK session?
-  Default: no — SEEK stays manual (account-loss risk).
+  Default: no — account-loss risk; SEEK stays manual.
 
 ## Documents
 - **Track B docs:** should casual/warehouse roles get the same bespoke
