@@ -25,10 +25,18 @@
  },
  "enrich": {
   "ok": true,
-  "total": 297,
-  "touched": 8,
+  "total": 332,
+  "touched": 36,
   "filled": {
-   "fit": 8
+   "fit": 36,
+   "resume_pdf": 7,
+   "ats_platform": 28,
+   "priority_tier": 28,
+   "track": 7,
+   "relevance_score": 20,
+   "ad_meta": 9,
+   "semantic_match": 14,
+   "closes": 1
   },
   "dry_run": false
  },
