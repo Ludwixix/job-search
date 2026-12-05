@@ -1145,6 +1145,40 @@ html[data-theme="light"] #cmdk{background:rgba(15,23,42,.4)}
   </div>
 </div>
 
+<div id="followupmodal" role="dialog" aria-modal="true" aria-labelledby="fu-title" aria-hidden="true" onclick="if(event.target===this)closeFollowUp()">
+  <div id="fu-box" style="max-width:500px">
+    <div id="fu-bar">
+      <div style="margin-right:auto">
+        <div class="sm mut" style="text-transform:uppercase;letter-spacing:.06em;font-size:11px">Follow-Up Outreach</div>
+        <b id="fu-title" style="font-size:15px">🔔 Compose Follow-Up</b>
+      </div>
+      <button class="btn sm" type="button" onclick="closeFollowUp()" aria-label="Close follow-up modal">✕ Close</button>
+    </div>
+    <div id="fu-body" style="display:flex;flex-direction:column;gap:12px;padding:12px">
+      <div>
+        <label class="sm mut">Template:</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+          <label><input type="radio" name="fu-template" value="soft" checked onchange="updateFollowUpPreview()"> Soft Follow-Up (7d)</label>
+          <label><input type="radio" name="fu-template" value="persistence" onchange="updateFollowUpPreview()"> Persistence (14d)</label>
+          <label><input type="radio" name="fu-template" value="pipeline" onchange="updateFollowUpPreview()"> Pipeline Status (21d)</label>
+        </div>
+      </div>
+      <div>
+        <label class="sm mut" for="fu-subject">Subject:</label>
+        <input id="fu-subject" type="text" readonly style="margin-top:4px;width:100%;font-size:12px">
+      </div>
+      <div>
+        <label class="sm mut" for="fu-body-text">Message:</label>
+        <textarea id="fu-body-text" readonly rows="6" style="margin-top:4px;font-size:11px;font-family:monospace"></textarea>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn sm" type="button" onclick="copyFollowUpText()">📋 Copy Message</button>
+        <button class="btn pri sm" type="button" onclick="submitFollowUp()">✓ Mark Done</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 const S = /*__STATE_START__*/null/*__STATE_END__*/;
 const PDFS = /*__PDFS__*/{};
@@ -2665,11 +2699,47 @@ function openFollowUpModal(id) {
     persistence: { name: 'Persistence Check', subject: `Checking in on ${l.role} application`, body: `Hi,\n\nI wanted to check in on my ${l.role} application at ${l.company}. It's been 2 weeks and I remain very interested.\n\nThanks!` },
     pipeline: { name: 'Pipeline Status', subject: `Status check on my ${l.role} application`, body: `Hi,\n\nCould you share where my ${l.role} application stands? I'm keen to understand if I'm still in consideration.\n\nThanks,` }
   };
-  const tmpl = templates[template] || templates.soft;
-  toast(`💬 Compose follow-up for ${l.company}\n\n${tmpl.name}\n\nSubject: ${tmpl.subject}\n\n${tmpl.body.slice(0, 50)}...`);
-  if (a.followed_up_at) a.followed_up_at.push(new Date().toISOString());
-  else a.followed_up_at = [new Date().toISOString()];
+  fuCtx = { listingId: id, templates };
+  const modal = $('#followupmodal');
+  if (modal) modal.classList.add('on'), modal.setAttribute('aria-hidden', 'false');
+  updateFollowUpPreview();
+}
+
+let fuCtx = { listingId: null, templates: {} };
+function updateFollowUpPreview() {
+  const sel = document.querySelector('input[name="fu-template"]:checked');
+  const template = sel ? sel.value : 'soft';
+  const tmpl = fuCtx.templates[template];
+  if (!tmpl) return;
+  $('#fu-subject').value = tmpl.subject;
+  $('#fu-body-text').value = tmpl.body;
+}
+
+function closeFollowUp() {
+  const modal = $('#followupmodal');
+  if (modal) modal.classList.remove('on'), modal.setAttribute('aria-hidden', 'true');
+  fuCtx = { listingId: null, templates: {} };
+}
+
+function copyFollowUpText() {
+  const body = $('#fu-body-text').value;
+  if (!body) { toast('Nothing to copy'); return; }
+  copyText(body, 'Follow-up copied to clipboard');
+}
+
+function submitFollowUp() {
+  if (!fuCtx.listingId) return;
+  const a = ov['L:' + fuCtx.listingId] || {};
+  const sel = document.querySelector('input[name="fu-template"]:checked');
+  const template = sel ? sel.value : 'soft';
+  if (!a.follow_up_history) a.follow_up_history = [];
+  a.follow_up_history.push({ timestamp: new Date().toISOString(), channel: 'email', template });
+  if (!a.followed_up_at) a.followed_up_at = [];
+  a.followed_up_at.push(new Date().toISOString());
   save();
+  closeFollowUp();
+  toast(`✅ Follow-up logged`);
+  render();
 }
 
 /* ---------- mobile swipe deck: left = reject, right = open the job card ---------- */
@@ -3811,8 +3881,13 @@ function renderTop3BestFit(qq) {
 // ---- v2.5: pipeline stats, rail summary and KPI deck ----
 function pipelineStats() {
   const act = allActive();
-  const due = act.filter(a => stat(a) === 'applied' && (a.age_days ?? 0) >= 7
-    && !(ov[a.id] && (ov[a.id].followed || ov[a.id].followed_at)) && !a.followed_at).length;
+  const due = act.filter(a => {
+    if (stat(a) !== 'applied') return false;
+    const ov_rec = ov[a.id] || {};
+    const isFollowedUp = ov_rec.followed || ov_rec.followed_at || a.followed_at || (ov_rec.followed_up_at && ov_rec.followed_up_at.length > 0);
+    if (isFollowedUp) return false;
+    return (a.age_days ?? 0) >= 7;
+  }).length;
   const ghost = act.filter(a => stat(a) === 'applied' && (a.age_days ?? 0) >= 21).length;
   const qq = queue();
   return {
