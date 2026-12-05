@@ -2617,7 +2617,7 @@ function closeOutreach() {
 
 /* ---------- Phase A: Task substeps progress tracking ---------- */
 function getSteps(l) {
-  const e = o('L:' + l.id);
+  const e = ov['L:' + l.id] || {};
   return (e.steps && typeof e.steps === 'object' && !Array.isArray(e.steps)) ? e.steps : {};
 }
 
@@ -2717,7 +2717,7 @@ function copyFollowUpText() {
 
 function submitFollowUp() {
   if (!fuCtx.listingId) return;
-  const a = ov['L:' + fuCtx.listingId] || {};
+  const a = o('L:' + fuCtx.listingId);
   const sel = document.querySelector('input[name="fu-template"]:checked');
   const template = sel ? sel.value : 'soft';
   if (!a.follow_up_history) a.follow_up_history = [];
