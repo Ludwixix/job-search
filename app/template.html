@@ -1208,6 +1208,7 @@ const byId = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const jsArg = s => esc(JSON.stringify(String(s ?? '')));
 let toastActionFn = null;
+let fuCtx = { listingId: null, templates: {} };
 const toast = (m, opts) => {
   const t = $('#toast');
   if (!t) return;
@@ -2705,7 +2706,6 @@ function openFollowUpModal(id) {
   updateFollowUpPreview();
 }
 
-let fuCtx = { listingId: null, templates: {} };
 function updateFollowUpPreview() {
   const sel = document.querySelector('input[name="fu-template"]:checked');
   const template = sel ? sel.value : 'soft';
