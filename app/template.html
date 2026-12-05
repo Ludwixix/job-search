@@ -2630,10 +2630,10 @@ function calcProgress(l) {
 
 function daysSinceSubmit(l) {
   const a = ov['L:' + l.id] || {};
-  const steps = a.steps || l.steps || {};
-  if (!steps.submit) return null;
+  const submitDate = a.applied_at || a.steps?.submit;
+  if (!submitDate) return null;
   try {
-    const submit = new Date(steps.submit);
+    const submit = new Date(submitDate);
     const now = new Date();
     return Math.floor((now - submit) / (1000 * 60 * 60 * 24));
   } catch (e) {
@@ -2656,7 +2656,7 @@ function followUpBadgeHtml(l) {
 const step = (l, k) => {
   const e = o('L:' + l.id);
   if (!e.steps || typeof e.steps !== 'object' || Array.isArray(e.steps)) e.steps = {};
-  e.steps[k] = true;
+  e.steps[k] = new Date().toISOString();
   save();
 };
 
@@ -3217,6 +3217,8 @@ async function submitted(id) {
     dirty: true,
     updated_at: new Date().toISOString()
   });
+  if (!ov['L:' + id].steps) ov['L:' + id].steps = {};
+  ov['L:' + id].steps.submit = new Date().toISOString();
   delete ov['L:' + id].archived;
   save();
   render();
