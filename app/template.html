@@ -4007,11 +4007,11 @@ function viewQueue() {
           <div class="q-compact-side">
             ${catSelectHtml}
             <div class="q-compact-acts" onclick="event.stopPropagation()">
-              <button type="button" class="btn pri sm" data-action="prepare" onclick="prepareApplication(${jsArg(l.id)})" title="Prepare everything for this application — you click Submit">⚡ Prepare</button>
-              <button type="button" class="btn pri sm" data-action="open-job" onclick="openJob(${jsArg(l.id)})">Open ↗</button>
-              <button type="button" class="btn sm" data-action="preview-resume" onclick="viewResume(${jsArg(l.id)})">👁 PDF</button>
-              <button type="button" class="btn sm" data-action="outreach" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Outreach</button>
-              <button type="button" class="btn ok sm" data-action="mark-applied" onclick="submitted(${jsArg(l.id)})">✓ Applied</button>
+              <button type="button" class="btn pri sm" data-action="prepare" onclick="event.stopPropagation();prepareApplication(${jsArg(l.id)})" title="Prepare everything for this application — you click Submit">⚡ Prepare</button>
+              <button type="button" class="btn pri sm" data-action="open-job" onclick="event.stopPropagation();openJob(${jsArg(l.id)})">Open ↗</button>
+              <button type="button" class="btn sm" data-action="preview-resume" onclick="event.stopPropagation();viewResume(${jsArg(l.id)})">👁 PDF</button>
+              <button type="button" class="btn sm" data-action="outreach" onclick="event.stopPropagation();openOutreach('listing',${jsArg(l.id)})">✉ Outreach</button>
+              <button type="button" class="btn ok sm" data-action="mark-applied" onclick="event.stopPropagation();submitted(${jsArg(l.id)})">✓ Applied</button>
             </div>
           </div>
         </div>
@@ -4066,12 +4066,12 @@ function viewQueue() {
         <span class="sm mut" style="font-variant-numeric:tabular-nums">${doneSteps}/${totalSteps} prep steps</span>
       </div>
       <div class="steps">
-        <div class="step"><b>⚡</b>Prepare application <button type="button" class="btn pri sm" data-action="prepare" onclick="prepareApplication(${jsArg(l.id)})" title="Docs, attachments and every field the portal asks for — you click Submit">⚡ Prepare Application</button></div>
-        <div class="step ${st.open ? 'd' : ''}"><b>${st.open ? '✓' : '1'}</b>Open job <button type="button" class="btn pri sm" onclick="openJob(${jsArg(l.id)})">Open ↗</button></div>
-        <div class="step ${st.resume ? 'd' : ''}"><b>${st.resume ? '✓' : '2'}</b>${esc((l.resume_pdf || '').replace('Sam_Ludwig_Resume_', '').replace('.pdf', ''))} <button type="button" class="btn sm" onclick="getResume(${jsArg(l.id)})">⬇ Resume PDF</button><button type="button" class="btn sm" onclick="viewResume(${jsArg(l.id)})" title="Preview PDF">👁 Preview</button></div>
-        ${hasStep3 ? `<div class="step ${st.cover ? 'd' : ''}"><b>${st.cover ? '✓' : '3'}</b>${hasCover ? 'Cover letter' : 'Quick pitch'} <button type="button" class="btn sm" data-action="copy-cover" onclick="copyCover(${jsArg(l.id)})">📋 ${hasCover ? 'Copy Cover' : 'Copy Pitch'}</button>${l.cover_letter_pdf ? `<button type="button" class="btn sm" onclick="getCoverPdf(${jsArg(l.id)})">⬇ PDF</button>` : ''}</div>` : ''}
-        <div class="step ${st.outreach ? 'd' : ''}"><b>${st.outreach ? '✓' : '✉'}</b>Outreach <button type="button" class="btn sm" data-action="outreach" onclick="openOutreach('listing',${jsArg(l.id)})">✉ Composer</button></div>
-        <div class="step"><b>✓</b><button type="button" class="btn ok sm" onclick="submitted(${jsArg(l.id)})">I submitted it</button></div>
+        <div class="step"><b>⚡</b>Prepare application <button type="button" class="btn pri sm" data-action="prepare" onclick="event.stopPropagation();prepareApplication(${jsArg(l.id)})" title="Docs, attachments and every field the portal asks for — you click Submit">⚡ Prepare Application</button></div>
+        <div class="step ${st.open ? 'd' : ''}"><b>${st.open ? '✓' : '1'}</b>Open job <button type="button" class="btn pri sm" onclick="event.stopPropagation();openJob(${jsArg(l.id)})">Open ↗</button></div>
+        <div class="step ${st.resume ? 'd' : ''}"><b>${st.resume ? '✓' : '2'}</b>${esc((l.resume_pdf || '').replace('Sam_Ludwig_Resume_', '').replace('.pdf', ''))} <button type="button" class="btn sm" onclick="event.stopPropagation();getResume(${jsArg(l.id)})">⬇ Resume PDF</button><button type="button" class="btn sm" onclick="event.stopPropagation();viewResume(${jsArg(l.id)})" title="Preview PDF">👁 Preview</button></div>
+        ${hasStep3 ? `<div class="step ${st.cover ? 'd' : ''}"><b>${st.cover ? '✓' : '3'}</b>${hasCover ? 'Cover letter' : 'Quick pitch'} <button type="button" class="btn sm" data-action="copy-cover" onclick="event.stopPropagation();copyCover(${jsArg(l.id)})">📋 ${hasCover ? 'Copy Cover' : 'Copy Pitch'}</button>${l.cover_letter_pdf ? `<button type="button" class="btn sm" onclick="event.stopPropagation();getCoverPdf(${jsArg(l.id)})">⬇ PDF</button>` : ''}</div>` : ''}
+        <div class="step ${st.outreach ? 'd' : ''}"><b>${st.outreach ? '✓' : '✉'}</b>Outreach <button type="button" class="btn sm" data-action="outreach" onclick="event.stopPropagation();openOutreach('listing',${jsArg(l.id)})">✉ Composer</button></div>
+        <div class="step"><b>✓</b><button type="button" class="btn ok sm" onclick="event.stopPropagation();submitted(${jsArg(l.id)})">I submitted it</button></div>
         ${bespokeStepHtml(l)}
       </div>
     </div>`;
