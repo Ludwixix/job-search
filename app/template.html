@@ -3013,10 +3013,8 @@ function bindSwipeDrag() {
   const finish = () => {
     if (!swipeDrag) return;
     const dx = swipeDrag.dx;
-    const elapsed = Date.now() - swipeDrag.t0;
-    if (swipeDrag.locked === null && elapsed < 350) { swipeDrag = null; swipeDecide(0, el); return; }
     if (swipeDrag.locked !== 'x') { unpaint(); swipeDrag = null; return; }
-    const flick = elapsed < 280 && Math.abs(dx) > 34;
+    const flick = Date.now() - swipeDrag.t0 < 280 && Math.abs(dx) > 34;
     swipeDrag = null;
     if (dx <= -SWIPE_DECIDE_PX || (flick && dx < 0)) { swipeDecide(-1, el); return; }
     if (dx >= SWIPE_DECIDE_PX || (flick && dx > 0)) { swipeDecide(1, el); return; }
