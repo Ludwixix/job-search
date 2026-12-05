@@ -2656,7 +2656,7 @@ function followUpBadgeHtml(l) {
 const step = (l, k) => {
   const e = o('L:' + l.id);
   if (!e.steps || typeof e.steps !== 'object' || Array.isArray(e.steps)) e.steps = {};
-  e.steps[k] = new Date().toISOString();
+  e.steps[k] = true;
   save();
 };
 
