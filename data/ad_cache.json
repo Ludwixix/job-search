@@ -71,12 +71,12 @@
       "ttl_days": 10
     },
     "linkedin:4489194272": {
-      "ad_text": "About BYD\nBYD is a high-tech company devoted to technological innovations for a better life. BYD is dedicated to providing zero-emission energy solutions.\nAs a leading battery-electric zero-emission vehicle (ZEV) manufacturer, BYD has created a broad range of battery-electric, hybrid-electric, and internal combustion (IC) passenger vehicles. Developing electric vehicles that are intelligent and connected, BYD is inaugurating a new age of automotive innovation featuring a sleek design and an innovative user experience.\nAbout the role\nThe Junior IT Specialist provides frontline technical support to employees, ensuring the reliable, secure and efficient operation of end-user devices, systems and workplace technologies across the organisation.\nThe role is responsible for diagnosing and resolving common hardware, software, network, account and application issues, while escalating more complex incidents to the appropriate internal support teams or external service providers.\nIn addition to day-to-day technical support, the position assists with IT asset management, employee onboarding and offboarding, user access administration, device configuration and deployment, and IT documentation.\nKey responsibilities\n1) IT Service Desk & Ticket Management\nMonitor and manage IT support queues, ensuring tickets are appropriately prioritised and addressed.\nRecord, categorise and triage incoming support requests based on priority, impact and urgency.\nProvide initial troubleshooting and resolution for common hardware, software, system, account and connectivity issues.\nRespond to user enquiries and provide clear, timely and professional technical assistance.\nGather relevant information from users to support effective troubleshooting and escalation.\nFollow up with users, vendors and internal support teams to progress outstanding issues.\nMaintain accurate ticket records, including troubleshooting actions, ownership, and status updates.\nMonitor assigned tickets and ensure compliance with agreed service levels and escalation procedures.\nConfirm issue resolution with users before closing support tickets.\nIdentify recurring technical issues and contribute to troubleshooting guides, knowledge articles, and process improvements.\nEscalate complex, security-sensitive, high-impact or unresolved issues to the appropriate support teams, vendors or IT management.\n2) End-User Support, Onboarding & IT Asset Management\nPrepare, configure, and deploy laptops, peripherals, user accounts, and applications for new employees.\nProvide initial IT onboarding support, including Microsoft 365 access, account setup, and multi-factor authentication (MFA).\nCoordinate the allocation, handover, transfer, collection and return of IT equipment.\nMaintain accurate IT asset records, including device details, status, location and assigned users.\nSupport employee offboarding by coordinating equipment recovery and updating asset records.\nConduct regular IT asset audits and stocktakes, ensuring accurate inventory records and sufficient equipment availability.\nAssist with IT equipment procurement, order tracking, receiving, asset registration, repairs and warranty management.\nProvide basic technical support for workplace devices, printers, peripherals and meeting room technologies.\n3) IT Services Administration and Access Management\nProcess approved user access requests, modifications and removals in accordance with established IT procedures.\nAdminister basic SharePoint permissions, Microsoft Teams memberships and Microsoft 365 groups.\nSupport shared mailboxes, distribution lists, mailbox access and calendar permissions.\nAssist with account setup and access management for employees, dealers and authorised external users.\nTroubleshoot basic account, permission and email access issues.\nMaintain accurate access records and escalate complex or security-sensitive requests when required.\n4) Documentation and Knowledge Base Management\nDevelop and maintain IT user guides, standard operating procedures and support documentation.\nDocument common technical issues, troubleshooting steps and resolutions.\nCreate and update knowledge base articles within the IT support system.\nContribute to continuous improvement initiatives to enhance IT support efficiency and user experience.\nKey Requirements\nQualification\nBachelor's degree in Information Technology, Computer Science, Information Systems or a related discipline.\nEquivalent relevant industry experience will also be considered.\nRelevant IT certifications are highly regarded.\nEssential\nPrevious experience in IT technical support, service desk or desktop support.\nHands-on experience supporting Microsoft 365 applications, including Teams, SharePoint and OneDrive.\nExperience troubleshooting basic network connectivity issues, including Wi-Fi, VPN and LAN.\nExperience supporting Windows devices, laptops, printers, peripherals and meeting room technologies.\nBasic understanding of backup, recovery and disaster recovery procedures.\nStrong troubleshooting and problem-solving skills, with the ability to diagnose and resolve common technical issues.\nGood organisational skills and attention to detail, with the ability to manage multiple support requests and priorities.\nStrong communication and customer service skills, with the ability to work effectively with diverse stakeholders and international support teams.\nDesirable\nBilingual proficiency in English and Mandarin.\nFamiliarity with IT service management (ITSM) systems and ticketing processes.\nKnowledge of IT asset management and user access administration.\nHOW TO APPLY\nIf you believe you are a good fit for the role, please don't hesitate to click on APPLY and submit your updated resume.\nBYD Australia is under rapid expansion with plenty more opportunities to arise. If you are ready to make the most of everything you’ve learned so far, be challenged, work together with industry leaders, and be a part of a supportive and vibrant team, then BYD is ready for you.",
-      "posted": "2026-11-23",
+      "ad_text": "",
+      "posted": null,
       "live": true,
-      "error": "",
+      "error": "HTTP 429",
       "first_seen": "2026-12-03T13:59:07+00:00",
-      "last_checked": "2026-12-03T13:59:07+00:00",
+      "last_checked": "2026-12-05T02:09:08+00:00",
       "ttl_days": 10
     },
     "linkedin:4494069851": {
@@ -657,7 +657,7 @@
       "live": true,
       "error": "",
       "first_seen": "2026-12-04T03:51:33+00:00",
-      "last_checked": "2026-12-04T03:51:33+00:00",
+      "last_checked": "2026-12-05T02:09:29+00:00",
       "ttl_days": 10
     },
     "ethicaljobs:retail-assistants-mornington-rosebud-mount-eliza": {
@@ -670,7 +670,7 @@
       "live": true,
       "error": "",
       "first_seen": "2026-12-04T03:51:39+00:00",
-      "last_checked": "2026-12-04T03:51:39+00:00",
+      "last_checked": "2026-12-05T02:09:34+00:00",
       "ttl_days": 10
     },
     "ethicaljobs:retail-store-manager-mornington-peninsula": {
@@ -683,7 +683,7 @@
       "live": true,
       "error": "",
       "first_seen": "2026-12-04T03:51:41+00:00",
-      "last_checked": "2026-12-04T03:51:41+00:00",
+      "last_checked": "2026-12-05T02:09:37+00:00",
       "ttl_days": 10
     },
     "ethicaljobs:mental-health-clinician-bourke": {
@@ -696,7 +696,7 @@
       "live": true,
       "error": "",
       "first_seen": "2026-12-04T03:51:44+00:00",
-      "last_checked": "2026-12-04T03:51:44+00:00",
+      "last_checked": "2026-12-05T02:09:40+00:00",
       "ttl_days": 10
     },
     "ethicaljobs:strategic-advisor-to-the-ceo": {
@@ -709,7 +709,7 @@
       "live": true,
       "error": "",
       "first_seen": "2026-12-04T03:51:47+00:00",
-      "last_checked": "2026-12-04T03:51:47+00:00",
+      "last_checked": "2026-12-05T02:09:42+00:00",
       "ttl_days": 10
     },
     "ethicaljobs:english-language-teacher-ealesl-adult-community-education": {
@@ -722,7 +722,7 @@
       "live": true,
       "error": "",
       "first_seen": "2026-12-04T03:51:55+00:00",
-      "last_checked": "2026-12-04T03:51:55+00:00",
+      "last_checked": "2026-12-05T02:09:50+00:00",
       "ttl_days": 10
     },
     "ethicaljobs:maloerroe-ma-house-youth-support-officers-1": {
@@ -735,7 +735,7 @@
       "live": true,
       "error": "",
       "first_seen": "2026-12-04T03:51:57+00:00",
-      "last_checked": "2026-12-04T03:51:57+00:00",
+      "last_checked": "2026-12-05T02:09:52+00:00",
       "ttl_days": 10
     },
     "ethicaljobs:team-leader-child-and-family-support-services": {
@@ -755,6 +755,6 @@
   "meta": {
     "last_run": "",
     "version": 2,
-    "updated": "2026-12-04T13:47:28+00:00"
+    "updated": "2026-12-05T02:09:59+00:00"
   }
 }
