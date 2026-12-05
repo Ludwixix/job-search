@@ -27,10 +27,12 @@
  },
  "enrich": {
   "ok": true,
-  "total": 354,
-  "touched": 21,
+  "total": 355,
+  "touched": 23,
   "filled": {
-   "fit": 21
+   "fit": 21,
+   "relevance_score": 1,
+   "semantic_match": 3
   },
   "dry_run": false
  },

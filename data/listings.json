@@ -19419,7 +19419,7 @@
     "source": "LinkedIn",
     "ats_platform": "LinkedIn",
     "near": false,
-    "jd_word_count": 0,
+    "jd_word_count": 966,
     "priority_tier": 2,
     "description": "About Leidos Australia\nAt Leidos Australia, our work goes beyond a job title. We design, build, operate and support the systems, services and capabilities that help protect and advance the Australian way of life.\nBacked by a global organisation of more than 40,000 people, our Australian team of around 2,000 has partnered with government, defence and national security customers for more than 30 years. We deliver mission-critical solutions where reliability, trust and purpose matter.\nBenefits\nLeidos is a destination for people who want their work to have purpose, their contribution to be recognised, and their career to grow without needing to fit a single mould. Meaningful work is supported by benefits, flexibility and career pathways that help you grow while balancing life outside work. This includes:\nFlex Your Way – Tailor work to your life with options including Life Days (up to 12 extra days off per year), part-time arrangements, job sharing, and compressed hours.\nWellbeing That Matters – Free access to Headspace and MeQuilibrium, plus dedicated wellness spaces to support your mental, physical, and emotional wellbeing.\nLearn Without Limits – Access over 120,000 on-demand courses, alongside technical, project management, leadership, and professional development opportunities.\nWork That Makes an Impact – Contribute to nationally significant projects that matter, solve complex challenges, and accelerate your career through unique growth opportunities.\nBuild Your Future – Whether you're deepening technical expertise or preparing for leadership, we'll invest in your development every step of the way.\nAnd Much More – These are just a few of the ways we invest in our people and help them thrive.\nAbout The Team\nYou’ll join a team where people work with integrity, inclusion, innovation, agility, collaboration and commitment. In practice, that means sharing ownership, solving complex problems together and staying connected to the customer context, the purpose behind the work and how each role contributes to meaningful outcomes.\nThe Mission Software Solutions business delivers customized and off-the-shelf software solutions to Defence, Intelligence and other Government sectors. The business also builds capabilities that can be used for a wide range of applications in both traditional and non-traditional environments; providing leadership in the advancement of technological modernisation of complex enterprises within Government.\nThe Opportunity\nThis is an opportunity for a  Senior System Support Analyst  to join a high-profile ASD program, providing frontline IT support services across a secure and dynamic operational environment. This role is focused primarily on Service Desk and End User Computing (EUC) support, ensuring users have access to the tools, systems and services they need to perform their roles effectively.\nAct as a key point of contact for end users, providing first and second-level support across Windows 10/11, Microsoft 365, email, remote access, desktop hardware, telephony, peripherals and enterprise applications.\nDeliver a high-quality support experience by managing incidents and service requests, resolving technical issues, coordinating escalations, and ensuring timely outcomes for customers.\nSupport end-user technology across multiple sites through workstation setup, new starter onboarding, hardware deployments, account administration, software installation, equipment maintenance and lifecycle management activities.\nContribute to the ongoing success of a critical ASD capability by maintaining accurate asset records, developing knowledge base articles, supporting vendor and RMA processes, and helping drive continuous improvement across support services.\nAbout You\nTo succeed in this role, you will bring a customer-focused approach, a passion for technology, and experience supporting users in a fast-paced IT environment. You enjoy troubleshooting technical issues, providing practical solutions and ensuring customers receive a positive support experience.\nEssential\nExperience in a Service Desk, Desktop Support, EUC Support, ICT Support or similar IT support role.\nExperience troubleshooting Windows 10/11 operating systems and Microsoft 365 applications, including Outlook, Teams and related services.\nExperience providing user account administration, including password resets, account unlocks, group membership changes and access management.\nAbility to diagnose and resolve hardware, software, printer, peripheral, remote access and connectivity issues.\nExperience managing incidents and service requests through ServiceNow or a similar IT Service Management (ITSM) platform.\nExperience deploying, configuring and supporting laptops, desktops, monitors and end-user devices.\nAbility to maintain accurate technical documentation, knowledge articles and support records.\nEffective communication skills with the ability to explain technical concepts to a broad range of users.\nAbility to manage competing priorities while maintaining a high level of customer service.\nAdvantageous\nQualifications or certifications in Information Technology or a related discipline.\nExperience supporting government, defence or other highly secure environments.\nKnowledge of ITIL principles and service management practices.\nExperience with desktop imaging, device provisioning and technical onboarding activities.\nExposure to enterprise technologies such as Microsoft 365, VMware, Windows Server, AWS or networking environments.\nExperience maintaining IT asset registers, software licensing records and hardware inventories.\nExperience coordinating equipment repairs, warranty claims, vendor engagement and RMA activities.\nExperience developing user guides, technical documentation and knowledge base content.\nExperience providing onsite support and working directly with customers to achieve timely resolution of technical issues.\nApplicants must be eligible to obtain and maintain an  NV2 Security Clearance (PV preferred)  and successfully complete an  Organisational Suitability Assessment (OSA) .\nWhat To Expect When You Apply\nOur hiring process is designed to be straightforward, respectful and easy to navigate. If your skills, experience and qualifications look aligned with the role, our Talent Acquisition team will contact you to discuss the next stage. You can expect:\nAn initial conversation with our Talent Acquisition team\nAn interview with the hiring manager or interview panel\nAny role-specific assessment, technical discussion or customer step required for the position\nWe’ll let you know what to expect before each stage, including who you’ll meet and how to prepare. If you need any adjustments or support during the process, please let us know.\nReady to explore what’s possible?\nIf this sounds like a role where you can make an impact and continue to grow, we’d like to hear from you. Please apply via the “",
     "ad_meta": {
@@ -19432,7 +19432,31 @@
       "level_signal": "senior",
       "ad_chars": 6892,
       "fetched_at": "2026-12-05T02:11:51+00:00"
-    }
+    },
+    "semantic_match": {
+      "score": 62,
+      "cosine": 0.365,
+      "matched": [
+        "enterprise scale",
+        "intune endpoint",
+        "itsm itil",
+        "microsoft 365"
+      ],
+      "gaps": [],
+      "knockout_count": 1,
+      "docx_preferred": false,
+      "file_hint": "Text-based A4 PDF (or DOCX if Word requested)",
+      "resume_format": "Reverse-Chronological",
+      "breakdown": {
+        "keyword_semantic_40": 26.0,
+        "title_alignment_25": 20.0,
+        "experience_recency_15": 15.0,
+        "achievement_quality_15": 15.0,
+        "credentials_5": 1.0
+      }
+    },
+    "fit": 3,
+    "relevance_score": 62
   },
   {
     "id_hint": "L-li-4489194272",
@@ -19456,7 +19480,7 @@
     "source": "LinkedIn",
     "ats_platform": "LinkedIn",
     "near": true,
-    "jd_word_count": 0,
+    "jd_word_count": 471,
     "track": "A",
     "relevance_score": 62,
     "fit": 3,
@@ -19468,6 +19492,29 @@
       "level_signal": "junior",
       "ad_chars": 3728,
       "fetched_at": "2026-12-05T02:11:54+00:00"
+    },
+    "semantic_match": {
+      "score": 80,
+      "cosine": 0.298,
+      "matched": [
+        "entra id iam",
+        "itsm itil",
+        "logistics operations",
+        "microsoft 365",
+        "security compliance"
+      ],
+      "gaps": [],
+      "knockout_count": 0,
+      "docx_preferred": false,
+      "file_hint": "Text-based A4 PDF (or DOCX if Word requested)",
+      "resume_format": "Reverse-Chronological",
+      "breakdown": {
+        "keyword_semantic_40": 24.6,
+        "title_alignment_25": 20.0,
+        "experience_recency_15": 15.0,
+        "achievement_quality_15": 15.0,
+        "credentials_5": 5.0
+      }
     }
   },
   {
@@ -19492,7 +19539,7 @@
     "source": "LinkedIn",
     "ats_platform": "LinkedIn",
     "near": true,
-    "jd_word_count": 0,
+    "jd_word_count": 75,
     "track": "A",
     "relevance_score": 70,
     "fit": 4,
@@ -19503,6 +19550,25 @@
     "ad_meta": {
       "ad_chars": 561,
       "fetched_at": "2026-12-05T02:11:56+00:00"
+    },
+    "semantic_match": {
+      "score": 85,
+      "cosine": 0.356,
+      "matched": [
+        "itsm itil"
+      ],
+      "gaps": [],
+      "knockout_count": 0,
+      "docx_preferred": false,
+      "file_hint": "Text-based A4 PDF (or DOCX if Word requested)",
+      "resume_format": "Combination (Hybrid)",
+      "breakdown": {
+        "keyword_semantic_40": 25.8,
+        "title_alignment_25": 23.8,
+        "experience_recency_15": 15.0,
+        "achievement_quality_15": 15.0,
+        "credentials_5": 5.0
+      }
     }
   },
   {
@@ -19533,7 +19599,16 @@
     "fit": 3,
     "priority_tier": 2,
     "resume_pdf": "Sam_Ludwig_Resume_IT_Support_L2_L3.pdf",
-    "cover_letter_pdf": "Sam_Ludwig_Cover_Letter_IT_Support_L2_L3.pdf"
+    "cover_letter_pdf": "Sam_Ludwig_Cover_Letter_IT_Support_L2_L3.pdf",
+    "description": "The purpose of our  Full Time IT Service Desk   Analyst  role is to ensure that our  GPC Asia Pacific  network of stores, warehouses and support offices across 400+ locations in Australia, New Zealand and South East Asia, receive 1st Level support for IT Services and Business Applications during our core business hours of 6am to 7pm, Monday to Sunday.\nReporting To The IT Service Desk Manger, You Will\nProvide first-level Service Desk support for incidents and requests received via phone, email, voicemail and walk-ups.\nMonitor support queues and respond to calls and tickets within agreed SLA timeframes.\nDeliver first-call resolution where possible and escalate issues requiring additional support.\nIdentify, document and escalate high-priority and major incidents to support rapid restoration of critical business services.\nTroubleshoot device, software and web-application issues in line with ITIL practices.\nLiaise with internal stakeholders and third-party vendors to meet business requirements and maintain high service satisfaction.\nCreate and maintain knowledge-base articles to support consistent service delivery.\nFollow GPC Asia Pacific procedures and policies and maintain a safe, organised work environment.",
+    "ad_meta": {
+      "work_type": "full time",
+      "key_requirements": [
+        "Liaise with internal stakeholders and third-party vendors to meet business requirements and maintain high service satisfaction."
+      ],
+      "ad_chars": 1224,
+      "fetched_at": "2026-12-05T11:44:00+00:00"
+    }
   },
   {
     "id_hint": "L-li-4459678351",
@@ -19563,7 +19638,18 @@
     "fit": 4,
     "priority_tier": 2,
     "resume_pdf": "Sam_Ludwig_Resume_IT_Support_L2_L3.pdf",
-    "cover_letter_pdf": "Sam_Ludwig_Cover_Letter_IT_Support_L2_L3.pdf"
+    "cover_letter_pdf": "Sam_Ludwig_Cover_Letter_IT_Support_L2_L3.pdf",
+    "description": "At the core of the role is fantastic service, and a drive, desire and passion to create amazing outcomes for our customers. The Service Desk Support Team is the first touchpoint for all Technology related calls and tickets. Reporting to the Service Desk Team Leads, your ability to work under pressure, troubleshoot and diagnose issues coupled with great communication will be key to your success.\nKey Duties\nEnsure all calls are answered within a specified period\nProvide a first-class service through to resolution within agreed SLAs\nDocument and maintain accurate records of support activities and troubleshooting\nAssist in investigating, analysing and resolving hardware problems including performing hardware repairs, maintenance, technical assistance and support on all computing equipment and peripherals\nCarry out activities related to user account management such as creating, changing and deleting user accounts\nTroubleshoot and resolve issues related to network and printers\nProvide remote and on-site support as required by the business\nQualifications\nTo be considered for the position you will be a customer focused experienced IT Service Desk Analyst with the following experience and attributes:\n1 years of working on a technical service desk or similar support environment\nExperience with Freshworks or similar ticketing system\nHigh level of experience in Office 365 applications support\nExperience with Windows Server for items such as Active Directory, Print Services etc\nSound understanding of ITIL practices\nExperience using Pure Cloud or similar phone systems\nExperience in Office 365 applications support\nAble to work in high growth businesses, with high volumes of data & information and ever-changing needs\nExceptional attention-to-detail\nGreat interpersonal and Communication skills\nAdditional Information\nSo why be part of the MedHealth Group?\nWe offer hybrid working arrangements\nEmployee discounts for health insurance, gyms, pools and travel club\nNovated leasing and salary sacrificing\nPaid parental leave\nPurchased Leave (up to 4 weeks)\nEmployee Assistance Program\nOur teams are making a difference to the community that we serve - be it through volunteering, helping to raise funds or working with our network of health providers, we connect our community partners to the support they need.\n** We will not be able to support international applicants for this role.\nYou are welcome here.\nOur fast-growing team of more than 4,000 people around Australia represent a huge array of life experiences, skills and ways of thinking. We value all these differences.\nWe are an Equal Opportunity Employer, proudly welcoming people with disability including mental health conditions, people from diverse cultural and linguistic backgrounds, people from the LGBTQIA+ community, veterans, carers and Indigenous Australians to our team.\nWe are happy to adjust our recruitment process to support accessibility needs.",
+    "ad_meta": {
+      "work_arrangement": "remote",
+      "key_requirements": [
+        "High level of experience in Office 365 applications support",
+        "Experience in Office 365 applications support",
+        "Our fast-growing team of more than 4,000 people around Australia represent a huge array of life experiences, skills and ways of thinking. We value all these differences."
+      ],
+      "ad_chars": 2931,
+      "fetched_at": "2026-12-05T11:44:03+00:00"
+    }
   },
   {
     "id_hint": "L-li-4489055782",
@@ -19588,7 +19674,20 @@
     "ats_platform": "LinkedIn",
     "near": true,
     "jd_word_count": 0,
-    "priority_tier": 2
+    "priority_tier": 2,
+    "description": "The IT Onsite Support (EUC) role is responsible for delivering high-quality end-user computing and onsite technology support across business locations. The role provides hands-on technical support while coordinating onsite operations, hardware lifecycle activities, vendor engagement, project delivery and stakeholder requirements. The role works closely with Service Desk, Infrastructure, Network, Security, Workplace Technology, Application Support, project teams and third-party vendors to resolve technical issues and maintain reliable technology services. It also contributes to continuous service improvement, technology rollouts, asset and stock management, technical documentation, and the successful transition of project-delivered technology into business-as-usual support.\nKey Responsibilities\nEUC Support and Onsite Operations\nDeliver Level 2 and Level 3 onsite technical support for end-user computing issues across laptops, desktops, mobile devices, printers, scanners, kiosks, audio-visual equipment and peripherals.\nBuild strong stakeholder relationships and understand business priorities, operational impact and urgency.\nCoordinate onsite EUC support activities and assist with workload allocation to support timely completion of tasks.\nAct as a point of contact for technical escalations and business-critical incidents.\nProvide technical guidance, mentoring and knowledge sharing to team members.\nSupport executive, VIP and business-critical operational users when required.\nCoordinate new starter, mover and leaver technology requirements.\nPerform root-cause analysis for recurring incidents and coordinate appropriate remediation.\nEnsure tickets are correctly prioritised, documented, assigned and progressed within agreed service levels.\nCollaborate with internal teams and stakeholders on project execution, incident resolution and service improvements.\nService Management and ITIL\nFollow ITIL-aligned practices across Incident, Major Incident, Request, Problem and Change Management.\nPrioritise incidents according to business impact and urgency, including P1, P2, P3 and P4 classifications.\nCoordinate response and escalation for high-impact incidents and provide clear stakeholder updates.\nMonitor ageing tickets, SLA risks, backlog and escalations using ServiceNow or an equivalent ITSM platform.\nEnsure records contain appropriate troubleshooting notes, resolution details, categorisation and ownership.\nIdentify recurring incidents and support Problem Management, root-cause analysis and post-incident reviews.\nSupport on-call processes and after-hours escalation where required.\nIdentify opportunities for automation, self-service and ticket deflection.\nAsset and Stock Management\nManage hardware inventory, including laptops, desktops, mobile devices, peripherals and other EUC equipment.\nMaintain appropriate BAU, spare and replacement stock levels based on onboarding demand, refresh cycles, failures and project requirements.\nMaintain accurate asset records, stock sheets and asset management systems.\nCoordinate hardware receiving, inspection, asset tagging, secure storage, allocation and handover.\nValidate device enrolment and provisioning requirements, including Windows Autopilot, Microsoft Intune and Apple Business Manager where applicable.\nCoordinate device refresh, replacement, repair, warranty return, redeployment and disposal activities.\nMaintain chain of custody and support secure device sanitisation and disposal processes.\nPerform regular stock reconciliation, investigate discrepancies and produce inventory reports.\nVendor and Stakeholder Coordination\nCoordinate with third-party vendors for equipment delivery, installation, maintenance, repair and replacement.\nEscalate and follow up vendor-supported issues involving devices such as kiosks, scanners, printers and specialised operational equipment.\nMaintain clear vendor support contacts, service expectations, warranty details and escalation pathways.\nCommunicate technical issues, risks, progress and outcomes clearly to technical and non-technical stakeholders.\nProject Delivery and BAU Transition\nCoordinate EUC workstreams for technology projects, deployments, refresh programs and site activities.\nContribute to implementation plans, deployment schedules, pilot activities and phased rollouts.\nIdentify operational risks, dependencies and support requirements before deployment.\nCoordinate onsite resources and vendors during implementation activities.\nEnsure appropriate testing and technical validation before production deployment.\nConfirm BAU ownership, support documentation, training, support model, spare stock and vendor escalation processes before project closure.\nParticipate in post-implementation reviews and capture lessons learned.\nSecurity and Compliance\nEnsure endpoints comply with organisational security policies, configuration standards and approved software requirements.\nSupport Microsoft Intune device compliance, endpoint enrolment and remediation of non-compliant devices.\nSupport device encryption, endpoint protection, multifactor authentication and identity-related troubleshooting.\nFollow established processes for privileged access, data protection, software installation and secure handling of corporate equipment.\nEscalate suspected security incidents through established Cyber Security processes.\nSupport secure user and device onboarding and offboarding activities.\nKnowledge and Continuous Improvement\nCreate and maintain knowledge base articles, standard operating procedures, troubleshooting guides, checklists and operational runbooks.\nDocument known errors, workarounds and recurring technical issues.\nKeep documentation current following technology, vendor or process changes.\nIdentify and implement practical improvements that enhance user",
+    "ad_meta": {
+      "key_requirements": [
+        "Coordinate new starter, mover and leaver technology requirements.",
+        "Maintain appropriate BAU, spare and replacement stock levels based on onboarding demand, refresh cycles, failures and project requirements.",
+        "Validate device enrolment and provisioning requirements, including Windows Autopilot, Microsoft Intune and Apple Business Manager where applicable.",
+        "Identify operational risks, dependencies and support requirements before deployment.",
+        "Ensure endpoints comply with organisational security policies, configuration standards and approved software requirements."
+      ],
+      "level_signal": "manager",
+      "ad_chars": 5794,
+      "fetched_at": "2026-12-05T11:44:06+00:00"
+    }
   },
   {
     "id_hint": "L-li-4495554979",
@@ -19993,6 +20092,37 @@
     "jd_word_count": 0
   },
   {
+    "id": "L-seek-96075108",
+    "track": "B",
+    "near": true,
+    "company": "Sydney Tools",
+    "role": "Storeperson",
+    "pay": "Upto $75,000 + Super (Exp dependant)",
+    "type": "Full time",
+    "location": "Richmond, Melbourne VIC",
+    "apply_url": "https://www.seek.com.au/job/96075108",
+    "apply_label": "Apply on SEEK",
+    "channel_type": "seek_direct",
+    "priority_tier": 2,
+    "source": "SEEK",
+    "ats_platform": "SEEK_Native",
+    "is_agency": false,
+    "resume_pdf": "Sam_Ludwig_Resume_Casual_Warehouse_Ops.pdf",
+    "cover_letter_pdf": null,
+    "posted": "2026-11-24",
+    "closes": null,
+    "first_seen": "2026-12-05",
+    "last_verified": "2026-12-05",
+    "fit": 3,
+    "relevance_score": 66,
+    "notes": "We are seeking a motivated Storeperson to join our Richmond Team. Available to commence as soon as possible.",
+    "gaps": "Verify exact duties & salary band on live ad before submitting.",
+    "pool_warning": null,
+    "outreach_target": "Sydney Tools — Operations / Site Manager",
+    "outreach_hint": "Apply via direct ad link (SEEK), then follow up with Sydney Tools's hiring manager on LinkedIn.",
+    "jd_word_count": 0
+  },
+  {
     "id_hint": "L-seek-96262209",
     "track_hint": "A",
     "company": "Kinexus",
@@ -20008,7 +20138,28 @@
     "classification": "",
     "id": "L-seek-96262209",
     "status": "new",
-    "added": "2026-12-05T02:09:08+00:00",
+    "added": "2026-12-05T11:41:17+00:00",
+    "last_verified": "2026-12-05",
+    "closes": null,
+    "score": 0
+  },
+  {
+    "id_hint": "L-seek-96315442",
+    "track_hint": "B",
+    "company": "Ontec Solutions",
+    "role": "Security Technician - Security, AV, PA & Communications",
+    "pay": "$90,000 – $120,000 per year",
+    "type": "Full time",
+    "location": "Melbourne VIC",
+    "apply_url": "https://www.seek.com.au/job/96315442",
+    "apply_label": "Apply on SEEK",
+    "channel_type": "seek_direct",
+    "posted": "2026-12-05",
+    "notes": "Work for a diverse Security, PA, AV, MATV, Data & Fibre company with a small friendly, happy team on commercial and small to medium construction jobs.",
+    "classification": "",
+    "id": "L-seek-96315442",
+    "status": "new",
+    "added": "2026-12-05T11:41:17+00:00",
     "last_verified": "2026-12-05",
     "closes": null,
     "score": 0
