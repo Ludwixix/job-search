@@ -119,7 +119,8 @@ def sync_gmail(apps, archive, t, dry, status_out: dict[str, Any] | None = None):
         if k == "applied":
             if row:
                 continue
-            row = {"id": f"g{int(__import__("hashlib").md5((co+role+dt).encode()).hexdigest()[:6],16):08d}", "company": co, "role": role, "status": "applied",
+            h = int(__import__('hashlib').md5((co+role+dt).encode()).hexdigest()[:6], 16)
+            row = {"id": f"g{h:08d}", "company": co, "role": role, "status": "applied",
                    "highest_stage": "applied", "channel": "gmail-sync", "resume_variant": "", "fit_score": None, "url": link,
                    "notes": "Confirmation email " + dt, "created_at": dt, "updated_at": dt, "history": []}
             add_hist(row, "applied", dt, "Gmail confirmation: " + it["subject"][:70])

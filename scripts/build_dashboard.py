@@ -670,6 +670,14 @@ def main() -> None:
         r["notes"] = clean(r.get("notes", ""))
         r.pop("history", None)
         r["followup_text"] = build_followup(r)
+        # Phase A: Task substeps tracking
+        if "steps" not in r:
+            r["steps"] = {}
+        if "prep_time_est" not in r:
+            channel = r.get("channel", "seek_direct")
+            r["prep_time_est"] = 25 if channel == "direct" else 15
+        if "blocked_reason" not in r:
+            r["blocked_reason"] = None
 
     profile_text = _load_profile_text()
     listings = []
