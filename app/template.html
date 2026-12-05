@@ -2990,7 +2990,7 @@ function bindSwipeDrag() {
   };
   el.addEventListener('pointerdown', (e) => {
     if (e.button != null && e.button !== 0) return;
-    if (e.target.closest('a,button,select,input')) return;
+    if (e.target.closest('a,button,select')) return;
     swipeDrag = { x0: e.clientX, y0: e.clientY, t0: Date.now(), dx: 0, dy: 0, locked: null };
     el.classList.add('dragging');
     try { el.setPointerCapture(e.pointerId); } catch (err) {}

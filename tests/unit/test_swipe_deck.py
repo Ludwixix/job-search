@@ -77,7 +77,7 @@ def test_gesture_and_keyboard_wiring():
     assert "SWIPE_DECIDE_PX" in deck
     assert "ArrowLeft" in deck and "ArrowRight" in deck and "Escape" in deck
     # Gestures must not hijack taps on links or buttons inside the card.
-    assert "closest('a,button,select,input')" in deck
+    assert "closest('a,button,select')" in deck
 
 
 def test_entry_points_and_mobile_visibility():
