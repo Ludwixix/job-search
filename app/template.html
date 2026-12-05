@@ -2623,23 +2623,9 @@ function getSteps(l) {
 
 function calcProgress(l) {
   const steps = getSteps(l);
-  const stepOrder = ['open', 'prepare', 'review', 'submit'];
+  const stepOrder = ['open', 'resume', 'cover', 'outreach'];
   const done = stepOrder.filter(s => steps[s]).length;
   return { done, total: stepOrder.length, pct: Math.round((done / stepOrder.length) * 100) };
-}
-
-function stepProgressHtml(l) {
-  const p = calcProgress(l);
-  const prepTime = l.prep_time_est || 20;
-  return `<div style="font-size:11px;color:var(--tx2);margin:4px 0">
-    <div style="display:flex;justify-content:space-between">
-      <span>${p.done}/${p.total} steps (est. ${prepTime} min)</span>
-      <span>${p.pct}%</span>
-    </div>
-    <div style="height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:2px">
-      <div style="height:100%;background:var(--ok);width:${p.pct}%;transition:width .2s"></div>
-    </div>
-  </div>`;
 }
 
 function daysSinceSubmit(l) {
@@ -4135,7 +4121,6 @@ function viewQueue() {
               ${l.closes_in != null ? `<span class="badge ${l.closes_in < 5 ? 'bad' : 'warn'}">closes in ${l.closes_in}d</span>` : ''}
             </div>
             <h3>${esc(l.company)} – ${esc(l.role)}</h3>
-            ${stepProgressHtml(l)}
             ${followUpBadgeHtml(l)}
             ${jobSummaryHtml(l)}
             ${jobKeyReqHtml(l)}
@@ -4216,7 +4201,6 @@ function viewQueue() {
       ${l.knockout_warning ? `<div class="kobox sm">🚫 <b>Knockout Guard:</b> ${esc(l.knockout_warning)}</div>` : ''}
       ${l.pool_warning ? `<div class="poolwarn sm">⚠️ <b>Pool Warning:</b> ${esc(l.pool_warning)} — <b>Pair with Direct Outreach</b>${l.outreach_hint ? ` · ${esc(l.outreach_hint)}` : ''}</div>` : ''}
       ${cardQuickChips(l)}
-      ${stepProgressHtml(l)}
       <div class="q-prog-row">
         <div class="q-prog"><div class="q-prog-fill" style="width:${pct}%"></div></div>
         <span class="sm mut" style="font-variant-numeric:tabular-nums">${doneSteps}/${totalSteps} prep steps</span>
