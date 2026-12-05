@@ -202,6 +202,33 @@ def doctor(as_json: bool = False) -> int:
     return 1 if fails else 0
 
 
+def check_js_syntax(html_path: Path) -> bool:
+    """Extract inline scripts and check syntax with node. Return True if all pass."""
+    import re, tempfile
+    if not shutil.which("node"):
+        warn("js-syntax", "node not found, skipping JS syntax check")
+        return True
+    html = html_path.read_text(encoding="utf-8", errors="ignore")
+    scripts = re.findall(r'<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>', html, re.S)
+    if not scripts:
+        return True
+    fails = []
+    for i, script in enumerate(scripts):
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.js', delete=False) as f:
+            f.write(script)
+            fname = f.name
+        try:
+            res = _run(["node", "--check", fname], timeout=10)
+            if res.returncode != 0:
+                fails.append(f"script {i}: {_tail(res.stderr, 3)}")
+        finally:
+            Path(fname).unlink()
+    if fails:
+        fail("js-syntax", " | ".join(fails))
+        return False
+    return True
+
+
 def cmd_build(verify_only: bool = False) -> int:
     if not verify_only:
         # build_dashboard.py encrypts internally when the content actually
@@ -233,6 +260,8 @@ def cmd_build(verify_only: bool = False) -> int:
     if "__STATE_START__" not in built.read_text(encoding="utf-8", errors="ignore"):
         fail("state marker", "command_center.html has no embedded state")
         return 1
+    if not check_js_syntax(built):
+        return 1
     pass_("artifacts verified", f"{built.stat().st_size // 1024} KB / {sealed.stat().st_size // 1024} KB")
     return 0
 
@@ -244,7 +273,9 @@ def cmd_check() -> int:
     else:
         fail("guardrails", _tail(gate.stderr or gate.stdout, 8).replace("\n", " | "))
     doctor_code = doctor()
-    return 1 if (gate.returncode != 0 or doctor_code != 0) else 0
+    built = ROOT / "app" / "command_center.html"
+    js_ok = check_js_syntax(built) if built.exists() else True
+    return 1 if (gate.returncode != 0 or doctor_code != 0 or not js_ok) else 0
 
 
 def cmd_test(scope: str) -> int:
