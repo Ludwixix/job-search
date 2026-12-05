@@ -670,34 +670,6 @@ def main() -> None:
         r["notes"] = clean(r.get("notes", ""))
         r.pop("history", None)
         r["followup_text"] = build_followup(r)
-        # Phase A: Task substeps tracking
-        if "steps" not in r:
-            r["steps"] = {}
-        if "prep_time_est" not in r:
-            channel = r.get("channel", "seek_direct")
-            r["prep_time_est"] = 25 if channel == "direct" else 15
-        if "blocked_reason" not in r:
-            r["blocked_reason"] = None
-
-        # Phase B: Follow-up automation
-        if "followed_up_at" not in r:
-            r["followed_up_at"] = []
-        if "follow_up_history" not in r:
-            r["follow_up_history"] = []
-        if "follow_up_windows" not in r:
-            r["follow_up_windows"] = {"7d_notified": False, "14d_notified": False, "30d_notified": False}
-        # Compute next_action_at from steps.submit + 7 days
-        if "next_action_at" not in r and r.get("steps", {}).get("submit"):
-            from datetime import timedelta
-            try:
-                submit_ts = datetime.fromisoformat(r["steps"]["submit"].replace('Z', '+00:00'))
-                next_action = submit_ts + timedelta(days=7)
-                next_action = next_action.replace(hour=7, minute=0, second=0, microsecond=0)
-                r["next_action_at"] = next_action.isoformat()
-            except (ValueError, KeyError):
-                r["next_action_at"] = None
-        elif "next_action_at" not in r:
-            r["next_action_at"] = None
 
     profile_text = _load_profile_text()
     listings = []
