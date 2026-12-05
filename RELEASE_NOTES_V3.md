@@ -1,7 +1,7 @@
 # Command Center v3.0 — Adaptive Workflow Engine
 
-**Target Date:** 2026-12-20 · **Status:** Planning  
-**Current:** v2.5 (mobile swipe deck finalized 2026-12-05) + v2.6 (card density + mobile routing 2026-12-05)
+**Target Date:** 2026-12-20 · **Status:** In Progress  
+**Current:** v3.0-Phase-A (task substeps deployed 2026-12-05)
 
 ---
 
@@ -23,9 +23,11 @@
 ✅ Netlify auto-deploy on git push  
 ✅ 7+ lessons distilled from outcomes  
 
+### What's Complete
+✅ **Phase A: Smart task breakdown** — 4-step workflow (open → prepare → review → submit) with progress bars + time estimates (2026-12-05)
+
 ### What's Missing (High Impact)
-❌ **No smart task breakdown** — applied jobs lack clear next-action breakdown (screening checklist, interview prep timeline)  
-❌ **No follow-up automation** — +7d reminders are manual; no "time to follow-up" alerts  
+❌ **Phase B: Follow-up automation** — +7d reminders are manual; no "time to follow-up" alerts  
 ❌ **No company research cache** — each job lookup repeats web searches; no persistent research dossiers  
 ❌ **No multi-channel outreach** — applies only to jobs; no cold outreach, networking, recruiter engagement  
 ❌ **No application strategy** — no insights on which channels/companies convert best; decisions are reactive  

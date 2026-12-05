@@ -852,6 +852,11 @@ header.topbar::after{display:none}
 .swipe-stamp.acc{color:var(--ok);transform:rotate(12deg)}
 .swipe-acts{display:flex;gap:8px;flex:0 0 auto;padding:8px 0 calc(8px + env(safe-area-inset-bottom));
   margin-top:auto;flex-wrap:wrap}
+.followup-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:4px 8px;
+  border-radius:6px;background:#fff4e6;color:#cc7722;border:1px solid #ffcc99;cursor:pointer;
+  transition:background 0.2s;white-space:nowrap}
+.followup-badge:hover{background:#ffe6cc}
+.followup-badge.urgent{background:#ffe6e6;color:#cc2222;border-color:#ff9999}
 .swipe-acts .btn{flex:1;justify-content:center;min-height:44px}
 .swipe-done{margin:auto;max-width:460px;text-align:center;padding:18px}
 .swipe-prog{height:4px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 0 6px}
@@ -2600,6 +2605,30 @@ function stepProgressHtml(l) {
   </div>`;
 }
 
+function daysSinceSubmit(l) {
+  const a = ov['L:' + l.id] || {};
+  const steps = a.steps || l.steps || {};
+  if (!steps.submit) return null;
+  try {
+    const submit = new Date(steps.submit);
+    const now = new Date();
+    return Math.floor((now - submit) / (1000 * 60 * 60 * 24));
+  } catch (e) {
+    return null;
+  }
+}
+
+function followUpBadgeHtml(l) {
+  const days = daysSinceSubmit(l);
+  if (days === null || days < 7) return '';
+  const a = ov['L:' + l.id] || {};
+  if (a.followed_up_at && a.followed_up_at.length > 0) return '';
+  const urgent = days >= 30;
+  const daysLabel = days === 7 ? '7 days' : (days === 14 ? '14 days' : (days >= 30 ? '30 days' : days + ' days'));
+  const badgeClass = urgent ? 'followup-badge urgent' : 'followup-badge';
+  return `<span class="${badgeClass}" onclick="event.stopPropagation();openFollowUpModal(${jsArg(l.id)});" title="Click to compose follow-up">🔔 Follow-up due (${daysLabel})</span>`;
+}
+
 /* ---------- Queue / Pipeline Actions ---------- */
 const step = (l, k) => {
   const e = o('L:' + l.id);
@@ -2621,6 +2650,26 @@ function openJob(id) {
   step(l, 'open');
   window.open(l.apply_url, '_blank', 'noopener');
   render();
+}
+
+function openFollowUpModal(id) {
+  const l = (S.listings || []).find(x => x.id === id);
+  if (!l) return;
+  const days = daysSinceSubmit(l);
+  const a = ov['L:' + id] || {};
+  let template = 'soft';
+  if (days >= 30) template = 'pipeline';
+  else if (days >= 14) template = 'persistence';
+  const templates = {
+    soft: { name: 'Soft Follow-Up v1', subject: `Following up on ${l.role} @ ${l.company}`, body: `Hi,\n\nI wanted to follow up on my application for the ${l.role} position I submitted on [Date]. I remain very interested.\n\nBest regards,\n[Your Name]` },
+    persistence: { name: 'Persistence Check', subject: `Checking in on ${l.role} application`, body: `Hi,\n\nI wanted to check in on my ${l.role} application at ${l.company}. It's been 2 weeks and I remain very interested.\n\nThanks!` },
+    pipeline: { name: 'Pipeline Status', subject: `Status check on my ${l.role} application`, body: `Hi,\n\nCould you share where my ${l.role} application stands? I'm keen to understand if I'm still in consideration.\n\nThanks,` }
+  };
+  const tmpl = templates[template] || templates.soft;
+  toast(`💬 Compose follow-up for ${l.company}\n\n${tmpl.name}\n\nSubject: ${tmpl.subject}\n\n${tmpl.body.slice(0, 50)}...`);
+  if (a.followed_up_at) a.followed_up_at.push(new Date().toISOString());
+  else a.followed_up_at = [new Date().toISOString()];
+  save();
 }
 
 /* ---------- mobile swipe deck: left = reject, right = open the job card ---------- */
@@ -4010,6 +4059,7 @@ function viewQueue() {
             </div>
             <h3>${esc(l.company)} – ${esc(l.role)}</h3>
             ${stepProgressHtml(l)}
+            ${followUpBadgeHtml(l)}
             ${jobSummaryHtml(l)}
             ${jobKeyReqHtml(l)}
             ${jobMatchWhyHtml(l)}
